@@ -14,17 +14,17 @@ Baseline: v141 / 41685614f4487b07869fca9537ba2a2cd7b415e0. No production deploym
 |---|---|---|
 | E01 | A01 candidate, partial | Delivered ordinary FARM single-payment cost/amount/date; keep quantities/spec fixed, retain existing personal/shared/food payer-only until respective links tested. |
 | E02 | A02 candidate, partial | Simple used stock with consistent issued FARM costs; other delivered categories, adjustments, returns and split arrivals remain guarded. |
-| E03 | Pending | Whole receipt/group payment and cost allocations after delivery; test grouped stock/direct receipt and separate settlement. |
+| E03 | B01 candidate, partial | Single fully paid grouped receipt: correct payer/date without touching item costs or allocations after delivery. Group cost/quantity and multiple-payment corrections remain pending. |
 | E04 | A01 candidate | Server historical batch/group route independent of current stock; test zero stock and nonstock receipt route. |
 | E05 | Pending | Old manual closure / acknowledged delivery corrections; preserve actual acknowledgement, no new expense. |
-| E06 | Pending | Accounts payment editor discoverability for completed direct purchases, including Petty Cash. |
+| E06 | B01 candidate | Accounts uses original direct request from server money response for completed purchases, including Petty Cash. Existing warehouse routes retained. |
 | E07 | Pending | Actual selling price correction with salary link and authorisation; preserve purchase and payment. |
 | E08 | Pending | Shared/food delivery correction and grouped expenses. |
 | E09 | Pending | Top-up historical correction; retain actual successful recharge. |
 | E10 | Pending | Unified correction history incl. request/catalogue/special flows. |
 | E11 | Pending | Medical expense edits, company/worker borne. |
 | E12 | Pending | Completed recharge detail correction. |
-| E13 | Pending | Supplier top-up settlement correction. |
+| E13 | B02 candidate, partial | Correct supplier payment payer/date/reference in both accounts and supplier statement, keeping amount equal to actual successful top-ups. Wrong top-up amount, payment allocation changes, and actual refund remain pending. |
 | E14 | Pending | Phone quote, purchase, instalment and post-delivery corrections. |
 | E15 | Pending | Shared cost and actual-attendance half-month allocation consistency. |
 | E16 | Pending | Old void paths versus payment and actual-return rules. |
@@ -34,6 +34,8 @@ Baseline: v141 / 41685614f4487b07869fca9537ba2a2cd7b415e0. No production deploym
 ## Evidence
 - A01: 15 extracted actual frontend function checks passed.
 - A02: 11 extracted frontend checks passed after A02 UI integration.
+- B01/B02: 19 extracted frontend checks passed, including receipt payment-only, actual supplier payment, reimbursement allocation cap, and direct payment history routing. Total cumulative source checks: 45 (not unique end-to-end cases).
+- B01 also adds a reimbursement chronological guard: correction cannot reorder other dated reimbursements on the same advance; original allocation amount bounds remain in force. No real reimbursement transaction tested.
 - SQL files and rollback definitions are version-guarded draft migrations; not compiled or applied in a real database yet.
 - All tests so far source-level or simulated. No authenticated browser, cross-device, or real cloud transaction claims.
 ## Next release gate
