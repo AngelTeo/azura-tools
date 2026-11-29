@@ -1,0 +1,104 @@
+-- TEST CANDIDATE ONLY; DO NOT DEPLOY TO MAIN.
+-- 2026-11-29: installed on isolated kedai-final-acceptance branch.
+-- Original behavior reproduced; candidate integration matrix NOT verified (tool blocked).
+-- Remaining: seven recipient/reimbursement combinations, promises, grouped allocation,
+-- classification, repeated operations, negative tests, frontend integration and full regression.
+-- No production transaction data is included.
+
+CREATE OR REPLACE FUNCTION owner_data.shop_refund_workflow(p jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+DECLARE act text:=p->>'action'; pay owner_data.shop_payment; f owner_data.shop_wh_refund; pr owner_data.shop_refund_promise;
+  a numeric; pending numeric; pending_all numeric; linked_remaining numeric:=0; avail numeric; d date:=nullif(p->>'date','')::date; today date:=(now() at time zone 'Asia/Kuala_Lumpur')::date;
+  ref text:=btrim(coalesce(p->>'ref','')); why text:=btrim(coalesce(p->>'reason','')); rec text:=p->>'recipient'; oid uuid:=nullif(p->>'order_id','')::uuid;
+  pid uuid:=nullif(p->>'promise_id','')::uuid; xid uuid; rid uuid; rb owner_data.shop_reimb; v_due numeric; v_offset numeric:=0; gid uuid:=nullif(p->>'receipt_group_id','')::uuid; 
+BEGIN
+ IF auth.uid() IS NULL OR NOT EXISTS(SELECT 1 FROM public.hub_app_user u WHERE u.id=auth.uid() AND u.status='ACTIVE' AND u.role='OWNER') THEN RAISE EXCEPTION 'Owner authorisation required for refunds'; END IF;
+ IF d IS NULL OR d>today OR length(why) NOT BETWEEN 1 AND 300 OR NOT coalesce((p->>'verified')::boolean,false) THEN RAISE EXCEPTION 'Confirm actual date, reason and verification'; END IF;
+ IF act IN ('REMIT_REFUND','CANCEL_PROMISE') THEN
+   IF act='REMIT_REFUND' THEN
+     SELECT * INTO f FROM owner_data.shop_wh_refund WHERE id=(p->>'refund_id')::uuid;
+     IF f.id IS NULL THEN RAISE EXCEPTION 'Refund not found';END IF;
+     SELECT * INTO pay FROM owner_data.shop_payment WHERE id=f.payment_id AND voided_at IS NULL FOR UPDATE;
+     IF pay.id IS NULL OR f.recipient<>'PAYER' OR f.reimb_id_at_receipt IS NULL OR pay.reimb_id IS DISTINCT FROM f.reimb_id_at_receipt THEN RAISE EXCEPTION 'Not an outstanding company return';END IF;
+     a:=nullif(p->>'amount','')::numeric;
+     IF a IS NULL OR a<=0 OR a<>round(a,2) OR a>owner_data.shop_refund_due(f.id) OR d<f.refunded_on OR length(ref) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'Invalid company return amount or actual receipt';END IF;
+     INSERT INTO owner_data.shop_refund_remit(refund_id,amount,received_on,ref,reason,actor) VALUES(f.id,a,d,ref,why,auth.uid()) RETURNING id INTO xid;
+     RETURN jsonb_build_object('remittance_id',xid,'due',owner_data.shop_refund_due(f.id));
+   ELSE
+     SELECT * INTO pr FROM owner_data.shop_refund_promise WHERE id=pid;
+     IF pr.id IS NULL THEN RAISE EXCEPTION 'Promise not found';END IF;
+     SELECT * INTO pay FROM owner_data.shop_payment WHERE id=pr.payment_id AND voided_at IS NULL FOR UPDATE;
+     IF pay.id IS NULL OR owner_data.shop_refund_promise_remaining(pid)<=0 OR d<pr.promised_on THEN RAISE EXCEPTION 'No outstanding promise';END IF;
+     UPDATE owner_data.shop_refund_promise SET cancelled_at=now(),cancel_reason=why,cancelled_by=auth.uid() WHERE id=pid;
+     RETURN jsonb_build_object('promise_id',pid,'cancelled',true);
+   END IF;
+ END IF;
+ SELECT * INTO pay FROM owner_data.shop_payment WHERE id=(p->>'payment_id')::uuid AND voided_at IS NULL FOR UPDATE;
+ a:=nullif(p->>'amount','')::numeric;
+ IF pay.id IS NULL OR pay.purpose NOT IN ('PURCHASE','MEDICAL','SUPPLIER','TOPUP') OR pay.source NOT IN ('MGMT','PETTY') OR d<pay.paid_on OR a IS NULL OR a<=0 OR a<>round(a,2) OR length(ref) NOT BETWEEN 1 AND 80 THEN RAISE EXCEPTION 'Invalid original payment or verified refund amount'; END IF;
+ IF EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id) THEN
+   IF act NOT IN ('REFUND','PROMISE_REFUND') THEN RAISE EXCEPTION 'Unsupported warehouse refund action';END IF;
+   IF gid IS NOT NULL THEN
+     IF oid IS NOT NULL OR NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w JOIN owner_data.shop_wh_order o ON o.id=w.order_id WHERE w.payment_id=pay.id AND o.receipt_group_id=gid)
+       OR EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w JOIN owner_data.shop_wh_order o ON o.id=w.order_id WHERE w.payment_id=pay.id AND o.receipt_group_id IS DISTINCT FROM gid)
+       OR EXISTS(SELECT 1 FROM owner_data.shop_wh_order o WHERE o.receipt_group_id=gid AND NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w WHERE w.order_id=o.id AND w.payment_id=pay.id))
+       OR EXISTS(SELECT 1 FROM owner_data.shop_wh_order o JOIN owner_data.shop_wh_pay w ON w.order_id=o.id JOIN owner_data.shop_payment m ON m.id=w.payment_id WHERE o.receipt_group_id=gid AND m.voided_at IS NULL AND m.id<>pay.id)
+       THEN RAISE EXCEPTION 'Whole receipt must match one original payment'; END IF;
+     IF EXISTS(SELECT 1 FROM owner_data.shop_wh_refund f3 WHERE f3.payment_id=pay.id AND f3.receipt_group_id=gid AND NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_refund_class c WHERE c.refund_id=f3.id)) THEN RAISE EXCEPTION 'Classify previous whole-receipt refund first';END IF;
+     avail:=owner_data.shop_wh_payment_net(pay.id);
+   ELSE
+   IF EXISTS(SELECT 1 FROM owner_data.shop_wh_refund f3 WHERE f3.payment_id=pay.id AND f3.receipt_group_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_refund_class c WHERE c.refund_id=f3.id)) THEN RAISE EXCEPTION 'Classify previous whole-receipt refund first';END IF;
+   IF oid IS NULL AND (SELECT count(*) FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id)=1 AND NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id AND w.allocated_amount IS NOT NULL) THEN SELECT w.order_id INTO oid FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id;END IF;
+   IF oid IS NULL OR NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id AND w.order_id=oid) THEN RAISE EXCEPTION 'Choose exact original order allocation';END IF;
+   avail:=least(owner_data.shop_wh_payment_net(pay.id),owner_data.shop_wh_order_payment_net(pay.id,oid));
+   END IF;
+ ELSE
+   IF oid IS NOT NULL OR gid IS NOT NULL THEN RAISE EXCEPTION 'No warehouse order for this payment';END IF;
+   avail:=owner_data.shop_wh_payment_net(pay.id);
+ END IF;
+ -- Whole-receipt promises must remain at the same scope until received or cancelled.
+ IF EXISTS(SELECT 1 FROM owner_data.shop_wh_pay w WHERE w.payment_id=pay.id)
+    AND EXISTS(SELECT 1 FROM owner_data.shop_refund_promise x
+               WHERE x.payment_id=pay.id AND owner_data.shop_refund_promise_remaining(x.id)>0
+                 AND ((oid IS NULL AND x.order_id IS NOT NULL) OR (oid IS NOT NULL AND x.order_id IS NULL))) THEN
+   RAISE EXCEPTION 'Resolve outstanding refund promise at its original scope first';
+ END IF;
+ SELECT coalesce(sum(owner_data.shop_refund_promise_remaining(x.id)) FILTER(WHERE x.order_id IS NOT DISTINCT FROM oid),0),
+        coalesce(sum(owner_data.shop_refund_promise_remaining(x.id)),0)
+   INTO pending,pending_all FROM owner_data.shop_refund_promise x WHERE x.payment_id=pay.id;
+ IF act='PROMISE_REFUND' THEN
+   IF a>least(avail-pending,owner_data.shop_wh_payment_net(pay.id)-pending_all) THEN RAISE EXCEPTION 'Promise exceeds uncommitted refund balance';END IF;
+   INSERT INTO owner_data.shop_refund_promise(payment_id,order_id,amount,promised_on,ref,reason,actor) VALUES(pay.id,oid,a,d,ref,why,auth.uid()) RETURNING id INTO xid;
+   RETURN jsonb_build_object('promise_id',xid,'net',owner_data.shop_wh_payment_net(pay.id),'pending',pending+a);
+ END IF;
+ IF act<>'REFUND' THEN RAISE EXCEPTION 'Unknown refund action';END IF;
+ IF pid IS NOT NULL THEN
+   SELECT * INTO pr FROM owner_data.shop_refund_promise WHERE id=pid;
+   IF pr.id IS NULL OR pr.payment_id IS DISTINCT FROM pay.id OR pr.order_id IS DISTINCT FROM oid OR d<pr.promised_on OR a>owner_data.shop_refund_promise_remaining(pid) THEN RAISE EXCEPTION 'Refund does not match outstanding promise';END IF;
+   linked_remaining:=owner_data.shop_refund_promise_remaining(pid);
+ END IF;
+ IF a>least(avail-pending+linked_remaining,owner_data.shop_wh_payment_net(pay.id)-pending_all+linked_remaining) THEN RAISE EXCEPTION 'Refund exceeds available balance; select the linked promise';END IF;
+ IF rec IS NULL AND coalesce((p->>'original_payer_received')::boolean,false) AND pay.reimb_id IS NULL THEN rec:=CASE WHEN pay.source='PETTY' THEN 'COMPANY' ELSE 'PAYER' END;END IF;
+ IF coalesce(rec,'') NOT IN ('PAYER','COMPANY') THEN RAISE EXCEPTION 'Choose actual refund recipient';END IF;
+ IF pay.source='PETTY' AND rec<>'COMPANY' THEN RAISE EXCEPTION 'Company payment refund must be recorded to company';END IF;
+
+ -- Company receipt affects net cost, not the management advance.
+ IF rec='PAYER' THEN
+   IF EXISTS(SELECT 1 FROM owner_data.shop_wh_refund f2 WHERE f2.payment_id=pay.id AND f2.recipient='PAYER' AND f2.refunded_on>d) THEN RAISE EXCEPTION 'Refund date precedes recorded payer refund; verified reconciliation required'; END IF;
+   v_due:=owner_data.shop_reimbursement_due(pay.id);
+   IF p ? 'expected_reimbursement_due' AND nullif(p->>'expected_reimbursement_due','')::numeric IS DISTINCT FROM v_due THEN RAISE EXCEPTION 'Reimbursement balance changed; refresh';END IF;
+   v_offset:=least(a,v_due);
+ END IF;
+ IF EXISTS(SELECT 1 FROM owner_data.shop_reimb_alloc a JOIN owner_data.shop_reimb z ON z.id=a.reimb_id AND z.voided_at IS NULL WHERE a.payment_id=pay.id AND z.paid_on>d) THEN RAISE EXCEPTION 'Refund date precedes recorded reimbursement; Owner reconciliation required';END IF;
+ IF pay.reimb_id IS NOT NULL THEN
+   SELECT * INTO rb FROM owner_data.shop_reimb WHERE id=pay.reimb_id AND voided_at IS NULL;
+   IF rb.id IS NULL OR d<rb.paid_on THEN RAISE EXCEPTION 'Refund date precedes recorded reimbursement; Owner reconciliation required';END IF;
+ END IF;
+ INSERT INTO owner_data.shop_wh_refund(payment_id,order_id,amount,refunded_on,ref,reason,actor,recipient,reimb_id_at_receipt,promise_id,advance_offset,receipt_group_id)
+ VALUES(pay.id,oid,a,d,ref,why,auth.uid(),rec,pay.reimb_id,pid,v_offset,gid) RETURNING id INTO rid;
+ RETURN jsonb_build_object('refund_id',rid,'net',owner_data.shop_wh_payment_net(pay.id),'due',owner_data.shop_refund_due(rid),'recipient',rec,'advance_offset',v_offset,'reimbursement_due',owner_data.shop_reimbursement_due(pay.id));
+END $function$
+;
