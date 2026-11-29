@@ -21,11 +21,11 @@ BEGIN
  IF r.kind='SHARED' AND n<>1 THEN RAISE EXCEPTION 'Shared expense has multiple original requests';END IF;
  IF jsonb_typeof(sf.data->'workerIds') IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'Original shared roster unavailable';END IF;
  SELECT coalesce(array_agg(DISTINCT value::uuid ORDER BY value::uuid),'{}') INTO stored FROM jsonb_array_elements_text(sf.data->'workerIds') value;
- IF NOT (stored @> sh.worker_ids AND sh.worker_ids @> stored) THEN RAISE EXCEPTION 'Original shared roster differs between records';END IF;
+ IF sh.worker_ids IS NULL OR NOT (stored @> sh.worker_ids AND sh.worker_ids @> stored) THEN RAISE EXCEPTION 'Original shared roster differs between records';END IF;
  live:=owner_data.shop_month_food_ids(m,sf.data);
  SELECT coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.request_id),'[]') INTO acks FROM owner_data.shop_delivery_ack a WHERE a.request_id=ANY(ids);
  SELECT coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.request_id),'[]') INTO closes FROM owner_data.shop_request_close c WHERE c.request_id=ANY(ids);
- protected_v:=jsonb_array_length(acks)<>n OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_ack a JOIN owner_data.shop_request q ON q.id=a.request_id WHERE a.request_id=ANY(ids) AND (a.sent_qty IS DISTINCT FROM q.qty OR a.received_qty<>0 OR a.last_received_at IS NOT NULL OR nullif(btrim(a.last_note),'') IS NOT NULL)) OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_event e WHERE e.request_id=ANY(ids)) OR EXISTS(SELECT 1 FROM owner_data.shop_request_close c JOIN owner_data.shop_request q ON q.id=c.request_id WHERE c.request_id=ANY(ids) AND c.handed_at IS DISTINCT FROM q.handed_at);
+ protected_v:=jsonb_array_length(acks)<>n OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_ack a JOIN owner_data.shop_request q ON q.id=a.request_id WHERE a.request_id=ANY(ids) AND (a.sent_qty IS DISTINCT FROM q.qty OR a.received_qty IS DISTINCT FROM 0 OR a.last_received_at IS NOT NULL OR nullif(btrim(a.last_note),'') IS NOT NULL)) OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_event e WHERE e.request_id=ANY(ids)) OR EXISTS(SELECT 1 FROM owner_data.shop_request_close c JOIN owner_data.shop_request q ON q.id=c.request_id WHERE c.request_id=ANY(ids) AND c.handed_at IS DISTINCT FROM q.handed_at);
  raw:=jsonb_build_object('request',to_jsonb(r),'share',to_jsonb(sh),'salary_food',to_jsonb(sf),'requests',reqs,'acks',acks,'closes',closes,'live_roster',to_jsonb(live),'protected',protected_v);
  RETURN jsonb_build_object('token',md5(raw::text),'snapshot',raw,'shared_group',true,'item',sh.item,'farm',sh.farm_code,'kind',r.kind,'qty',r.qty,'date',sh.buy_date,'month',m,'workers','[]'::jsonb,'recipients','[]'::jsonb,'unit_price',r.buy_price,'amount',sh.amount,'line_count',n,'member_count',cardinality(stored),'live_member_count',cardinality(live),'roster_changed',NOT(stored @> live AND live @> stored),'min_date',earliest,'delivery_details_editable',NOT protected_v,'can_reduce',false);
 END; $function$;
@@ -115,7 +115,7 @@ BEGIN
  ts:=CASE WHEN d IS DISTINCT FROM (s->>'date')::date THEN (d+(r.handed_at AT TIME ZONE 'Asia/Kuala_Lumpur')::time) AT TIME ZONE 'Asia/Kuala_Lumpur' ELSE r.handed_at END;
  IF r.kind='PERSONAL' THEN
   SELECT coalesce(o.label,r.custom_name,e.item) INTO desc_v FROM public.hub_option o WHERE o.id=r.option_id;
-  desc_v:=coalesce(desc_v,e.item)||CASE WHEN q>1 THEN ' × '||q ELSE '' END;
+  desc_v:=CASE WHEN q=r.qty THEN coalesce(sp.data->>'description',e.item) ELSE coalesce(desc_v,e.item)||CASE WHEN q>1 THEN ' × '||q ELSE '' END END;
   UPDATE public.salary_personal SET worker_id=wid,data=data||jsonb_build_object('date',d,'description',desc_v,'amount',q*v_sell),updated_by=auth.uid() WHERE id=sp.id;
   UPDATE owner_data.shop_entry SET worker_id=wid,buy_date=d,qty=q,unit_price=v_sell,amount=q*v_sell WHERE id=e.id;
   SELECT name INTO worker_name_v FROM public.hub_worker WHERE id=wid;
@@ -159,7 +159,7 @@ BEGIN
  END IF;
  IF m<>to_char(d,'YYYY-MM') OR public.salary_month_locked(m) OR EXISTS(SELECT 1 FROM public.salary_payslip WHERE month=m AND voided_at IS NULL) THEN RAISE EXCEPTION 'Salary month locked or payslips issued; reconcile separately';END IF;
  IF a.request_id IS NOT NULL AND (a.status<>'ISSUED' OR a.qty<>r.qty OR b.id IS NULL) THEN RAISE EXCEPTION 'Original stock allocation changed';END IF;
- v_ack_protected:=ack.received_qty>0 OR ack.last_received_at IS NOT NULL OR nullif(btrim(ack.last_note),'') IS NOT NULL OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_event WHERE request_id=r.id);
+ v_ack_protected:=ack.received_qty IS DISTINCT FROM 0 OR ack.last_received_at IS NOT NULL OR nullif(btrim(ack.last_note),'') IS NOT NULL OR EXISTS(SELECT 1 FROM owner_data.shop_delivery_event WHERE request_id=r.id);
  v_sell_editable:=r.kind='PERSONAL' AND r.wh_fixed_sell IS NULL AND a.fixed_sell IS NULL AND NOT coalesce(r.worker_paid,false);
  v_split:=NOT v_ack_protected AND close_row.request_id IS NULL AND a.request_id IS NOT NULL AND r.pay_id IS NULL AND owner_data.shop_photo_count(r.id)=0 AND cardinality(coalesce(r.farm_recipient_ids,'{}'::uuid[]))=0 AND b.on_hand<=b.original_qty;
  SELECT label INTO v_item FROM public.hub_option WHERE id=r.option_id;
@@ -183,4 +183,6 @@ WHEN 'EDIT_REIMBURSEMENT' THEN jsonb_strip_nulls(jsonb_build_object('date',s#>>'
 WHEN 'EDIT_RECEIPT_GROUP' THEN jsonb_build_object('items',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('item',o->>'item','supplier',o->>'supplier','ref',o->>'ref','date',o->>'ordered_on','qty',r->'qty','unit_cost',r->'unit_cost')) ORDER BY o->>'id'),'[]') FROM jsonb_array_elements(coalesce(s->'orders','[]')) o LEFT JOIN LATERAL (SELECT v FROM jsonb_array_elements(coalesce(s->'receipts','[]')) v WHERE v->>'order_id'=o->>'id' LIMIT 1) q ON true CROSS JOIN LATERAL (SELECT q.v AS r) j),'payments',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('payer',CASE WHEN x#>>'{payment,source}'='PETTY' THEN 'Petty Cash' ELSE x#>>'{payment,payer}' END,'amount',x#>'{payment,amount}','date',x#>>'{payment,paid_on}'))),'[]') FROM (SELECT DISTINCT ON (v#>>'{payment,id}') v AS x FROM jsonb_array_elements(coalesce(s->'payments','[]')) v ORDER BY v#>>'{payment,id}') q))
 ELSE '{}'::jsonb END
 $function$;
+REVOKE ALL ON FUNCTION owner_data.shop_edit_shared_delivery_state(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION owner_data.shop_edit_shared_delivery(jsonb) FROM PUBLIC;
 COMMIT;
