@@ -1,0 +1,21 @@
+B01/B02 source 2e8388de305ff41e094b761f8c4759a573835847
+PASS group payment-only payload preserves all original items total and receipt date
+PASS group payer and payment date correction permitted
+PASS group payment earlier than receipt rejected
+PASS paid receipt cannot be changed to unpaid in payment-only mode
+PASS protected group metadata-only retains original payer and dates
+PASS ordinary editable receipt retains cost update
+PASS supplier payment amount immutable while payer/date editable
+PASS supplier date earlier than successful recharge rejected
+PASS settled/reimbursed protected supplier payment keeps payer amount date
+PASS partial reimbursement totals derived from allocations
+PASS reimbursement cannot exceed original advance balance
+PASS completed direct Petty Cash uses server original request ID
+PASS management direct payment same route
+PASS supplier payment route is finance editor
+PASS unknown payment not assigned guessed route
+PASS supplier statement has edit action and original undo preserved
+PASS existing direct amount and stock correction flags remain
+PASS single history editor and UBAT retained
+PASS all JavaScript parses
+19/19 extracted function checks passed. No authenticated browser or SQL transaction validation.
