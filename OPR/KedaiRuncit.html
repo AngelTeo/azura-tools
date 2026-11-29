@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 133;
+const APP_VERSION = 134;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2846,7 +2846,7 @@ const Owner = (() => {
     h+=kv(Z('Requested by (management)','申请录入人（管理层）'),actor(x.requested_by))+kv(Z('Purchased by','采购录入人'),actor(x.purchased_by))+kv(Z('Delivered by','交货确认人'),actor(x.delivered_by))+kv(Z('Closed by','结单人'),actor(x.closed_by));
     if(x.reversed)h+=kv(Z('Return date','退回日期'),date(x.reversal_date))+kv(Z('Return recorded by','退回操作人'),actor(x.reversal_by))+kv(Z('Return reason','退回原因'),actor(x.reversal_reason));
     if(x.note)h+='<div class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">'+esc(x.note)+'</div>';
-    return h+'</details>'+deliveryHistoryProtection(x)+(x.date_type==='DELIVERY'&&x.status==='CONFIRMED'&&!x.reversed&&!x.manual_closed_at&&!x.legacy&&['PERSONAL','FARM'].includes(x.kind)&&!x.worker_paid&&Number(x.received_qty)===0?deliveryEditButton(x.id):'')+(x.batch_id&&whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id))&&x.status==='BOUGHT'?whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id)):x.status==='BOUGHT'&&whFindLine(x.id)?.pay_id&&!whReady(whFindLine(x.id))?whDirectEditButton(x.id)+'<button class="btn small light" data-id="'+esc(x.id)+'" onclick="Owner.unbuy(this.dataset.id)">'+Z('Undo mistaken purchase','撤回误录')+'</button>':'')+'</div>';
+    return h+'</details>'+deliveryHistoryProtection(x)+(['ALL','DELIVERED'].includes(PH.filters.status)&&x.date_type==='DELIVERY'&&x.status==='CONFIRMED'&&!x.reversed&&!x.manual_closed_at&&!x.legacy&&['PERSONAL','FARM'].includes(x.kind)&&!x.worker_paid&&Number(x.received_qty)===0?deliveryEditButton(x.id):'')+(x.batch_id&&whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id))&&PH.filters.status!=='DELIVERED'?whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id)):x.status==='BOUGHT'&&whFindLine(x.id)?.pay_id&&!whReady(whFindLine(x.id))?whDirectEditButton(x.id)+'<button class="btn small light" data-id="'+esc(x.id)+'" onclick="Owner.unbuy(this.dataset.id)">'+Z('Undo mistaken purchase','撤回误录')+'</button>':'')+'</div>';
   }
 
   // Read-only, manager-authorized history: only human-readable audit summaries.
@@ -2878,7 +2878,7 @@ const Owner = (() => {
     }catch(e){const el=$('#eh-body');if(seq!==EHSeq||!el)return;el.innerHTML='<div class="note warn">'+Z('Unable to load correction history. Try again.','无法读取更正历史，请重试。')+'</div><button class="btn block" onclick="Owner.editHistoryOpen()">'+Z('Retry','重试')+'</button>';}
   }
   function deliveryHistoryProtection(x){
-    if(x.date_type!=='DELIVERY'||x.status!=='CONFIRMED')return '';
+    if(!['ALL','DELIVERED'].includes(PH.filters.status)||x.date_type!=='DELIVERY'||x.status!=='CONFIRMED')return '';
     const reason=x.reversed?Z('Returned / reversed record','已退回／冲销'):x.manual_closed_at?Z('Manually closed','已手动结单'):x.legacy?Z('Historical record not verified','旧账尚未核实'):x.worker_paid?Z('Worker cash already collected','已收工人现金'):Number(x.received_qty)>0?Z('Leader already confirmed receipt','工头已点收'):!['PERSONAL','FARM'].includes(x.kind)?Z('Use the original special-item workflow','请通过原有专项流程处理'):'';
     return reason?'<div class="note warn" style="padding:8px;margin:8px 0;font-size:13px">🔒 '+esc(reason)+' · '+Z('Protected; do not overwrite original record.','原记录受保护，不可直接覆盖。')+'</div>':'';
   }
