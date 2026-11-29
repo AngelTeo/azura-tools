@@ -1,0 +1,18 @@
+v138 frontend source 881d0b763a81fd79db653b9fd22fe5f7c760dceb
+PASS v138
+PASS v137 payer protection retained
+PASS no manual close entry or RPC call
+PASS normal delivery no mandatory receipt entry
+PASS history includes all old and new receipt rows
+PASS exception only management counts
+PASS normal completion message
+PASS optional exception preserved
+PASS existing food optional confirmation preserved
+PASS existing history corrections not removed
+PASS issue requires actual reason
+PASS valid missing report does not create financial payload
+PASS already fully received can report damage
+PASS over receipt rejected
+PASS original quantity edit preserved
+PASS JavaScript syntax
+16/16 passed. Static and extracted-function checks, not real browser or transaction tests.
