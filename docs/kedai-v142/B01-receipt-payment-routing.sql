@@ -213,7 +213,7 @@ begin
                         where r.legacy and r.status = 'CONFIRMED' and r.pay_id is null
                           and not exists (select 1 from owner_data.shop_topup t where t.request_id = r.id)
                           and exists (select 1 from owner_data.shop_entry e where e.id = r.entry_id and e.voided_at is null)), '[]'::jsonb),
-    'settles', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'supplier', s.supplier, 'amount', s.amount, 'date', s.paid_on, 'ref', s.ref,
+    'settles', coalesce((select jsonb_agg(jsonb_build_object('id', s.id, 'payment_id', s.pay_id, 'supplier', s.supplier, 'amount', s.amount, 'date', s.paid_on, 'ref', s.ref,
                           'n', (select count(*) from owner_data.shop_topup t where t.settle_id = s.id and t.voided_at is null),
                           'source', (select x.source from owner_data.shop_payment x where x.id = s.pay_id),
                           'payer', (select x.payer from owner_data.shop_payment x where x.id = s.pay_id)) order by s.paid_on desc)
