@@ -1,0 +1,21 @@
+v139 source blob 2482cf62eb5ada3490a2e03d26a17de50be207b3
+PASS exactly one edit entry in history card
+PASS two visibly distinct options
+PASS whole batch scope visible
+PASS routes purchase to original batch
+PASS routes delivery to original request
+PASS old closed status same as completed
+PASS manual closure still protected with reason
+PASS protected delivery cannot route
+PASS leader receipt protection
+PASS worker cash protection
+PASS legacy protection
+PASS special kind protection
+PASS reversal protection
+PASS receipt group route and scope
+PASS direct purchase and undo retained
+PASS unavailable purchase visible read only
+PASS other edit labels explicit
+PASS v137 payer lock and v138 completion retained
+PASS JS syntax
+19/19 PASS. Extracted functions with synthetic records, not actual mobile/production transactions.
