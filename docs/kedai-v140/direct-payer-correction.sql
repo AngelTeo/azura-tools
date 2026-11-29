@@ -43,13 +43,13 @@ BEGIN
  IF c IS NULL OR c<=0 OR c>5000 OR c<>round(c,2) OR d IS NULL OR d>today OR pd IS NULL OR pd>today OR norm IS NULL OR amt IS DISTINCT FROM round(r.qty*c,2) OR length(coalesce(sup,''))>100 OR length(coalesce(rr,''))>80 THEN RAISE EXCEPTION 'Verify quantity, buy price and actual full payment; partial/unpaid direct purchases require separate reconciliation';END IF;
  IF (s->>'restricted')::boolean THEN
   IF c IS DISTINCT FROM r.buy_price OR d IS DISTINCT FROM (r.buy->>'date')::date OR pd IS DISTINCT FROM m.paid_on OR amt IS DISTINCT FROM m.amount THEN RAISE EXCEPTION 'Delivered purchase: amount and dates are protected';END IF;
-  IF norm IS DISTINCT FROM CASE WHEN m.source='PETTY' THEN 'PETTY' ELSE m.payer END AND NOT coalesce((s->>'payer_editable')::boolean,false) THEN RAISE EXCEPTION 'Original payment protected; use financial reconciliation';END IF;
+  IF norm IS DISTINCT FROM (CASE WHEN m.source='PETTY' THEN 'PETTY' ELSE m.payer END) AND NOT coalesce((s->>'payer_editable')::boolean,false) THEN RAISE EXCEPTION 'Original payment protected; use financial reconciliation';END IF;
  ELSE
   IF public.salary_month_locked(to_char(d,'YYYY-MM')) OR public.salary_month_locked(to_char(pd,'YYYY-MM')) THEN RAISE EXCEPTION 'Selected month is locked';END IF;
  END IF;
  IF (s->>'restricted')::boolean THEN
   UPDATE owner_data.shop_request SET buy=(coalesce(buy,'{}'::jsonb)-'supplier'-'ref')||jsonb_strip_nulls(jsonb_build_object('supplier',sup,'ref',rr)) WHERE id=rid;
-  IF norm IS DISTINCT FROM CASE WHEN m.source='PETTY' THEN 'PETTY' ELSE m.payer END THEN
+  IF norm IS DISTINCT FROM (CASE WHEN m.source='PETTY' THEN 'PETTY' ELSE m.payer END) THEN
    UPDATE owner_data.shop_request SET buy=coalesce(buy,'{}'::jsonb)||jsonb_build_object('paid_by',norm) WHERE id=rid;
    UPDATE owner_data.shop_payment SET source=CASE WHEN norm='PETTY' THEN 'PETTY' ELSE 'MGMT' END,payer=nullif(norm,'PETTY') WHERE id=m.id;
   END IF;
