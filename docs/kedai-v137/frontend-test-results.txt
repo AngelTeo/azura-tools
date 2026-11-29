@@ -1,0 +1,16 @@
+v137 candidate: extracted actual whEditPayload and static draw checks
+Source blob 324d20be09780b1f360a4778747f6befc36670e4
+PASS eligible: TBF
+PASS eligible: LEX
+PASS eligible: LZF
+PASS eligible: Petty Cash
+PASS protected keeps original: TBF
+PASS protected keeps original: LEX
+PASS protected keeps original: Petty Cash
+PASS protected keeps original: UNPAID
+PASS unlocked original unpaid flow
+PASS 2-column radio layout
+PASS locked eligible only four paid choices
+PASS server flag controls disabled
+12/12 PASS
+No browser, database write, deployment, or real transactions tested.
