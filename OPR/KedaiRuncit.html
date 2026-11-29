@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1227,7 +1227,7 @@ const Owner = (() => {
   const sellOf = (l, v) => l.existing_sell??(l.bottle_id ? whiskeyRate(l.bottle_n) : (whFixed(l)??l.sell_price??v??null));
   const buyRef = it => null;   // v21: personal buy price is typed every time
   const payPills = (cur, fn) => `<div class="pills" style="flex-wrap:wrap">${BUYERS.map(p => `<button class="pill ${cur===p?'on':''}" onclick="${fn}('${p}')">${esc(p)}</button>`).join('')}</div><div class="hint">${Z('TBF / LEX / LZF = paid first, company pays back later · Petty Cash = company cash','TBF / LEX / LZF = 自己先垫，之后公司报销 · Petty Cash = 公司备用金')}</div>`;
-  const ERR_ZH = [[/^Operation was reset/,'旧操作已撤回，请刷新并重新开始'],[/^Original salary expense still exists/,'原工资扣款仍存在，请先核对工资再取消申请'],[/^Available stock exists/,'有可用库存，请刷新并先调货'],[/^Pick who paid.*/, '要选谁付钱：TBF、LEX、LZF 或 Petty Cash'], [/^Set the sell price for (.*)/, '$1 还没有卖价 — 先到「物品和价钱」填卖价'], [/^This payment was already reimbursed.*/, '这笔已经报销过，不能撤回'], [/^TOP UP is confirmed on the TOP UP page/, 'TOP UP 要在 TOP UP 页按「充值成功」'], [/^Pick the supplier/, '要选供应商'], [/^Already paid to the supplier.*/, '已经付了供应商，先撤回那次付款'], [/^Some top-ups are already paid or undone.*/, '有几笔已经付过或撤回了，重新整理再选'], [/^Pay one supplier at a time/, '一次只能付一个供应商'], [/^Some payments are already reimbursed, undone or not (.*)/, '有几笔已经报销、撤回，或不是 $1 垫的'], [/^One bottle is for 1 to 3 people/, '一瓶只能 1 到 3 个人'], [/^A shared bottle cannot be moved.*/, '分摊的那瓶不能单独搬，先拿掉再重新加'], [/^This is a TOP UP.*/, '这是 TOP UP，要在 TOP UP 页撤回'], [/^(\d{4}-\d{2}) is closed/, '$1 的薪水已锁，不能再改'], [/^Buy price is only for personal items/, '只有个人物品分买价和卖价'], [/^Name 1 to 30 letters/, '名字要 1 到 30 个字'], [/^Buy and hand over, or take away, its open lines first/, '这样东西还有没买或没交货的单，先处理好才能删除'], [/^Hand over or take away its open lines first/, '这样东西还有没交货的单，先交货或拿掉再换类'], [/^That list already has (.*)/, '那一类已经有 $1'], [/^Not allowed/, '没有权限'], [/^Bad photo/, '照片有问题，再试一次']];
+  const ERR_ZH = [[/^Confirm lawful salary deduction authorisation/,'请先核实合法扣薪授权，再确认个人物品入账'],[/^Operation was reset/,'旧操作已撤回，请刷新并重新开始'],[/^Original salary expense still exists/,'原工资扣款仍存在，请先核对工资再取消申请'],[/^Available stock exists/,'有可用库存，请刷新并先调货'],[/^Pick who paid.*/, '要选谁付钱：TBF、LEX、LZF 或 Petty Cash'], [/^Set the sell price for (.*)/, '$1 还没有卖价 — 先到「物品和价钱」填卖价'], [/^This payment was already reimbursed.*/, '这笔已经报销过，不能撤回'], [/^TOP UP is confirmed on the TOP UP page/, 'TOP UP 要在 TOP UP 页按「充值成功」'], [/^Pick the supplier/, '要选供应商'], [/^Already paid to the supplier.*/, '已经付了供应商，先撤回那次付款'], [/^Some top-ups are already paid or undone.*/, '有几笔已经付过或撤回了，重新整理再选'], [/^Pay one supplier at a time/, '一次只能付一个供应商'], [/^Some payments are already reimbursed, undone or not (.*)/, '有几笔已经报销、撤回，或不是 $1 垫的'], [/^One bottle is for 1 to 3 people/, '一瓶只能 1 到 3 个人'], [/^A shared bottle cannot be moved.*/, '分摊的那瓶不能单独搬，先拿掉再重新加'], [/^This is a TOP UP.*/, '这是 TOP UP，要在 TOP UP 页撤回'], [/^(\d{4}-\d{2}) is closed/, '$1 的薪水已锁，不能再改'], [/^Buy price is only for personal items/, '只有个人物品分买价和卖价'], [/^Name 1 to 30 letters/, '名字要 1 到 30 个字'], [/^Buy and hand over, or take away, its open lines first/, '这样东西还有没买或没交货的单，先处理好才能删除'], [/^Hand over or take away its open lines first/, '这样东西还有没交货的单，先交货或拿掉再换类'], [/^That list already has (.*)/, '那一类已经有 $1'], [/^Not allowed/, '没有权限'], [/^Bad photo/, '照片有问题，再试一次']];
   function errZ(m){ if(OL !== 'zh') return m; for(const [re, z] of ERR_ZH) if(re.test(m)) return m.replace(re, z); return m; }
   async function act(name, p, ok){
     busy(1);
@@ -1783,7 +1783,7 @@ const Owner = (() => {
  if(l.kind==='PERSONAL'){const charge=Number(d.sell||0)*l.qty;return {charge,deduction:d.wpaid?0:charge};}
  return {charge:buy,deduction:l.kind==='FARM'?0:buy};
 }
-  function detailHand(id){const l=bought().find(x=>x.id===id&&x.status==='BOUGHT');if(!l)return;if(whReady(l))return whOpen('ISSUE',id);const ws=workers(l.farm).map(w=>w.id);DHand={id,key:ui.key,date:B.today,shares:ws,sell:l.kind==='PERSONAL'?sellOf(l):null,wpaid:false,snap:detailSig(l),eligible:JSON.stringify(ws.slice().sort())};drawDetailHand();}
+  function detailHand(id){const l=bought().find(x=>x.id===id&&x.status==='BOUGHT');if(!l)return;if(l.kind==='PERSONAL')return go('deliver',{farm:l.farm});if(whReady(l))return whOpen('ISSUE',id);const ws=workers(l.farm).map(w=>w.id);DHand={id,key:ui.key,date:B.today,shares:ws,sell:l.kind==='PERSONAL'?sellOf(l):null,wpaid:false,snap:detailSig(l),eligible:JSON.stringify(ws.slice().sort())};drawDetailHand();}
   function drawDetailHand(){
   const l=detailLines().find(x=>x.id===DHand.id&&x.status==='BOUGHT');if(!l){closeModal();return;}const tot=Number(l.buy?.price)*l.qty,shared=l.kind==='SHARED',ws=workers(l.farm),amounts=handAmounts(l,DHand);
   openModal(`<h2>${Z('Confirm hand over','确认交货')}</h2><div class="line"><span>${esc(l.item)} · ${esc(l.farm)}</span><strong>${esc(l.detail||'—')} × ${l.qty}</strong></div><div class="line"><span>${Z('Recipient','交给谁')}</span><strong>${esc(who(l))}</strong></div><div class="line"><span>${Z('Paid by','付款人')}</span><strong>${esc(payerLabel(l.buy?.paid_by||'—'))}</strong></div><div class="field" style="margin-top:12px"><label>${Z('Hand-over date','交货日期')}</label><input type="date" value="${esc(DHand.date)}" max="${esc(B.today)}" onchange="Owner.detailHandDate(this.value)"></div>${shared&&halfAuto(DHand.date)?`<div class="note">${halfHint()}</div>`:shared?`<div class="field"><label>${Z('Share among','分摊给谁')}</label><div class="pills" style="flex-wrap:wrap">${ws.map(w=>`<button class="pill ${DHand.shares.includes(w.id)?'on':''}" data-id="${esc(w.id)}" onclick="Owner.detailHandShare(this.dataset.id)">${esc(w.name)}</button>`).join('')}</div><div class="hint">${DHand.shares.length?RM(tot/DHand.shares.length)+' / '+Z('person','人'):Z('Select workers','请选择分摊工人')}</div></div>`:''}${l.kind==='PERSONAL'?`<div class="field"><label>${l.bottle_id?Z('Fixed share of this bottle','这瓶每人固定收费'):Z('Worker pays per unit (sell price)','工人付，每件（卖价）')}</label><input type="number" step="0.01" inputmode="decimal" value="${esc(DHand.sell??'')}" ${l.bottle_id||whFixed(l)!=null||l.sell_price!=null?'disabled':''} oninput="Owner.detailHandSell(this.value)"><div class="hint">${Z('Bought at','买价')} ${RM(l.buy?.price)}</div></div><label class="checkrow" style="margin:8px 0"><input type="checkbox" ${DHand.wpaid?'checked':''} onchange="Owner.detailHandPaid(this.checked)"> <b>${Z('Worker already paid cash — do not deduct','工人已经付现金 — 不扣薪')}</b></label>`:''}<div class="line totrow"><span>${l.kind==='FARM'?Z('Farm cost · no deduction','公司费用 · 不扣薪'):l.kind==='PERSONAL'?(DHand.wpaid?Z('Worker paid · no deduction','工人已付 · 不扣薪'):Z('Salary deduction (sell × qty)','扣薪（卖价 × 数量）')):Z('Salary deduction total','扣薪合计')}</span><strong id="detail-hand-total">${RM(l.kind==='PERSONAL'?amounts.deduction:tot)}</strong></div><div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Cancel','取消')}</button><button id="detail-hand-ok" class="btn primary" ${!handValidation(l,DHand,B.today)?'disabled':''} onclick="Owner.detailSaveHand()">✓ ${Z('Confirm hand over','确认已交货')}</button></div>`);
@@ -1794,7 +1794,7 @@ const Owner = (() => {
   function detailHandShare(id){DHand.shares=DHand.shares.includes(id)?DHand.shares.filter(w=>w!==id):[...DHand.shares,id];drawDetailHand();}
   async function detailSaveHand(){
   if(DetailBusy||!DHand||ui.key!==DHand.key)return;
-  const d={...DHand,shares:[...DHand.shares]},l=detailLines().find(x=>x.id===d.id&&x.status==='BOUGHT');if(!handValidation(l,d,B.today))return;
+  const d={...DHand,shares:[...DHand.shares]},l=detailLines().find(x=>x.id===d.id&&x.status==='BOUGHT');if(l?.kind==='PERSONAL'){closeModal();return go('deliver',{farm:l.farm});}if(!handValidation(l,d,B.today))return;
   DetailBusy=true;busy(1);closeModal();let err=null;
   try{await reload();const fresh=bought().find(x=>x.id===d.id);if(!fresh||detailSig(fresh)!==d.snap||(fresh.kind==='SHARED'&&!halfAuto(d.date)&&JSON.stringify(workers(fresh.farm).map(w=>w.id).sort())!==d.eligible))throw Error(Z('List or workers changed. Review again.','需求或工人名单已更新，请重新确认。'));
   const r=await rpc('shop_owner_hand',{lines:[{id:d.id,share_ids:fresh.kind==='SHARED'?d.shares:undefined,sell:fresh.kind==='PERSONAL'&&!fresh.bottle_id?Number(d.sell):undefined,worker_paid:fresh.kind==='PERSONAL'?!!d.wpaid:undefined}],date:d.date});if(Number(r?.count)!==1)throw Error(Z('Unexpected result. Refresh and check.','返回结果异常，请刷新核对。'));DetailDone.set(d.id,{...fresh,status:'DONE_DETAIL',detailHandDate:d.date});delete HO[d.id];}
@@ -2149,6 +2149,7 @@ const Owner = (() => {
   async function unbuy(id){ const l = B.lines.find(x => x.id === id); if(!confirm(Z(`Undo "bought" for ${lname(l)} (${who(l)})? It goes back to the list.`, `撤回「买了」：${lname(l)}（${who(l)}）？会回到清单上。`))) return; delete HO[id]; await act('shop_owner_unbuy', {id}, Z('Back on the list','已回到清单')); }
   async function handOver(farm){
     const ls = bought().filter(l => l.farm === farm && (ui.from==='food'?l.kind==='FOOD'&&l.round===foodDate():l.kind!=='FOOD') && !whReady(l) && HO[l.id] && HO[l.id].on && hoWs(l).length && (l.kind !== 'PERSONAL' || detailPriceOk(HO[l.id].sell)));
+    if(ls.some(l=>l.kind==='PERSONAL'))return go('deliver',{farm});
     if(!ls.length||!ui.date&& !B.today|| (ui.date||B.today)>B.today)return toast(Z('Check hand-over date and lines','请核对交货日期及项目'));
     const lines = ls.map(l => ({id:l.id, share_ids: l.kind === 'SHARED' || l.kind === 'FOOD' ? (halfAuto(ui.date||B.today)?[]:hoWs(l)) : undefined, sell: l.kind === 'PERSONAL' && !l.bottle_id ? HO[l.id].sell : undefined, worker_paid: l.kind === 'PERSONAL' ? HO[l.id].wpaid : undefined}));
     const tot = ls.reduce((s,l) => s + (l.kind === 'PERSONAL' ? (HO[l.id].wpaid ? 0 : l.qty * HO[l.id].sell) : l.qty * l.buy.price), 0);
@@ -2172,8 +2173,8 @@ const Owner = (() => {
   async function whiskeySave(mode){
     const a=whiskeyBottles();if(!whiskeySingleReady())return;const taken=mode==='TAKEN';if(taken&&!whiskeyTakenReady())return;
     const sum=a.map((b,i)=>`${Z('Bottle','第')} ${i+1}${Z('','瓶')}: ${b.map(wname).join(', ')} → ${RM(whiskeyRate(b.length))} ${Z('each','每人')}${taken?' · '+Z('bought','买价')+' '+RM(SP.bottleCost[i]):''}`).join('\n');
-    if(!confirm((taken?Z(`Took it now · paid by ${SP.payer}`,`已经拿了 · ${SP.payer} 付`):Z('Add to next trip','加进下一趟'))+'\n'+sum))return;
-    const p={farm:SP.farm,kind:'PERSONAL',item_id:SP.item,mode,ask_date:spotAsked(),bottles:a,detail:SP.detail==='KAPAK'?'KAPAK':undefined};if(taken){p.bottle_prices=a.map((b,i)=>SP.bottleCost[i]);p.paid_by=SP.payer;}
+    if(!confirm((taken?Z(`Confirm actual delivery, payment by ${SP.payer}, and lawful salary deduction authorisation for each worker`, `确认实际交货、${SP.payer} 付款，并核实每位工人的合法扣薪授权`):Z('Add to next trip','加进下一趟'))+'\n'+sum))return;
+    const p={farm:SP.farm,kind:'PERSONAL',item_id:SP.item,mode,ask_date:spotAsked(),bottles:a,detail:SP.detail==='KAPAK'?'KAPAK':undefined};if(taken){p.bottle_prices=a.map((b,i)=>SP.bottleCost[i]);p.paid_by=SP.payer;p.deduction_authorised=true;}
     const r=await act('shop_owner_spot',p,taken?Z('Written now','已经记了'):Z('Added to next trip','已加入下一趟'));
     if(r){SP={farm:SP.farm,kind:SP.kind,worker:null,item:null,qty:1,price:null,custom:'',ws:null,detail:'',mode:'WANT'};render();}
   }
@@ -2216,9 +2217,9 @@ const Owner = (() => {
  const rows=Object.entries(spotRows()),taken=mode==='TAKEN',farm=SP.farm,item=SP.item,price=Number(SP.price),payer=SP.specPayer;
  if(taken&&(rows.length!==1||!detailPriceOk(price)||!detailPriceOk(SP.sell)||!BUYERS.includes(payer)))return;
  const it=IT(item),desc=rows.map(([id,r])=>`${wname(id)} · ${r.detail} × ${r.qty}`).join('\n');
- if(!confirm(taken?`${Z('Confirm actual advance and salary deduction','确认实际垫付及扣薪')}\n${desc}\n${RM(price*rows[0][1].qty)} · ${payerLabel(payer)}`:`${Z('Add to next trip','加入下一趟')}\n${it.label}\n${desc}`))return;
+ if(!confirm(taken?`${Z('Confirm actual delivery, payment and lawful salary deduction authorisation','确认实际交货、付款及合法扣薪授权')}\n${desc}\n${RM(price*rows[0][1].qty)} · ${payerLabel(payer)}`:`${Z('Add to next trip','加入下一趟')}\n${it.label}\n${desc}`))return;
  SpotSpecBusy=true;busy(1);let saved=0,err=null;
- try{for(const [id,r] of rows){const p={farm,kind:'PERSONAL',item_id:item,worker_id:id,qty:r.qty,detail:fixedVariant(it)?undefined:r.detail,mode,ask_date:spotAsked()};if(taken){p.price=price;p.paid_by=payer;p.sell=Number(SP.sell);}await rpc('shop_owner_spot',p);saved++;}}
+ try{for(const [id,r] of rows){const p={farm,kind:'PERSONAL',item_id:item,worker_id:id,qty:r.qty,detail:fixedVariant(it)?undefined:r.detail,mode,ask_date:spotAsked()};if(taken){p.price=price;p.paid_by=payer;p.sell=Number(SP.sell);p.deduction_authorised=true;}await rpc('shop_owner_spot',p);saved++;}}
  catch(e){err=e;}
  SP={farm,kind:'PERSONAL',worker:null,item:null,qty:1,price:null,custom:'',ws:null,detail:'',mode:'WANT'};
  try{await reload();render();}catch(e){err=err||e;}finally{SpotSpecBusy=false;busy(0);}
@@ -2297,16 +2298,11 @@ const Owner = (() => {
     if(mode==='TAKEN'&&whPolicy(SP.item).stock_managed)return toast(Z('Create the request and confirm the reserved stock delivery in DELIVER.','库存商品先加入需求，再到 DELIVER 确认实际出库，不重复记采购付款。'));
     if(spotSpecs().length)return spotSpecSave(mode);
     if(whiskeySpot()) return whiskeySave(mode);
-    if(false){
-      const id=whiskeyBottles()[0][0];if(!confirm(Z('Deduct RM50 for one bottle from '+wname(id)+'?','确认 '+wname(id)+' 一人一瓶，扣 RM50？')))return;
-      const p={farm:SP.farm,kind:SP.kind,item_id:SP.item,qty:1,mode:'TAKEN',price:50,paid_by:SP.payer};if(SP.kind==='PERSONAL')p.worker_id=id;else p.share_ids=[id];
-      const r=await act('shop_owner_spot',p,Z('Written now','已经记了'));if(r){SP={farm:SP.farm,kind:SP.kind,worker:null,item:null,qty:1,price:null,custom:'',ws:null,detail:'',mode:'WANT'};render();}return;
-    }
     const p = {farm:SP.farm, kind:SP.kind, worker_id: SP.kind === 'PERSONAL' ? SP.worker : undefined, qty:SP.qty, mode,ask_date:spotAsked()};
     if(SP.item) p.item_id = SP.item; else p.custom_name = SP.custom.trim();
     if((SP.detail||'').trim()) p.detail = SP.detail.trim();
     if(mode === 'TAKEN'){ p.price = SP.price; p.paid_by = SP.payer; if(SP.kind === 'SHARED') p.share_ids = halfAuto(B.today)?[]:SP.ws; if(SP.kind === 'PERSONAL'){ p.sell = SP.sell; p.worker_paid = !!SP.wpaid; }
-      if(!confirm(SP.kind === 'PERSONAL' ? Z(`Bought ${RM(SP.price*SP.qty)} (${SP.payer}) · worker ${SP.wpaid ? 'paid cash' : 'pays ' + RM(SP.sell*SP.qty)}?`, `买价 ${RM(SP.price*SP.qty)}（${SP.payer}）· 工人${SP.wpaid ? '已付现金' : '扣 ' + RM(SP.sell*SP.qty)}？`) : Z(`Write ${RM(SP.price*SP.qty)} now (${SP.payer})?`, `马上记 ${RM(SP.price*SP.qty)}（${SP.payer} 付）？`))) return; }
+      if(!confirm(SP.kind === 'PERSONAL' ? Z(`Confirm actual delivery · bought ${RM(SP.price*SP.qty)} (${SP.payer}) · ${SP.wpaid ? 'worker paid cash' : 'lawful salary deduction authorisation confirmed for ' + RM(SP.sell*SP.qty)}?`, `确认实际交货 · 买价 ${RM(SP.price*SP.qty)}（${SP.payer}）· ${SP.wpaid ? '工人已付现金' : '已核实合法扣薪授权 ' + RM(SP.sell*SP.qty)}？`) : Z(`Write ${RM(SP.price*SP.qty)} now (${SP.payer})?`, `马上记 ${RM(SP.price*SP.qty)}（${SP.payer} 付）？`))) return; if(SP.kind==='PERSONAL'&&!SP.wpaid)p.deduction_authorised=true; }
     const r = await act('shop_owner_spot', p, mode === 'TAKEN' ? Z('Written now','已经记了') : Z('Added to the next trip — the Leader sees it too','已加进下一趟 — 工头也看得到'));
     if(r){ SP = {farm:SP.farm, kind:SP.kind, worker:null, item:null, qty:1, price:null, custom:'', ws:null, detail:'',mode:'WANT'}; render(); }
   }
@@ -2352,8 +2348,8 @@ const Owner = (() => {
     const ok = MD.farm && MD.worker && MD.item && parseFloat(MD.amount) > 0 && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
     b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button>`; }
   async function medSave(mode){ const w = wname(MD.worker), it = IT(MD.item), amt = RM(parseFloat(MD.amount));
-    if(!confirm(mode === 'DEDUCT' ? Z(`Deduct ${amt} (${it.label}) from ${w}'s salary?`, `从 ${w} 的薪水扣 ${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
-    const r = await act('shop_owner_medical', {farm:MD.farm, worker_id:MD.worker, item_id:MD.item, amount:parseFloat(MD.amount), date:MD.date, paid_by:MD.by, mode},
+    if(!confirm(mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
+    const r = await act('shop_owner_medical', {farm:MD.farm, worker_id:MD.worker, item_id:MD.item, amount:parseFloat(MD.amount), date:MD.date, paid_by:MD.by, mode, deduction_authorised:mode==='DEDUCT'},
       mode === 'DEDUCT' ? Z('Deducted · see Records','已扣薪水 · 在「记录」看得到') : Z('Recorded as farm cost · see Records','已记成园里开销 · 在「记录」看得到'));
     if(r){ MD = {farm:MD.farm, worker:null, item:null, amount:'', date:B.today, by:MD.by}; render(); } }
   async function mgrOnly(id, on){ await act('shop_owner_item_flag', {item_id:id, mgr_only:on}, on ? Z('Managers only · Leaders no longer see it','只给管理层 · 工头看不到了') : Z('Leaders can pick it again','工头又可以选了')); }
