@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 140;
+const APP_VERSION = 141;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -403,6 +403,7 @@ function topDetail(d){const p=String(d||'').split('·').map(v=>v.trim());if(p.le
 
 function whiskeyBrands(it){return Array.isArray(it?.brand_variants)?it.brand_variants.filter(x=>x?.code==='KAPAK'):[];}
 function isPhoneProduct(it){return /^(?:HANDPHONE|PHONE|MOBILE PHONE|SMARTPHONE)$/i.test(String(it?.code||it?.label||'').trim());}
+function medicineChild(it){return it?.kind==='PERSONAL'&&String(it.code||'').startsWith('UBAT:');}
 function fixedVariant(it){
  if(!it||it.custom)return null;
  const norm=x=>String(x||'').trim().toUpperCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ');
@@ -1173,7 +1174,7 @@ const Owner = (() => {
   const whLink=l=>WH?.links?.find(x=>x.request_id===l.id)||{};
   const whPolicy=id=>{const p=WH?.policy?.find(x=>x.option_id===id);if(p)return p;const it=IT(id);return ((it.code==='ROKOK'&&it.unit==='SET')||(it.code==='CIGARETTES'&&it.unit==='CARTON'))&&Number(it.default)>0?{price_mode:'FIXED',fixed_sell:Number(it.default),stock_managed:false}:{};};
   const whManaged=l=>!!whPolicy(l.item_id).stock_managed;
-  const whStockEligible=it=>!!it?.id&&['FARM','PERSONAL','SHARED'].includes(it.kind)&&!['TOP UP','PINJAM','UBAT','DOCTOR','SIM CARD','PHONE','HANDPHONE','MOBILE PHONE','SMARTPHONE'].includes(String(it.code||'').toUpperCase());
+  const whStockEligible=it=>!!it?.id&&!medicineChild(it)&&['FARM','PERSONAL','SHARED'].includes(it.kind)&&!['TOP UP','PINJAM','UBAT','DOCTOR','SIM CARD','PHONE','HANDPHONE','MOBILE PHONE','SMARTPHONE'].includes(String(it.code||'').toUpperCase());
   const whBottleStock=l=>l?.buy?.warehouse_bottle===true||l?.buy?.warehouse_bottle==='true';
   const whPhysicalRows=ls=>{const seen=new Set();return ls.filter(l=>{if(!l.bottle_id)return true;if(seen.has(l.bottle_id))return false;seen.add(l.bottle_id);return true;});};
   const whPhysicalQty=ls=>whPhysicalRows(ls).reduce((n,l)=>n+(l.bottle_id?1:Number(l.qty)),0);
@@ -2454,32 +2455,40 @@ const Owner = (() => {
   }
 
   /* ---------- Doctor / medicine (managers only items: UBAT, DOCTOR …) ---------- */
-  let MD = null;
+  let MD = null, MedBusy=false;
+  const medicineList=()=>B.items.filter(i=>medicineChild(i)&&i.mgr_only).slice().sort((a,b)=>a.label.localeCompare(b.label));
+  const medicineRoot=()=>B.items.find(i=>i.kind==='PERSONAL'&&i.code==='UBAT'&&i.mgr_only);
+  function medMedicine(){if(MedBusy)return;MD={...MD,medicine:true,item:null};render();}
+  function medSelect(id){if(MedBusy)return;const i=B.items.find(x=>x.id===id&&x.kind==='PERSONAL'&&x.mgr_only);if(!i)return;MD={...MD,item:id,medicine:medicineChild(i)||i.code==='UBAT'};render();}
   function medPage(){
-    if(!MD) MD = {farm:null, worker:null, item:null, amount:'', date:B.today, by:null};
-    const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only);
+    if(!MD) MD = {farm:null, worker:null, item:null, medicine:false, amount:'', date:B.today, by:null,op:uuid()};
+    const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only&&!medicineChild(i));
     let h = `<div class="hero"><div><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1><div class="sub">${Z('Only managers see this. Leaders cannot pick these items.','只有管理层看得到，工头选不到这些。')}</div></div>${back()}</div>
       <div class="sectionhead">1 · ${Z('Farm','园')}</div><div class="pills">${FARMS.map(f => `<button class="pill ${MD.farm===f?'on':''}" onclick="Owner.md({farm:'${f}',worker:null})">${f}</button>`).join('')}</div>`;
     if(!MD.farm) return h;
     h += `<div class="sectionhead">2 · ${Z('Who','谁')}</div><div class="pills" style="flex-wrap:wrap">${workers(MD.farm).map(w => `<button class="pill ${MD.worker===w.id?'on':''}" onclick="Owner.md({worker:'${w.id}'})">${esc(w.name)}</button>`).join('') || `<span class="mut">${Z('No workers','没有工人')}</span>`}</div>
-      <div class="sectionhead">3 · ${Z('What','什么')}</div><div class="pills" style="flex-wrap:wrap">${its.map(i => `<button class="pill ${MD.item===i.id?'on':''}" onclick="Owner.md({item:'${i.id}'})">${icon(i.label, i.icon)} ${esc(i.label)}</button>`).join('') || `<span class="mut">${Z('Switch an item to "managers only" in Items & prices','先在「物品和价钱」把物品设成「只给管理层」')}</span>`}</div>
+      <div class="sectionhead">3 · ${Z('What','什么')}</div><div class="pills" style="flex-wrap:wrap">${its.map(i => i.code==='UBAT'? `<button class="pill ${MD.medicine?'on':''}" onclick="Owner.medMedicine()">💊 UBAT · ${Z('Medicine','药物')}</button>`:`<button class="pill ${MD.item===i.id?'on':''}" data-id="${esc(i.id)}" onclick="Owner.medSelect(this.dataset.id)">${icon(i.label, i.icon)} ${esc(i.label)}</button>`).join('') || `<span class="mut">${Z('Switch an item to "managers only" in Items & prices','先在「物品和价钱」把物品设成「只给管理层」')}</span>`}</div>
+      ${MD.medicine?`<div class="card" style="margin-top:10px;padding:12px"><b>${Z('Choose actual medicine','选择实际药物')}</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0">${medicineList().map(i=>`<button class="food pick ${MD.item===i.id?'chosen':''}" style="display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;padding:8px;overflow-wrap:anywhere" data-id="${esc(i.id)}" onclick="Owner.medSelect(this.dataset.id)">${icoBox(i,i.label)}<b>${esc(i.label)}</b></button>`).join('')}</div><button class="btn small block" onclick="Owner.medicineAdd('med')">＋ ${Z('Add medicine','新增药物')}</button>${medicineRoot()?`<button class="btn small light block ${MD.item===medicineRoot().id?'on':''}" data-id="${esc(medicineRoot().id)}" onclick="Owner.medSelect(this.dataset.id)">${Z('Medicine not specified (original UBAT)','未细分药物（原 UBAT）')}</button>`:''}</div>`:''}
       <div class="field" style="margin-top:12px;max-width:260px"><label>${Z('Amount (RM)','金额 (RM)')}</label><input id="mdamt" type="number" inputmode="decimal" step="0.01" value="${esc(MD.amount)}" oninput="Owner.mdAmt(this.value)"></div>
       <div class="field" style="max-width:260px"><label>${Z('Date','日期')}</label><input type="date" value="${MD.date}" max="${B.today}" onchange="Owner.md({date:this.value})"></div>
       <div class="field"><label>${Z('Who actually paid?','实际谁付钱？')}</label>${payPills(MD.by, 'Owner.mdBy')}</div>
       <div style="height:8px"></div><div class="bottom" id="bottombar" style="flex-direction:column;align-items:stretch;position:static"></div>`;
     return h;
   }
-  function md(o){ MD = {...MD, ...o}; render(); }
-  function mdBy(v){ MD.by = v; render(); }
-  function mdAmt(v){ MD.amount = v; medBar(); }
+  function md(o){ if(MedBusy)return;MD = {...MD, ...o}; render(); }
+  function mdBy(v){ if(MedBusy)return;MD.by = v; render(); }
+  function mdAmt(v){ if(MedBusy)return;MD.amount = v; medBar(); }
   function medBar(){ const b = document.getElementById('bottombar'); if(!b || ui.view !== 'med') return;
-    const ok = MD.farm && MD.worker && MD.item && parseFloat(MD.amount) > 0 && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
+    const ok = !MedBusy&&MD.farm && MD.worker && B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only)&&detailPriceOk(MD.amount)&&MD.date&&MD.date<=B.today && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
     b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button>`; }
-  async function medSave(mode){ const w = wname(MD.worker), it = IT(MD.item), amt = RM(parseFloat(MD.amount));
+  async function medSave(mode){ if(MedBusy||!MD?.farm||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w = wname(MD.worker), it = IT(MD.item), amt = RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
     if(!confirm(mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
-    const r = await act('shop_owner_medical', {farm:MD.farm, worker_id:MD.worker, item_id:MD.item, amount:parseFloat(MD.amount), date:MD.date, paid_by:MD.by, mode, deduction_authorised:mode==='DEDUCT'},
-      mode === 'DEDUCT' ? Z('Deducted · see Records','已扣薪水 · 在「记录」看得到') : Z('Recorded as farm cost · see Records','已记成园里开销 · 在「记录」看得到'));
-    if(r){ MD = {farm:MD.farm, worker:null, item:null, amount:'', date:B.today, by:MD.by}; render(); } }
+    MedBusy=true;medBar();busy(1);try{
+      const p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode==='DEDUCT',op_id:MD.op||(MD.op=uuid())};
+      const r=await rpc('shop_owner_medical',p);if(!r?.ok)throw Error(Z('Save not confirmed; retry the same record','保存未确认，请重试同一笔'));
+      MD={farm:MD.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:MD.by,op:uuid()};PC=null;
+      try{await reload();toast(mode==='DEDUCT'?Z('Medical expense saved','医疗费用已入账'):Z('Recorded as farm cost','已记成园里开销'));}catch(e){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
+    }catch(e){toast(errZ(e.message));}finally{MedBusy=false;busy(0);render();} }
   async function mgrOnly(id, on){ await act('shop_owner_item_flag', {item_id:id, mgr_only:on}, on ? Z('Managers only · Leaders no longer see it','只给管理层 · 工头看不到了') : Z('Leaders can pick it again','工头又可以选了')); }
 
   /* ---------- Leaders & phones ---------- */
@@ -2534,11 +2543,16 @@ const Owner = (() => {
     for(const k of [cur]){
       h += `<div class="sectionhead">${KINDS[k].ico} ${KINDS[k].name}${k === 'FOOD' ? '' : ` <button class="btn small light" style="margin-left:8px" onclick="Owner.addItem('${k}')">${Z('+ Add item','+ 加物品')}</button>`}</div><div class="card" style="padding:8px 14px">`;
       for(const e of priceEntries(k)) h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);
-      h += '</div>';const restricted=priceEntries(k,true);if(restricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
+      h += '</div>';const restricted=priceEntries(k,true);if(restricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){if(e.group==='UBAT')h+=medicineCatalogueRow(e);else for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
     return h;
   }
 
-  function priceEntries(k,managerOnly=false){const list=B.items.filter(x=>x.kind===k&&!!x.mgr_only===managerOnly).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label),OL==="zh"?"zh":"en"));return k==='PERSONAL'?productEntries(list,!managerOnly):list.map(item=>({item}));}
+  function priceEntries(k,managerOnly=false){const list=B.items.filter(x=>x.kind===k&&!!x.mgr_only===managerOnly).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label),OL==="zh"?"zh":"en"));if(k==='PERSONAL'&&managerOnly){const root=list.find(i=>i.code==='UBAT'),children=list.filter(medicineChild),other=list.filter(i=>i.code!=='UBAT'&&!medicineChild(i));return [...(root||children.length?[{group:'UBAT',root,variants:children}]:[]),...productEntries(other,false)];}return k==='PERSONAL'?productEntries(list,!managerOnly):list.map(item=>({item}));}
+  function medicineCatalogueRow(e){return '<div class="line" data-catalogue-row="1" data-search="'+esc(['UBAT','药物',...e.variants.map(i=>i.label)].join(' '))+'" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px">'+(e.root?icoBox(e.root,'UBAT'):'💊')+'<span><b>UBAT · '+Z('Medicine','药物')+'</b><br><small class="mut">'+e.variants.length+' '+Z('medicines','种药物')+'</small></span></span><button class="btn small light" onclick="Owner.medicineGroupOpen()">'+Z('Manage medicines','管理药物')+' ›</button></div>';}
+  function medicineGroupOpen(){const xs=medicineList();openModal('<h2>💊 UBAT · '+Z('Medicine','药物')+'</h2>'+xs.map(i=>'<div class="line" style="gap:10px">'+icoBox(i,i.label)+'<b style="flex:1;overflow-wrap:anywhere">'+esc(i.label)+'</b><button class="btn small light" data-id="'+esc(i.id)+'" onclick="Owner.editItem(this.dataset.id)">'+Z('Edit medicine','编辑药物')+'</button></div>').join('')+(!xs.length?'<div class="hint">'+Z('No medicines added yet','尚未新增药物')+'</div>':'')+'<button class="btn primary block" onclick="Owner.medicineAdd()">＋ '+Z('Add medicine','新增药物')+'</button><button class="btn block" onclick="closeModal()">'+Z('Close','关闭')+'</button>');}
+  function medicineAdd(origin='catalogue'){if(CatBusy||MedBusy)return;const old=catDraft();if(old){catResume();return;}catPersist({kind:'PERSONAL',group:'UBAT',origin,label:'',id:null});catModal(CatDraft);}
+  function medicineEdit(i){openModal('<h2>✎ '+esc(i.label)+'</h2><div class="line">'+icoBox(i,i.label)+'<button class="btn small light" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.photo(this.dataset.id)">📷 '+Z('Add / change photo','新增／更换照片')+'</button></div><div class="field"><label>'+Z('Medicine name','药物名称')+'</label><input id="medicine-name" maxlength="30" value="'+esc(i.label)+'"></div><div class="hint">'+Z('Actual amount is entered when recording medical expenses.','每次买药填写实际金额，不设固定药价。')+'</div><button class="btn primary block" data-id="'+esc(i.id)+'" onclick="Owner.medicineSaveEdit(this.dataset.id)">'+Z('Save name','保存名称')+'</button><button class="btn light danger block" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.hideItem(this.dataset.id)">'+Z('Remove from catalogue','从资料库移除')+'</button><button class="btn block" onclick="Owner.medicineGroupOpen()">'+Z('Back','返回')+'</button>');}
+  async function medicineSaveEdit(id){if(CatBusy)return;const label=String($('#medicine-name')?.value||'').trim().replace(/\\s+/g,' ').toUpperCase();if(!label||label.length>30)return toast(Z('Enter 1–30 characters','请输入 1–30 个字'));CatBusy=true;busy(1);try{const r=await rpc('shop_owner_item_rename',{item_id:id,label});if(!r?.ok)throw Error(Z('Save not confirmed','保存未确认'));await catRefresh();medicineGroupOpen();}catch(e){toast(errZ(e.message));}finally{CatBusy=false;busy(0);}}
   function catalogueItemRow(i,k){return `<div class="line" data-catalogue-row="1" data-search="${esc(String(i.label||"")+" "+String(i.code||"")+" "+whiskeyBrands(i).map(v=>v.label).join(' '))}" style="flex-wrap:wrap"><span style="display:flex;gap:10px;align-items:center;min-width:0">${icoBox(i,i.label)}<span><b>${esc(i.label)}</b>${!itemPhoto(i)?` <span class="tag warn">${Z('Photo pending','照片待补')}</span>`:''}${i.unit?` <span class="mut">${esc(i.unit)}</span>`:''}${whiskeyBrands(i).length?`<br><small class="mut">${Z('Brand','品牌规格')} · ${esc(whiskeyBrands(i).map(v=>v.label).join(' / '))}</small>`:''}<br>${k==='PERSONAL'?`<span class="tag ok">${Z('Sell','卖')} ${i.default!=null?RM(i.default):'—'}</span>${(i.prices||[]).length>1?` <span class="mut" style="font-size:12px">${(i.prices||[]).map(RM).join(' / ')}</span>`:''}`:(i.prices||[]).map(p=>`<span class="tag ${p==i.default?'ok':''}">${RM(p)}</span>`).join(' ')||`<span class="mut">${Z('no price','没价钱')}</span>`}</span></span><button class="btn small light" onclick="Owner.editItem('${i.id}')">✎ ${Z('Edit item','编辑商品')}</button></div>`;}
   const catGroupLabel=g=>({SHIRT:Z('SHIRT','SHIRT · 衣服'),PANTS:Z('PANTS','PANTS · 裤子'),CABLE:Z('CABLE','CABLE · 电话线'),CHARGER:Z('CHARGER','CHARGER · 充电头'),'ROKOK MYANMAR':Z('ROKOK MYANMAR','ROKOK MYANMAR · 缅甸香烟')})[g]||g;
   function catalogueGroupRow(e){const real=e.variants.filter(i=>!i.custom),first=real.find(i=>itemPhoto(i))||real[0],labels=e.variants.map(i=>variantSpecLabel(i,OL==='zh'));
@@ -2549,7 +2563,7 @@ const Owner = (() => {
 
   function catalogueSearch(value){const q=String(value||'').trim().toLowerCase();for(const el of document.querySelectorAll('#app [data-catalogue-row]'))el.style.display=String(el.dataset.search||'').toLowerCase().includes(q)?'':'none';}
   /* v13: one Edit sheet per item — name, prices, photo, list, managers only, delete */
-  function editItem(id){ const i = IT(id); if(!i) return closeModal(); const food = i.kind === 'FOOD';
+  function editItem(id){ const i = IT(id); if(!i) return closeModal();if(medicineChild(i))return medicineEdit(i); const food = i.kind === 'FOOD';
     openModal(`<h2>✎ ${esc(i.label)}</h2>
       <div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">${icoBox(i, i.label)}<span class="btnrow"><button class="btn small light" onclick="closeModal();Owner.photo('${id}')">📷 ${itemPhoto(i) ? Z('Change photo','换照片') : Z('Add photo','加照片')}</button>${itemPhoto(i) ? `<button class="btn small light" onclick="closeModal();Owner.photoDel('${id}')">✕ ${Z('Remove photo','拿掉照片')}</button>` : ''}</span></div>
       ${i.image_master_id&&i.image_master_id!==id?`<div class="hint">${Z('Photo shared with Food Order · ','共用 Food Order 主图 · ')}${esc(IT(i.image_master_id).label||'')}</div>`:''}
@@ -2593,14 +2607,15 @@ const Owner = (() => {
   const catKey=()=> 'runcit_catalogue_draft_v54_'+(B?.me?.id||'');
   function catPersist(d){CatDraft=d;lsSet(catKey(),d);}
   function catDraft(){return CatDraft||lsGet(catKey(),null);}
-  function catClose(){if(CatBusy)return;catPersist(null);closeModal();render();}
+  function catFinish(d){catPersist(null);closeModal();if(d?.group==='UBAT'){if(d.origin==='med'&&MD?.farm){ui={view:'med'};if(d.id)MD={...MD,medicine:true,item:d.id};render();}else{ui={view:'prices'};render();medicineGroupOpen();}}else render();}
+  function catClose(){if(CatBusy)return;catFinish(catDraft());}
   function catEditName(v){if(CatBusy)return;const d=catDraft();if(d&&!d.id)catPersist({...d,label:v.slice(0,30)});}
   function catError(msg){const el=$('#catError');if(el){el.textContent=msg;el.hidden=false;}else toast(msg);}
   function catModal(d){
     if(!d)return;
     const saved=!!d.id, it=saved?IT(d.id):{};
-    openModal(`<h2>${saved?'✅ '+esc(d.label):Z('Add new item','新增商品')}</h2>
-      <div class="hint">${esc(KINDS[d.kind]?.name||d.kind)}</div>
+    openModal(`<h2>${saved?'✅ '+esc(d.label):d.group==='UBAT'?Z('Add medicine','新增药物'):Z('Add new item','新增商品')}</h2>
+      <div class="hint">${esc(d.group==='UBAT'?'UBAT · '+Z('Medicine','药物'):(KINDS[d.kind]?.name||d.kind))}</div>
       ${saved?`<div class="note">${Z('Product name saved in official catalogue. Photo is optional.','商品名称已存入正式资料库。照片可以稍后补。')}</div><div class="field"><label>${Z('Choose or take a photo','选择照片或拍照')}</label><input id="catFile" type="file" accept="image/*" style="width:100%"></div><button id="catSave" class="btn primary block" onclick="Owner.catSavePhoto()">📷 ${Z('Save photo','保存照片')}</button>`:`<div class="field"><label>${Z('Item name','商品名称')}</label><input id="catName" maxlength="30" value="${esc(d.label||'')}" oninput="Owner.catEditName(this.value)" style="width:100%"></div><button id="catSave" class="btn primary block" onclick="Owner.catSaveName()">${Z('Save item','保存商品')}</button>`}
       <div id="catError" class="note bad" hidden style="margin-top:10px" role="alert"></div>
       <div class="modalfoot"><button class="btn block" onclick="Owner.catClose()">${saved?Z('Done / photo later','完成／稍后加照片'):Z('Cancel','取消')}</button></div>`);
@@ -2621,10 +2636,10 @@ const Owner = (() => {
     if(!label||label.length>30){catError(Z('Enter 1–30 characters','请输入 1–30 个字'));return;}
     catPersist({...d,label});CatBusy=true;busy(1);const btn=$('#catSave');if(btn)btn.disabled=true;
     try{
-      const id=await rpc('shop_owner_item_add',{label,kind:d.kind});
+      const id=await rpc('shop_owner_item_add',{label,kind:d.kind,...(d.group==='UBAT'?{group:'UBAT'}:{})});
       if(typeof id!=='string'||!(/^[0-9a-f-]{36}$/i.test(id)))throw Error(Z('Could not confirm saved item. Retry the same name.','未能确认保存结果，请重试同一个名称。'));
       catPersist({...d,label,id});lsSet('runcit_items_kind',d.kind);ui={view:'prices'};
-      if(!B.items.some(x=>x.id===id))B.items=[...B.items,{id,kind:d.kind,code:label,label,photo:null}];
+      if(!B.items.some(x=>x.id===id))B.items=[...B.items,{id,kind:d.kind,code:d.group==='UBAT'?'UBAT:pending':label,label,photo:null,...(d.group==='UBAT'?{mgr_only:true}:{})}];
       render();catModal(CatDraft);
       try{await catRefresh();}catch(e){catError(Z('Name saved. Catalogue refresh failed: ','名称已保存，资料库刷新失败：')+errZ(e.message));}
     }catch(e){catError(Z('Item save not confirmed: ','商品保存未确认：')+errZ(e.message));}
@@ -2633,7 +2648,7 @@ const Owner = (() => {
   function photo(id){
     if(CatBusy)return;id=IT(id)?.image_master_id||id;const it=IT(id);if(!it.id){toast(Z('Item not found — refresh','找不到商品，请刷新'));return;}
     const old=catDraft();if(old&&old.id!==id){catResume();return;}
-    catPersist(old||{id,kind:it.kind,label:it.label});catModal(CatDraft);
+    catPersist(old||{id,kind:it.kind,label:it.label,...(medicineChild(it)?{group:'UBAT',origin:'catalogue'}:{})});catModal(CatDraft);
   }
   async function catSavePhoto(){
     if(CatBusy)return;const d=catDraft();if(!d?.id)return;
@@ -2645,7 +2660,7 @@ const Owner = (() => {
         const {error}=await sb.storage.from(PHOTO_BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error)throw Error(error.message);
         catPersist({...d,path});}
       const result=await rpc('shop_owner_photo_set',{item_id:d.id,path});if(!result?.ok)throw Error('Photo save not confirmed');
-      B.items=B.items.map(x=>(x.image_master_id||x.id)===d.id?{...x,photo:path,image_src:path,image_reference:false}:x);catPersist(null);closeModal();ui={view:'prices'};render();
+      B.items=B.items.map(x=>(x.image_master_id||x.id)===d.id?{...x,photo:path,image_src:path,image_reference:false}:x);ui={view:'prices'};catFinish({...d,id:d.id});
       toast(Z('Item and photo saved','商品和照片已保存'));
       try{await catRefresh();}catch(e){toast(Z('Saved; refresh later to verify','已保存；稍后刷新核实'));}
     }catch(e){catError(Z('Photo not confirmed. Product name remains saved: ','照片保存未确认，商品名称仍已保存：')+errZ(e.message));}
@@ -3377,7 +3392,7 @@ const Owner = (() => {
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, confirmBuy, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
-          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
+          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
 
