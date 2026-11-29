@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 132;
+const APP_VERSION = 133;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2835,18 +2835,18 @@ const Owner = (() => {
   function historyReset(){PH.filters={item:'',worker:'',farm:'',month:'',status:PH.mode||'COMPLETED'};PH.offset=0;return historyLoad();}
   function historyPageMove(step){if(PH.loading||!PH.data)return;const n=PH.offset+step*60;if(n<0||n>=Number(PH.data.total))return;PH.offset=n;return historyLoad();}
   function historyCard(x){
-    const cancelled=['CANCELLED','REJECTED'].includes(x.status),state=x.status==='BOUGHT'?Z('Bought','已购买'):cancelled?Z('Cancelled','已取消'):x.reversed?Z('Reversed','已冲销／退回'):x.manual_closed_at?Z('Closed','已结单'):Z('Legacy · not verified closed','旧账 · 未核实结单');
+    const cancelled=['CANCELLED','REJECTED'].includes(x.status),state=x.status==='BOUGHT'?Z('Bought','已购买'):cancelled?Z('Cancelled','已取消'):x.reversed?Z('Reversed','已冲销／退回'):x.manual_closed_at?Z('Closed','已结单'):x.legacy?Z('Legacy · not verified closed','旧账 · 未核实结单'):x.date_type==='TOPUP'?Z('Top-up completed','已充值'):Z('Delivered · not closed','已交货 · 未结单');
     const dateLabel=x.status==='BOUGHT'?Z('Purchase date','购买日期'):cancelled?Z('Cancelled on','取消日期'):x.date_type==='TOPUP'?Z('Top-up date','充值日期'):x.date_type==='LEGACY'?Z('Historical record date','旧账记录日期'):Z('Delivery / completion date','交货／完成日期');
     const date=v=>v?dm(v):'—',money=v=>v==null?'—':RM(v),kv=(a,b)=>'<div class="line" style="padding:6px 0"><span class="hint">'+esc(a)+'</span><b style="text-align:right">'+esc(b)+'</b></div>';
     const it=IT(x.item_id),person=x.worker||Z('No individual recipient recorded','未记录个人领用人'),actor=v=>v||Z('Not recorded','未记录');
     let h='<div class="card" style="padding:12px;margin:8px 0"><div style="display:flex;gap:10px;align-items:center">'+icoBox(it,x.item)+'<div style="flex:1;min-width:0"><b style="overflow-wrap:anywhere">'+esc(x.item)+' × '+esc(x.qty)+'</b><div class="hint">'+esc(x.farm)+' · '+esc(KINDS[x.kind]?.name||x.kind)+'</div><div style="font-size:13px;overflow-wrap:anywhere">'+esc(x.worker||'')+'</div><div class="hint">'+esc(dateLabel)+' '+esc(date(x.status==='BOUGHT'?x.purchase_date:x.closed_on))+'</div></div><div style="text-align:right;flex:none"><span class="tag '+(cancelled||x.reversed?'bad':x.manual_closed_at?'ok':'warn')+'">'+esc(state)+'</span>'+(!cancelled&&x.amount!=null?'<div style="font-weight:750;margin-top:5px">'+RM(x.amount)+'</div>':'')+'</div></div>';
     if(x.detail)h+='<div class="hint" style="margin:6px 0;overflow-wrap:anywhere">'+esc(x.detail)+'</div>';
     h+='<details style="margin-top:8px"><summary style="font-size:13px;font-weight:650">'+Z('Details','查看详情')+'</summary>'+kv(Z('Request date','要求日期'),date(x.asked))+kv(Z('Purchase date','购买日期'),date(x.purchase_date))+kv(dateLabel,date(x.status==='BOUGHT'?x.purchase_date:x.closed_on))+(x.manual_closed_at?kv(Z('Manually closed on','手动结单日期'),klReceiptTime(x.manual_closed_at).slice(0,10)):'')+kv(Z('Worker / recipient','工人／领用人'),person);
-    if(!cancelled){h+=kv(Z('Buy price per unit','单位买价'),money(x.buy_price));if(x.kind==='PERSONAL')h+=kv(Z('Sell price per unit','单位卖价'),money(x.sell_price))+kv(Z('Salary deduction','工资扣款'),money(x.deduction));h+=kv(Z('Payer','付款人'),x.payer?payerLabel(x.payer):'—');if(x.payment_date)h+=kv(Z('Payment date','付款日期'),date(x.payment_date));if(x.batch_id)h+=kv(Z('Batch','批次'),whBatchLabel({id:x.batch_id}));if(x.sent_qty!=null)h+=kv(Z('Received / sent','点收／送出'),String(x.received_qty??0)+' / '+String(x.sent_qty));}
+    if(!cancelled){h+=kv(Z('Buy price per unit','单位买价'),money(x.buy_price));if(x.kind==='PERSONAL')h+=kv(Z('Sell price per unit','单位卖价'),money(x.sell_price))+kv(Z('Salary deduction','工资扣款'),money(x.deduction));h+=kv(Z('Payer','付款人'),x.payer==='MULTIPLE'?Z('Multiple payers','多位付款人'):x.payer?payerLabel(x.payer):'—');if(x.payment_date)h+=kv(Z('Payment date','付款日期'),date(x.payment_date));if(x.batch_id)h+=kv(Z('Batch','批次'),whBatchLabel({id:x.batch_id}));if(x.sent_qty!=null)h+=kv(Z('Received / sent','点收／送出'),String(x.received_qty??0)+' / '+String(x.sent_qty));}
     h+=kv(Z('Requested by (management)','申请录入人（管理层）'),actor(x.requested_by))+kv(Z('Purchased by','采购录入人'),actor(x.purchased_by))+kv(Z('Delivered by','交货确认人'),actor(x.delivered_by))+kv(Z('Closed by','结单人'),actor(x.closed_by));
     if(x.reversed)h+=kv(Z('Return date','退回日期'),date(x.reversal_date))+kv(Z('Return recorded by','退回操作人'),actor(x.reversal_by))+kv(Z('Return reason','退回原因'),actor(x.reversal_reason));
     if(x.note)h+='<div class="hint" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">'+esc(x.note)+'</div>';
-    return h+'</details>'+deliveryHistoryProtection(x)+(PH.mode==='DELIVERED'&&x.status==='CONFIRMED'&&!x.reversed&&!x.manual_closed_at&&!x.legacy&&['PERSONAL','FARM'].includes(x.kind)&&!x.worker_paid&&Number(x.received_qty)===0?deliveryEditButton(x.id):'')+(x.batch_id&&whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id))&&PH.mode!=='DELIVERED'?whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id)):x.status==='BOUGHT'&&whFindLine(x.id)?.pay_id&&!whReady(whFindLine(x.id))?whDirectEditButton(x.id)+'<button class="btn small light" data-id="'+esc(x.id)+'" onclick="Owner.unbuy(this.dataset.id)">'+Z('Undo mistaken purchase','撤回误录')+'</button>':'')+'</div>';
+    return h+'</details>'+deliveryHistoryProtection(x)+(x.date_type==='DELIVERY'&&x.status==='CONFIRMED'&&!x.reversed&&!x.manual_closed_at&&!x.legacy&&['PERSONAL','FARM'].includes(x.kind)&&!x.worker_paid&&Number(x.received_qty)===0?deliveryEditButton(x.id):'')+(x.batch_id&&whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id))&&x.status==='BOUGHT'?whBatchHistoryEdit((WH?.batches||[]).find(b=>b.id===x.batch_id)):x.status==='BOUGHT'&&whFindLine(x.id)?.pay_id&&!whReady(whFindLine(x.id))?whDirectEditButton(x.id)+'<button class="btn small light" data-id="'+esc(x.id)+'" onclick="Owner.unbuy(this.dataset.id)">'+Z('Undo mistaken purchase','撤回误录')+'</button>':'')+'</div>';
   }
 
   // Read-only, manager-authorized history: only human-readable audit summaries.
@@ -2878,7 +2878,7 @@ const Owner = (() => {
     }catch(e){const el=$('#eh-body');if(seq!==EHSeq||!el)return;el.innerHTML='<div class="note warn">'+Z('Unable to load correction history. Try again.','无法读取更正历史，请重试。')+'</div><button class="btn block" onclick="Owner.editHistoryOpen()">'+Z('Retry','重试')+'</button>';}
   }
   function deliveryHistoryProtection(x){
-    if(PH.mode!=='DELIVERED'||x.status!=='CONFIRMED')return '';
+    if(x.date_type!=='DELIVERY'||x.status!=='CONFIRMED')return '';
     const reason=x.reversed?Z('Returned / reversed record','已退回／冲销'):x.manual_closed_at?Z('Manually closed','已手动结单'):x.legacy?Z('Historical record not verified','旧账尚未核实'):x.worker_paid?Z('Worker cash already collected','已收工人现金'):Number(x.received_qty)>0?Z('Leader already confirmed receipt','工头已点收'):!['PERSONAL','FARM'].includes(x.kind)?Z('Use the original special-item workflow','请通过原有专项流程处理'):'';
     return reason?'<div class="note warn" style="padding:8px;margin:8px 0;font-size:13px">🔒 '+esc(reason)+' · '+Z('Protected; do not overwrite original record.','原记录受保护，不可直接覆盖。')+'</div>':'';
   }
