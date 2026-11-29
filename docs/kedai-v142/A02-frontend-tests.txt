@@ -1,0 +1,13 @@
+A02 source 64886e222aa8b53a29824248a2ed320f36502076
+PASS used stock qty cost and payment fields transmitted
+PASS available 12 minus 6 delivered minus 1 reserved equals 5
+PASS cannot reduce below delivered plus reserved
+PASS exact delivered and reserved leaves zero available
+PASS overpayment rejected
+PASS actual partial payment remains independent; supplier due 5.60
+PASS explicit unpaid choice zeroes payment and date
+PASS protected record retains original cost qty and payer
+PASS direct delivered quantity protected and purchase date after delivery rejected
+PASS new version keeps UBAT group and one-step delivery
+PASS all JS parses
+11/11 source-level checks passed. No SQL transaction/browser validation.
