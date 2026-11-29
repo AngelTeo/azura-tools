@@ -640,7 +640,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 97;
+const APP_VERSION = 98;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -1090,11 +1090,19 @@ function setWorkerFilter(f){
   renderWorkers();
 }
 // Coming back from the Workers system → reload so worker changes show here
-let HIDDEN_AT = 0;
+let HIDDEN_AT = 0, CROSS_REFRESH = false;
+async function refreshSalaryOfficial(){
+  if(!CLOUD_OK||dirty||syncing||CROSS_REFRESH)return false;
+  CROSS_REFRESH=true;gate('<p>Checking latest official Salary records…</p>');
+  try{await loadData();document.getElementById('gate').style.display='none';return true;}
+  catch(e){gate('<p>Could not verify latest records. Reload before editing or locking Salary.</p><button class="btn btn-pri" onclick="location.reload()">Reload</button>');console.warn(e);return false;}
+  finally{CROSS_REFRESH=false;}
+}
 document.addEventListener('visibilitychange', async () => {
   if(document.visibilityState === 'hidden'){ HIDDEN_AT = Date.now(); return; }
-  if(!CLOUD_OK || dirty || syncing || Date.now() - HIDDEN_AT < 120000) return;
-  try{ await loadData(); const pg = (document.querySelector('.page.on')||{}).id; if(pg) goPage(pg.replace('page-','')); renderExitRecords(); }catch(e){ console.warn(e); }
+  if(!HIDDEN_AT||document.getElementById('modal-overlay').classList.contains('on'))return;
+  HIDDEN_AT=0;
+  if(await refreshSalaryOfficial()){refreshCurrentPage();renderExitRecords();}
 });
 function goPage(p){
   document.querySelectorAll('.ad-sheet,.ad-dim').forEach(el => el.style.display = 'none');
@@ -3341,11 +3349,15 @@ async function waitSynced(){
   return !(dirty || syncing);
 }
 
+let LOCK_REVIEW_SIGNATURE = null;
+function lockReviewSignature(mk){return JSON.stringify(workersInMonthLive(mk).map(w=>[w.id,calcWorkerSummaryLive(w,mk)]));}
 async function openLockModal(){
   const mk = monthKey();
   if(!(await waitSynced())){ toast('Changes are still saving. Wait for "Saved", then lock.'); return; }
+  if(!(await refreshSalaryOfficial())){toast('Unable to verify the latest Salary records');return;}
   const ws = workersInMonthLive(mk);
   if(!ws.length){ toast('No workers this month'); return; }
+  LOCK_REVIEW_SIGNATURE=lockReviewSignature(mk);
   const short = loanShort(mk).filter(x => !x.decided);
   if(short.length){ goPage('advance'); avDecide(short[0].w.id); toast('Decide the loans first: salary not enough for ' + short.length + ' worker' + (short.length>1?'s':''), 4000); return; }
   const issues = lockChecks(mk);
@@ -3367,6 +3379,8 @@ async function openLockModal(){
 async function doLockMonth(mk){
   const btn = document.getElementById('btn-do-lock'); if(btn) btn.disabled = true;
   if(!(await waitSynced())){ toast('Changes are still saving'); if(btn) btn.disabled=false; return; }
+  if(!(await refreshSalaryOfficial())){if(btn)btn.disabled=false;return;}
+  if(isLocked(mk)||LOCK_REVIEW_SIGNATURE!==lockReviewSignature(mk)){closeModal();refreshCurrentPage();toast('Salary data changed. Review the latest totals before locking.');return;}
   const slips = workersInMonthLive(mk).map(w => {
     const s = calcWorkerSummaryLive(w, mk);
     return {worker_id: w.id, data: Object.assign({}, s, {
