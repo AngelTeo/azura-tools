@@ -1,0 +1,22 @@
+v141 source efa430e0ba5874dace23f8b0bb38bbabbcd2c9c3
+PASS empty UBAT parent visible
+PASS DOCTOR separate
+PASS three children grouped under one UBAT
+PASS children absent from normal personal list
+PASS toothpaste not medicine
+PASS ordinary catalogue unaffected
+PASS first selector shows parent not child
+PASS expanded group shows three medicines and add
+PASS legacy unspecified option preserved
+PASS selected child retained
+PASS company child ID amount payer correct
+PASS success resets worker and item
+PASS deduction authorisation and Petty Cash preserved
+PASS operation IDs distinct on success
+PASS catalogue add uses UBAT group
+PASS new medicine selected on return to medical
+PASS medicine excluded from stock
+PASS name/photo reuse existing photo flow
+PASS v140 and v138 retained
+PASS JS syntax
+20/20 PASS. Extracted functions and fake records; not browser or production transaction tests.
