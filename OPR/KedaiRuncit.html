@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 105;
+const APP_VERSION = 106;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1215,11 +1215,26 @@ const Owner = (() => {
     const o = {FARM:0, PERSONAL:1, SHARED:2, FOOD:3}; return [...m.values()].sort((a,b) => o[a.kind]-o[b.kind] || a.name.localeCompare(b.name)); }
   const back = () => `<button class="btn small mg-back" onclick="Owner.go('home')">${Z('← Home','← 回首页')}</button>`;
 
+  // Only the most recently requested refresh may publish a board snapshot.
+  let ReloadSeq=0,ReloadLatest=null;
   async function reload(){
-    let w;
-    try{w=await rpc('shop_owner_wh_board',{});if(!w||!Array.isArray(w.links)||!Array.isArray(w.orders)||!Array.isArray(w.policy)||!Array.isArray(w.stock)||!Array.isArray(w.batches))throw Error('Invalid Warehouse response');}
-    catch(e){WH=null;WHError=e.message;throw e;}
-    try{const [b,m,phones]=await Promise.all([rpc('shop_owner_board',{}),rpc('shop_owner_money',{}),rpc('shop_owner_wh_phones',{})]);if(!b||!Array.isArray(b.lines)||!Array.isArray(b.items)||!validMoney(m))throw Error('Invalid official purchase / payment response');if(!Array.isArray(phones))throw Error('Invalid instalment response');WH={...w,phones};WHError='';B=b;B.money=m;}catch(e){WH=null;WHError=e.message;throw e;}
+    const seq=++ReloadSeq;
+    const run=(async()=>{
+      try{
+        const w=await rpc('shop_owner_wh_board',{});
+        if(!w||!Array.isArray(w.links)||!Array.isArray(w.orders)||!Array.isArray(w.policy)||!Array.isArray(w.stock)||!Array.isArray(w.batches))throw Error('Invalid Warehouse response');
+        const [b,m,phones]=await Promise.all([rpc('shop_owner_board',{}),rpc('shop_owner_money',{}),rpc('shop_owner_wh_phones',{})]);
+        if(!b||!Array.isArray(b.lines)||!Array.isArray(b.items)||!validMoney(m))throw Error('Invalid official purchase / payment response');
+        if(!Array.isArray(phones))throw Error('Invalid instalment response');
+        if(seq!==ReloadSeq)return ReloadLatest;
+        WH={...w,phones};WHError='';B=b;B.money=m;
+      }catch(e){
+        if(seq!==ReloadSeq)return ReloadLatest;
+        WH=null;WHError=e.message;throw e;
+      }
+    })();
+    ReloadLatest=run;
+    return run;
   }
   /* v18 money helpers */
   const isWhiskeyLine = l => !!l.bottle_id;
