@@ -106,4 +106,6 @@ WHEN 'EDIT_REIMBURSEMENT' THEN jsonb_strip_nulls(jsonb_build_object('date',s#>>'
 WHEN 'EDIT_RECEIPT_GROUP' THEN jsonb_build_object('items',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('item',o->>'item','supplier',o->>'supplier','ref',o->>'ref','date',o->>'ordered_on','qty',r->'qty','unit_cost',r->'unit_cost')) ORDER BY o->>'id'),'[]') FROM jsonb_array_elements(coalesce(s->'orders','[]')) o LEFT JOIN LATERAL (SELECT v FROM jsonb_array_elements(coalesce(s->'receipts','[]')) v WHERE v->>'order_id'=o->>'id' LIMIT 1) q ON true CROSS JOIN LATERAL (SELECT q.v AS r) j),'payments',(SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('payer',CASE WHEN x#>>'{payment,source}'='PETTY' THEN 'Petty Cash' ELSE x#>>'{payment,payer}' END,'amount',x#>'{payment,amount}','date',x#>>'{payment,paid_on}'))),'[]') FROM (SELECT DISTINCT ON (v#>>'{payment,id}') v AS x FROM jsonb_array_elements(coalesce(s->'payments','[]')) v ORDER BY v#>>'{payment,id}') q))
 ELSE '{}'::jsonb END
 $function$;
+DROP FUNCTION IF EXISTS owner_data.shop_edit_shared_delivery(jsonb);
+DROP FUNCTION IF EXISTS owner_data.shop_edit_shared_delivery_state(uuid);
 COMMIT;
