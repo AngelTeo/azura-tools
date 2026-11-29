@@ -1,0 +1,21 @@
+v140 blob 4a8772af83730774c8f77a85fcad0f2fb3d387c9
+PASS FARM confirmed direct route
+PASS PERSONAL confirmed direct route
+PASS SHARED confirmed direct route
+PASS FOOD confirmed direct route
+PASS GLUE both paths retained
+PASS cancelled/reversed still blocked
+PASS no guessed direct route
+PASS undelivered direct undo retained
+PASS existing warehouse route retained
+PASS group route retained
+PASS manual closure only restricts delivery
+PASS payer-only payload TBF
+PASS payer-only payload LEX
+PASS payer-only payload LZF
+PASS payer-only payload Petty Cash
+PASS protected payer preserved
+PASS one edit button retained
+PASS v138 one-step delivery retained
+PASS JS syntax
+19/19 PASS. Synthetic source-level tests; no real transactions or browser tests.
