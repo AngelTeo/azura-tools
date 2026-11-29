@@ -1,0 +1,24 @@
+C01/C02 source 82f5d966301ed398407286d5a2b78bc45c72ec71
+PASS personal charge correction totals RM25 and authorises original deduction
+PASS changed charge without authorisation blocked
+PASS fixed selling price preserved despite manipulated input
+PASS actual acknowledgement keeps quantity date worker and recipient
+PASS invalid zero sell rejected
+PASS non-cent sell rejected
+PASS changed worker requires deduction approval
+PASS quantity plus worker change remains blocked
+PASS manual closed farm allows date and recipient correction
+PASS manual closure cannot silently reduce issued quantity
+PASS shared correction keeps fractional original quantity and no individual recipient
+PASS changed shared roster requires approval
+PASS cross-half date blocked
+PASS date before purchase blocked
+PASS zero eligible attendance blocked
+PASS shared receipt evidence preserves date
+PASS manual closure reaches delivery editor
+PASS shared and food history reach same editor
+PASS acknowledged personal reaches fee-only editor
+PASS worker cash and reversed records stay protected
+PASS existing purchase and UBAT paths retained
+PASS all JS parses
+22/22 extracted frontend checks passed. No SQL execution or authenticated browser testing.
