@@ -1,0 +1,17 @@
+A01 candidate source 0d6fe30d08b27714c68c3936d008407eeab43dd2
+PASS eligible delivered farm cost correction submits RM18
+PASS purchase and payment dates independent
+PASS quantity and specification remain protected
+PASS actual payer transmitted
+PASS ineligible delivered purchase keeps original cost dates
+PASS financial lock preserves original payer
+PASS existing undelivered direct edit retained
+PASS zero-stock batch uses history route
+PASS receipt-group history route independent of warehouse
+PASS cancelled/reversed records stay protected
+PASS ordinary direct route retained
+PASS no fabricated historical route
+PASS old pending receipt prompt removed
+PASS month card displays reported issue rather than mandatory receipt
+PASS all scripts parse
+15/15 source-level tests passed. No SQL execution, authenticated browser, cross-device or live transaction validation.
