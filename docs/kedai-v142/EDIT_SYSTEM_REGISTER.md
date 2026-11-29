@@ -16,17 +16,17 @@ Baseline: v141 / 41685614f4487b07869fca9537ba2a2cd7b415e0. No production deploym
 | E02 | A02 candidate, partial | Simple used stock with consistent issued FARM costs; other delivered categories, adjustments, returns and split arrivals remain guarded. |
 | E03 | B01 candidate, partial | Single fully paid grouped receipt: correct payer/date without touching item costs or allocations after delivery. Group cost/quantity and multiple-payment corrections remain pending. |
 | E04 | A01 candidate | Server historical batch/group route independent of current stock; test zero stock and nonstock receipt route. |
-| E05 | Pending | Old manual closure / acknowledged delivery corrections; preserve actual acknowledgement, no new expense. |
+| E05 | C01 candidate, partial | Old manual closure no longer blocks safe same-month date/recipient corrections; retain closure actor/time. Quantity remains protected for manually closed records, and actual receipt evidence cannot be overwritten. |
 | E06 | B01 candidate | Accounts uses original direct request from server money response for completed purchases, including Petty Cash. Existing warehouse routes retained. |
-| E07 | Pending | Actual selling price correction with salary link and authorisation; preserve purchase and payment. |
-| E08 | Pending | Shared/food delivery correction and grouped expenses. |
+| E07 | C01 candidate, partial | Ordinary linked PERSONAL salary unit-charge correction with explicit revised deduction authorisation, no new deduction and no change to procurement/payment. Fixed agreed prices, worker cash, historic salary, special and locked/issued salary records remain protected. |
+| E08 | C02 candidate, partial | Same editor handles whole original SHARED/FOOD expense, same-half date correction and attendance-roster reconciliation; retain actual cost and original payment. Cross-half date, quantity and amount corrections pending. |
 | E09 | Pending | Top-up historical correction; retain actual successful recharge. |
 | E10 | Pending | Unified correction history incl. request/catalogue/special flows. |
 | E11 | Pending | Medical expense edits, company/worker borne. |
 | E12 | Pending | Completed recharge detail correction. |
 | E13 | B02 candidate, partial | Correct supplier payment payer/date/reference in both accounts and supplier statement, keeping amount equal to actual successful top-ups. Wrong top-up amount, payment allocation changes, and actual refund remain pending. |
 | E14 | Pending | Phone quote, purchase, instalment and post-delivery corrections. |
-| E15 | Pending | Shared cost and actual-attendance half-month allocation consistency. |
+| E15 | C02 candidate, partial | Reconcile original group roster against actual attendance in same open half-month, update existing shop_share and salary_food together, require authorisation when membership changes; block no-attendance and locked/issued salary. Amount corrections and cross-half transfers still pending. |
 | E16 | Pending | Old void paths versus payment and actual-return rules. |
 | E17 | A01 candidate | Remove mandatory receipt count on month overview / shopping cards. |
 | E18 | A01 candidate | Include reported issue even after all goods separately acknowledged; validate monthly salary-linked scope. |
@@ -38,5 +38,6 @@ Baseline: v141 / 41685614f4487b07869fca9537ba2a2cd7b415e0. No production deploym
 - B01 also adds a reimbursement chronological guard: correction cannot reorder other dated reimbursements on the same advance; original allocation amount bounds remain in force. No real reimbursement transaction tested.
 - SQL files and rollback definitions are version-guarded draft migrations; not compiled or applied in a real database yet.
 - All tests so far source-level or simulated. No authenticated browser, cross-device, or real cloud transaction claims.
+- C01/C02: 22 extracted frontend checks passed (cumulative 67 source checks, not unique end-to-end cases). Both candidate SQL changes are in C01-delivery-worker-charge.sql; private shared helpers are revoked from PUBLIC and rollback removes them. No SQL compilation or transaction tests yet.
 ## Next release gate
 Complete remaining candidate work, apply migration series on isolated database (no production records), seed fake records, test all eligible and ineligible paths, repeat submission and stale token, refresh/relogin, verify unchanged financial/salary/stock invariants, and compare existing features. Keep production at v141 until passing.
