@@ -2492,6 +2492,7 @@ const Owner = (() => {
   function mdBy(v){ if(MedBusy)return;MD.by = v; render(); }
   function mdAmt(v){ if(MedBusy)return;MD.amount = v; medBar(); }
   function medBar(){ const b = document.getElementById('bottombar'); if(!b || ui.view !== 'med') return;
+    try{if(medPending()||!MD){b.innerHTML='';return;}}catch(e){b.innerHTML='';return;}
     const ok = !MedBusy&&MD.farm && MD.worker && B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only)&&detailPriceOk(MD.amount)&&MD.date&&MD.date<=B.today && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
     b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button>`; }
   async function medSave(mode){
