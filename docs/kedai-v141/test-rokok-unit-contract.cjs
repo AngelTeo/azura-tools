@@ -1,0 +1,25 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {factor,available,planPurchase,reserve,hand}=require('./rokok-unit-contract.cjs');
+const king='cd479642-6c04-4d12-bcb7-3d929b6cb8a1',blue='a043f4e4-5e0b-4e0a-a1d3-3b324aa3ba24',fenzo='56c35262-c930-4524-bfe4-3d847bb258cc';
+let n=0;function test(name,fn){fn();console.log('PASS '+name);n++}
+const b={onHand:4,reserved:0,unitCents:1750};
+const p=(id=king,requestedSets=1,boughtBundles=4,buyCents=1750,oldSalary=false)=>planPurchase({id,requestedSets,boughtBundles,buyCents,saleCents:5700,oldSalary});
+test('only two exact Myanmar SKU IDs convert; FENZO and all other goods remain factor 1',()=>assert.deepEqual([factor(king),factor(blue),factor(fenzo),factor('other')],[3,3,1,1]));
+test('four bundles receipt cost RM70, one SET reserve cost RM52.50, one bundle left, RM56 charge, RM3.50 margin',()=>assert.deepEqual(p(),{saleQty:1,stockQty:3,extra:1,remaining:0,payment:7000,cost:5250,charge:5600,margin:350}));
+test('BLUE also uses three bundles and fixed RM56',()=>assert.equal(p(blue).charge,5600));
+test('two sets require six bundles',()=>assert.equal(p(king,2,6).stockQty,6));
+test('two leftover bundles remain stock; no part-set delivery or salary',()=>{const x=p(king,1,2);assert.equal(x.saleQty,0);assert.equal(x.extra,2);assert.equal(x.charge,0)});
+test('cost varies by actual batch',()=>assert.equal(p(king,1,3,1900).margin,-100));
+test('FENZO quantity unchanged',()=>assert.equal(p(fenzo,1,1).stockQty,1));
+test('original salary-linked request cannot be partially purchased',()=>assert.throws(()=>p(king,2,3,1750,true)));
+test('reserve reduces availability only, not physical stock',()=>{const x=reserve({id:king,requestedSets:1,selectedSets:1,batch:b});assert.equal(x.onHand,4);assert.equal(x.reserved,3);assert.equal(available(x),1);assert.equal(x.buyCostPerSale,5250)});
+test('no over-reservation or incomplete set',()=>assert.throws(()=>reserve({id:king,requestedSets:2,selectedSets:2,batch:b})));
+test('old salary reservation cannot split',()=>assert.throws(()=>reserve({id:king,requestedSets:2,selectedSets:1,batch:b,oldSalary:true})));
+test('normal delivery deducts three bundles and creates RM56 salary once',()=>{const x=hand({id:king,requestQty:1,allocationQty:3,batch:{...b,reserved:3},saleCents:5600});assert.deepEqual(x,{onHand:1,reserved:0,cost:5250,charge:5600,additionalSalary:5600,cashCollected:0})});
+test('original RM56 salary preserved without second deduction',()=>assert.equal(hand({id:king,requestQty:1,allocationQty:3,batch:{...b,reserved:3},saleCents:5600,originalSalaryCents:5600}).additionalSalary,0));
+test('cash collection no payroll deduction',()=>assert.equal(hand({id:blue,requestQty:1,allocationQty:3,batch:{...b,reserved:3},saleCents:5600,cash:true}).additionalSalary,0));
+test('legacy allocation of 1 cannot be delivered as 1 SET',()=>assert.throws(()=>hand({id:king,requestQty:1,allocationQty:1,batch:{...b,reserved:1},saleCents:5600,originalSalaryCents:5600})));
+test('inconsistent old payroll rejected rather than overwritten',()=>assert.throws(()=>hand({id:king,requestQty:1,allocationQty:3,batch:{...b,reserved:3},saleCents:5600,originalSalaryCents:5500})));
+test('repeat handover after inventory deduction rejected',()=>assert.throws(()=>hand({id:king,requestQty:1,allocationQty:3,batch:{onHand:1,reserved:0,unitCents:1750},saleCents:5600})));
+console.log(n+'/'+n+' PASS; isolated arithmetic/validation model, not real transaction or browser testing.');
