@@ -12,7 +12,7 @@ BEGIN
  IF EXISTS(SELECT 1 FROM owner_data.shop_wh_order WHERE option_id IN(k,blue) AND request_id IS NOT NULL AND received_qty+cancelled_qty<qty) THEN RAISE EXCEPTION 'Linked supplier order requires review'; END IF;
  IF NOT EXISTS(SELECT 1 FROM owner_data.shop_wh_policy WHERE option_id=k AND stock_managed AND opening_confirmed AND price_mode='FIXED' AND fixed_sell=56) THEN RAISE EXCEPTION 'King Star policy changed'; END IF;
  INSERT INTO owner_data.shop_item_unit(option_id,unit) VALUES(blue,'SET') ON CONFLICT(option_id) DO NOTHING;
- INSERT INTO owner_data.shop_wh_policy(option_id,stock_managed,price_mode,fixed_sell,opening_confirmed) VALUES(blue,true,'FIXED',56,false) ON CONFLICT(option_id) DO NOTHING;
+ -- BLUE policy is created by the authenticated manager at first verified receipt/opening. Do not invent an updated_by actor.
  IF EXISTS(SELECT 1 FROM owner_data.shop_wh_policy WHERE option_id IN(k,blue) AND (NOT stock_managed OR price_mode IS DISTINCT FROM 'FIXED' OR fixed_sell IS DISTINCT FROM 56::numeric)) OR EXISTS(SELECT 1 FROM owner_data.shop_item_unit WHERE option_id IN(k,blue) AND unit IS DISTINCT FROM 'SET') THEN RAISE EXCEPTION 'Expected SET and fixed price'; END IF;
  SELECT * INTO r FROM owner_data.shop_request WHERE id=rid FOR UPDATE;
  SELECT * INTO a FROM owner_data.shop_wh_alloc WHERE request_id=rid FOR UPDATE;
