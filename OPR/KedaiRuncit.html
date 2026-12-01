@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 141;
+const APP_VERSION = 142;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2456,11 +2456,24 @@ const Owner = (() => {
 
   /* ---------- Doctor / medicine (managers only items: UBAT, DOCTOR …) ---------- */
   let MD = null, MedBusy=false;
+  // Persist the confirmed medical payload before RPC, scoped to the signed-in manager.
+  function medStoreKey(){if(!B?.me?.id)throw Error(Z('Manager identity unavailable; reload first','管理身份未确认，请先刷新'));return 'runcit_medical_retry_v141:'+B.me.id;}
+  function medPending(key=medStoreKey()){
+    const raw=localStorage.getItem(key);if(raw===null)return null;
+    const p=JSON.parse(raw);
+    if(!p||typeof p.op_id!=='string'||!p.op_id||!p.farm||!p.worker_id||!p.item_id||!Number.isFinite(p.amount)||p.amount<=0||!p.date||!p.paid_by||!['DEDUCT','COMPANY'].includes(p.mode)||p.deduction_authorised!==(p.mode==='DEDUCT'))throw Error('Invalid medical retry record');
+    return p;
+  }
+  function medStore(key,p){if(medPending(key))throw Error(Z('Previous record not confirmed','上一笔尚未确认'));const raw=JSON.stringify(p);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error(Z('Cannot save retry information','无法保存重试资料'));}
+  function medClear(key,p){const current=medPending(key);if(current===null)return;if(JSON.stringify(current)!==JSON.stringify(p))throw Error(Z('Another medical record is pending','另一笔医疗记录尚待确认'));localStorage.removeItem(key);if(localStorage.getItem(key)!==null)throw Error(Z('Cannot clear retry information','无法清除重试资料'));}
   const medicineList=()=>B.items.filter(i=>medicineChild(i)&&i.mgr_only).slice().sort((a,b)=>a.label.localeCompare(b.label));
   const medicineRoot=()=>B.items.find(i=>i.kind==='PERSONAL'&&i.code==='UBAT'&&i.mgr_only);
   function medMedicine(){if(MedBusy)return;MD={...MD,medicine:true,item:null};render();}
   function medSelect(id){if(MedBusy)return;const i=B.items.find(x=>x.id===id&&x.kind==='PERSONAL'&&x.mgr_only);if(!i)return;MD={...MD,item:id,medicine:medicineChild(i)||i.code==='UBAT'};render();}
   function medPage(){
+    let pending;
+    try{pending=medPending();}catch(e){return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn">${Z('Cannot read retry information. Do not re-enter the expense; reload or check this browser.','无法读取重试资料。请勿重录费用，先刷新或检查本浏览器。')}</div>`;}
+    if(pending){const p=pending;return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn"><b>${Z('Previous record not confirmed','上一笔尚未确认')}</b><div>${esc(p.farm)} · ${esc(wname(p.worker_id))} · ${esc(IT(p.item_id).label||Z('Original item','原物品'))}</div><div>${esc(p.date)} · ${RM(p.amount)} · ${esc(payerLabel(p.paid_by))}</div><div>${p.mode==='DEDUCT'?Z('Deduct from his salary','扣他薪水'):Z('Company pays (farm cost)','公司出（园里开销）')}</div><div class="hint">${Z('Retry the original record only. Do not enter it again.','只需重试原来那笔，不要重新录入。')}</div><button class="btn primary block" ${MedBusy?'disabled':''} onclick="Owner.medSave()">↻ ${Z('Retry original record','重试上一笔')}</button></div>`;}
     if(!MD) MD = {farm:null, worker:null, item:null, medicine:false, amount:'', date:B.today, by:null,op:uuid()};
     const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only&&!medicineChild(i));
     let h = `<div class="hero"><div><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1><div class="sub">${Z('Only managers see this. Leaders cannot pick these items.','只有管理层看得到，工头选不到这些。')}</div></div>${back()}</div>
@@ -2479,16 +2492,29 @@ const Owner = (() => {
   function mdBy(v){ if(MedBusy)return;MD.by = v; render(); }
   function mdAmt(v){ if(MedBusy)return;MD.amount = v; medBar(); }
   function medBar(){ const b = document.getElementById('bottombar'); if(!b || ui.view !== 'med') return;
+    try{if(medPending()||!MD){b.innerHTML='';return;}}catch(e){b.innerHTML='';return;}
     const ok = !MedBusy&&MD.farm && MD.worker && B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only)&&detailPriceOk(MD.amount)&&MD.date&&MD.date<=B.today && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
     b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button>`; }
-  async function medSave(mode){ if(MedBusy||!MD?.farm||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w = wname(MD.worker), it = IT(MD.item), amt = RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
-    if(!confirm(mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
-    MedBusy=true;medBar();busy(1);try{
-      const p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode==='DEDUCT',op_id:MD.op||(MD.op=uuid())};
+  async function medSave(mode){
+    if(MedBusy)return;
+    let key,p;
+    try{key=medStoreKey();p=medPending(key);}catch(e){toast(Z('Cannot read retry information; do not re-enter','无法读取重试资料，请勿重录'));return;}
+    if(p){if(mode!==undefined){render();return;}} // A retry must use the stored payload, not the form.
+    else{
+      if(!['DEDUCT','COMPANY'].includes(mode)||!MD?.farm||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w=wname(MD.worker),it=IT(MD.item),amt=RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
+      if(!confirm(mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
+      p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode==='DEDUCT',op_id:MD.op||(MD.op=uuid())};
+      try{medStore(key,p);}catch(e){toast(Z('Cannot save retry information; nothing sent','无法保存重试资料，未提交'));render();return;}
+    }
+    MedBusy=true;busy(1);let saved=false;
+    try{
+      render();
       const r=await rpc('shop_owner_medical',p);if(!r?.ok)throw Error(Z('Save not confirmed; retry the same record','保存未确认，请重试同一笔'));
-      MD={farm:MD.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:MD.by,op:uuid()};PC=null;
-      try{await reload();toast(mode==='DEDUCT'?Z('Medical expense saved','医疗费用已入账'):Z('Recorded as farm cost','已记成园里开销'));}catch(e){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
-    }catch(e){toast(errZ(e.message));}finally{MedBusy=false;busy(0);render();} }
+      saved=true;medClear(key,p);
+      MD={farm:p.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:p.paid_by,op:uuid()};PC=null;
+      try{await reload();toast(p.mode==='DEDUCT'?Z('Medical expense saved','医疗费用已入账'):Z('Recorded as farm cost','已记成园里开销'));}catch(e){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
+    }catch(e){toast(saved?Z('Saved; retry confirmation before entering another record','已保存，请先重试确认再录下一笔'):errZ(e.message));}finally{MedBusy=false;busy(0);render();}
+  }
   async function mgrOnly(id, on){ await act('shop_owner_item_flag', {item_id:id, mgr_only:on}, on ? Z('Managers only · Leaders no longer see it','只给管理层 · 工头看不到了') : Z('Leaders can pick it again','工头又可以选了')); }
 
   /* ---------- Leaders & phones ---------- */
@@ -2539,16 +2565,18 @@ const Owner = (() => {
     /* v11: filter cards — show one kind at a time, remembered */
     const KS = ['PERSONAL','FARM','SHARED','FOOD'], cur = KS.includes(lsGet('runcit_items_kind','PERSONAL')) ? lsGet('runcit_items_kind','PERSONAL') : 'PERSONAL';
     h += `<div class="kfilter">${KS.map(k => `<button class="${k === cur ? 'on' : ''}" onclick="Owner.itemsKind('${k}')"><span class="kico">${KINDS[k].ico}</span><span class="ktx"><b>${KINDS[k].name}</b><small>${priceEntries(k).length} ${Z('items','样')}</small></span></button>`).join('')}</div>`;
+    const ubat=priceEntries('PERSONAL',true).find(e=>e.group==='UBAT')||{group:'UBAT',root:null,variants:[]};
+    h+=medicineCatalogueRow(ubat);
     h+='<div class="field"><label>'+Z('Search this category','搜索当前商品类别')+'</label><input id="catalogue-search" type="search" placeholder="'+Z('Name or code','商品名称／编号')+'" oninput="Owner.catalogueSearch(this.value)"></div>';
     for(const k of [cur]){
       h += `<div class="sectionhead">${KINDS[k].ico} ${KINDS[k].name}${k === 'FOOD' ? '' : ` <button class="btn small light" style="margin-left:8px" onclick="Owner.addItem('${k}')">${Z('+ Add item','+ 加物品')}</button>`}</div><div class="card" style="padding:8px 14px">`;
       for(const e of priceEntries(k)) h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);
-      h += '</div>';const restricted=priceEntries(k,true);if(restricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){if(e.group==='UBAT')h+=medicineCatalogueRow(e);else for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
+      h += '</div>';const allRestricted=priceEntries(k,true),restricted=allRestricted.filter(e=>e.group!=='UBAT');if(allRestricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
     return h;
   }
 
   function priceEntries(k,managerOnly=false){const list=B.items.filter(x=>x.kind===k&&!!x.mgr_only===managerOnly).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label),OL==="zh"?"zh":"en"));if(k==='PERSONAL'&&managerOnly){const root=list.find(i=>i.code==='UBAT'),children=list.filter(medicineChild),other=list.filter(i=>i.code!=='UBAT'&&!medicineChild(i));return [...(root||children.length?[{group:'UBAT',root,variants:children}]:[]),...productEntries(other,false)];}return k==='PERSONAL'?productEntries(list,!managerOnly):list.map(item=>({item}));}
-  function medicineCatalogueRow(e){return '<div class="line" data-catalogue-row="1" data-search="'+esc(['UBAT','药物',...e.variants.map(i=>i.label)].join(' '))+'" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px">'+(e.root?icoBox(e.root,'UBAT'):'💊')+'<span><b>UBAT · '+Z('Medicine','药物')+'</b><br><small class="mut">'+e.variants.length+' '+Z('medicines','种药物')+'</small></span></span><button class="btn small light" onclick="Owner.medicineGroupOpen()">'+Z('Manage medicines','管理药物')+' ›</button></div>';}
+  function medicineCatalogueRow(e){return '<div class="card" style="padding:12px;margin:10px 0"><div class="line" style="border:0;flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px">'+(e.root?icoBox(e.root,'UBAT'):'💊')+'<span><b>UBAT · '+Z('Medicine','药物')+'</b><br><small class="mut">'+Z('Management only','管理层专属')+' · '+e.variants.length+' '+Z('medicines','种药物')+'</small></span></span><button class="btn small light" onclick="Owner.medicineGroupOpen()">'+Z('Manage medicines','管理药物')+' ›</button></div><button class="btn primary block" onclick="Owner.medicineAdd()">＋ '+Z('Add medicine','新增药物')+'</button>'+(!e.root?'<div class="hint">'+Z('UBAT parent not in the loaded list. Refresh if saving is rejected.','当前清单未载入 UBAT 主项目；若保存被拒，请刷新核实。')+'</div>':'')+'</div>';}
   function medicineGroupOpen(){const xs=medicineList();openModal('<h2>💊 UBAT · '+Z('Medicine','药物')+'</h2>'+xs.map(i=>'<div class="line" style="gap:10px">'+icoBox(i,i.label)+'<b style="flex:1;overflow-wrap:anywhere">'+esc(i.label)+'</b><button class="btn small light" data-id="'+esc(i.id)+'" onclick="Owner.editItem(this.dataset.id)">'+Z('Edit medicine','编辑药物')+'</button></div>').join('')+(!xs.length?'<div class="hint">'+Z('No medicines added yet','尚未新增药物')+'</div>':'')+'<button class="btn primary block" onclick="Owner.medicineAdd()">＋ '+Z('Add medicine','新增药物')+'</button><button class="btn block" onclick="closeModal()">'+Z('Close','关闭')+'</button>');}
   function medicineAdd(origin='catalogue'){if(CatBusy||MedBusy)return;const old=catDraft();if(old){catResume();return;}catPersist({kind:'PERSONAL',group:'UBAT',origin,label:'',id:null});catModal(CatDraft);}
   function medicineEdit(i){openModal('<h2>✎ '+esc(i.label)+'</h2><div class="line">'+icoBox(i,i.label)+'<button class="btn small light" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.photo(this.dataset.id)">📷 '+Z('Add / change photo','新增／更换照片')+'</button></div><div class="field"><label>'+Z('Medicine name','药物名称')+'</label><input id="medicine-name" maxlength="30" value="'+esc(i.label)+'"></div><div class="hint">'+Z('Actual amount is entered when recording medical expenses.','每次买药填写实际金额，不设固定药价。')+'</div><button class="btn primary block" data-id="'+esc(i.id)+'" onclick="Owner.medicineSaveEdit(this.dataset.id)">'+Z('Save name','保存名称')+'</button><button class="btn light danger block" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.hideItem(this.dataset.id)">'+Z('Remove from catalogue','从资料库移除')+'</button><button class="btn block" onclick="Owner.medicineGroupOpen()">'+Z('Back','返回')+'</button>');}
