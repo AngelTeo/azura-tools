@@ -410,6 +410,8 @@ function fixedVariant(it){
  for(const n of [norm(it.label),norm(it.code)]){
   if(/^(?:USB )?CABLE (?:MICRO USB|MICRO)$/.test(n)||n==='MICRO USB CABLE')return {group:'CABLE',spec:'Micro USB'};
   if(/^(?:USB )?CABLE (?:TYPE C|USB C)$/.test(n)||n==='TYPE C CABLE'||n==='USB C CABLE')return {group:'CABLE',spec:'Type-C'};
+  if(/^CHARGER SET (?:MICRO USB|MICRO)$/.test(n))return {group:'CHARGER SET',spec:'Micro USB'};
+  if(/^CHARGER SET (?:TYPE C|USB C)$/.test(n))return {group:'CHARGER SET',spec:'Type-C'};
   if(/^(?:USB )?CHARGER (?:USB A|TYPE A)$/.test(n))return {group:'CHARGER',spec:'USB-A'};
   if(/^(?:USB )?CHARGER (?:USB C|TYPE C)$/.test(n))return {group:'CHARGER',spec:'Type-C'};
  }
@@ -446,8 +448,48 @@ function productEntries(list,includeMissing=false){
  }
  return out;
 }
+const CHARGING_GROUPS={'CABLE':['Micro USB','Type-C'],'CHARGER':['USB-A','Type-C'],'CHARGER SET':['Micro USB','Type-C']};
+function chargingLegacy(it){
+ if(!it||it.custom||it.kind!=='PERSONAL'||fixedVariant(it))return null;
+ const n=String(it.code||it.label||'').trim().toUpperCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ');
+ return Object.prototype.hasOwnProperty.call(CHARGING_GROUPS,n)?n:null;
+}
+function chargingComplete(list,g){
+ const vs=list.filter(i=>i.kind==='PERSONAL'&&!i.mgr_only&&fixedVariant(i)?.group===g);
+ return vs.length===2&&CHARGING_GROUPS[g].every(spec=>vs.some(i=>fixedVariant(i).spec===spec));
+}
+// Only switch new orders from an untyped legacy item to real variants when both exist. Preserve old active drafts.
+function chargingOrderItems(list,keep=()=>false){
+ return list.filter(i=>{
+   if(keep(i.id))return true;
+   const g=chargingLegacy(i);
+   if(g)return !chargingComplete(list,g);
+   const v=fixedVariant(i);
+   if(i.kind==='PERSONAL'&&v&&Object.prototype.hasOwnProperty.call(CHARGING_GROUPS,v.group)&&list.some(x=>chargingLegacy(x)===v.group)&&!chargingComplete(list,v.group))return false;
+   return true;
+ });
+}
+function chargingCatalogueEntries(list){
+ const entries=productEntries(list,true),out=[];
+ for(const e of entries){
+   const g=e.group||(e.item&&(fixedVariant(e.item)?.group||chargingLegacy(e.item)));
+   if(!Object.prototype.hasOwnProperty.call(CHARGING_GROUPS,g)){out.push(e);continue;}
+   if(!out.some(x=>x.group===g))out.push(chargingSetupGroup(list,g));
+ }
+ for(const g of Object.keys(CHARGING_GROUPS))if(!out.some(x=>x.group===g))out.push(chargingSetupGroup(list,g));
+ return out;
+}
+function chargingSetupGroup(list,g){
+ const legacy=list.filter(i=>chargingLegacy(i)===g),variants=[];
+ for(const spec of CHARGING_GROUPS[g]){
+   const found=list.filter(i=>fixedVariant(i)?.group===g&&fixedVariant(i).spec===spec);
+   if(found.length)variants.push(...found);
+   else {const label=g+' '+spec.toUpperCase();variants.push({id:'setup:'+label,label,custom:true,setup_spec:spec});}
+ }
+ return {group:g,label:g,variants,legacy,setupOnly:!legacy.length&&variants.every(i=>i.custom)};
+}
 function productVariant(it){return garment(it)||catalogueVariant(it);}
-function variantSpecLabel(it,zh){const v=productVariant(it);if(!v)return it.label;
+function variantSpecLabel(it,zh){if(it?.setup_spec)return it.setup_spec;const v=productVariant(it);if(!v)return it.label;
  const labels={'SHORT SLEEVE':'短袖','LONG SLEEVE':'长袖','SHORT':'短裤','LONG':'长裤'};
  return zh?(labels[v.spec]||v.spec):v.spec;
 }
@@ -456,12 +498,13 @@ function variantPickerHTML(group, variants, onpick, onclose, marked){
  return `<h2>${esc(group)}</h2><div class="itemsgrid" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">${variants.map(it=>{const v=productVariant(it),on=marked&&marked(it.id);return `<button class="food pick ${on?'chosen':''}" style="display:flex;flex-direction:column;align-items:center;min-width:0;padding:10px;gap:8px;text-align:center" data-id="${esc(it.id)}" onclick="${onpick}(this.dataset.id)"><div style="width:100%;display:flex;justify-content:center">${icoBox(it,it.label)}</div><b style="font-size:15px">${esc(v.spec)}</b>${on?'<small>✓</small>':''}</button>`;}).join('')}</div><div class="modalfoot"><button class="btn" onclick="${onclose}()">${esc(group)} · ×</button></div>`;
 }
 function personalSpecs(it){
- if(!it)return [];if(it.custom)return /^(SHIRT - (SHORT|LONG) SLEEVE|PANTS - (SHORT|LONG))$/i.test(it.label||'')?['S','M','L','XL','2XL','3XL']:[];
+ if(!it)return [];if(fixedVariant(it))return [];if(it.custom)return /^(SHIRT - (SHORT|LONG) SLEEVE|PANTS - (SHORT|LONG))$/i.test(it.label||'')?['S','M','L','XL','2XL','3XL']:[];
  const norm=x=>String(x||'').trim().toUpperCase().replace(/[-_]+/g,' ').replace(/\s+/g,' ');
  const codes=[norm(it.label),norm(it.code)];
  if(codes.some(x=>/\b(?:TYPE C|MICRO USB|USB A|LIGHTNING)\b/.test(x)))return [];
  const any=a=>codes.some(x=>a.includes(x));
  if(any(['CABLE','USB CABLE','CHARGING CABLE','PHONE CABLE','USB CHARGING CABLE']))return ['Type-C','Micro USB'];
+ if(any(['CHARGER SET']))return ['Micro USB','Type-C'];
  if(any(['CHARGER','USB CHARGER','PHONE CHARGER','USB ADAPTER','CHARGING ADAPTER']))return ['USB-A','Type-C'];
  if(any(['BAJU','SELUAR','PANTS SHORT','PANTS LONG','PANTS','SHORTS','SHIRT','T SHIRT','SHIRT 短袖','SHIRT 长袖','SHIRT SHORT SLEEVE','SHIRT LONG SLEEVE']))return ['S','M','L','XL','2XL','3XL'];
  if(any(['SELIPAR','KASUT','BOOTS','BOOT','SHOES','SHOE','SLIPPER','SLIPPERS','FLIP FLOP','FLIP FLOPS']))return ['37','38','39','40','41','42','43','44','45','46'];
@@ -686,7 +729,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   function topDetail(d){const p=String(d||'').split('·').map(v=>v.trim());if(p.length!==2&&p.length!==3)return null;if(!phoneValid(p[0]))return null;const m=/^RM\s*(\d+(?:\.\d{1,2})?)$/i.exec(p[p.length-1]);if(!m||!amountValid(m[1]))return null;if(p.length===3&&!p[1])return null;return {phone:p[0],telco:p.length===3?p[1]:'',amount:Number(m[1])};}
   const baseKey=k=>String(k).startsWith('b:')?String(k).slice(String(k).indexOf(':',2)+1):String(k);
  const cartItem=key=>{key=baseKey(key);return pOnly(key)?{id:null,label:photoLabel(),custom:true,photoOnly:true}:key.startsWith('c:')?{id:null,label:key.slice(2),custom:true}:itemById(key);};
- function leaderEntries(list){return productEntries(list,true);}
+ function leaderEntries(list){return productEntries(chargingOrderItems(list,id=>Object.keys(ui.cart||{}).some(k=>baseKey(k)===id)),true);}
  const photoMode=it=>!!(isPhoneProduct(it)||it?.custom||garment(it)||/^(BAG|KASUT|SELIPAR|SHOES?|SLIPPERS?|SANDALS?|BAJU|SELUAR|PANTS|SHIRT|T SHIRT)(?:\s|$)/i.test(String(it?.label||it?.code||'')));
  const effectivePhotos=(c,r)=>r.photos?.length?r.photos:(c.photos||[]);
  const sizeKey=(it,w)=>'runcit_size_v35:'+w+':'+(garment(it)?.group||it.id||it.label);
@@ -2356,13 +2399,13 @@ const Owner = (() => {
  else toast(taken?Z('Written now','已经记了'):Z('Added to next trip','已加入下一趟'));
 }
   function ownerSpotCatalog(list){
- return (SP.kind==='PERSONAL'?productEntries(list):list.map(item=>({item}))).map(e=>{
+ return (SP.kind==='PERSONAL'?productEntries(chargingOrderItems(list,id=>SP.item===id)):list.map(item=>({item}))).map(e=>{
  if(e.group){const on=e.variants.some(i=>i.id===SP.item);return `<button class="food pick ${on?'chosen':''}" style="width:100%" onclick="Owner.openSpotVariants('${e.group}')"><span style="display:flex;gap:2px;flex:none">${e.variants.map(i=>icoBox(i,i.label)).join('')}</span><span class="foodname"><b>${esc(e.group)}</b><small>${esc(on?variantSpecLabel(IT(SP.item),OL==='zh'):e.variants.map(i=>variantSpecLabel(i,OL==='zh')).join(' / '))}</small></span><span class="plusbig">›</span></button>`;}
  const i=e.item;return `<button class="food pick ${SP.item===i.id?'chosen':''}" style="width:100%" data-id="${esc(i.id)}" onclick="Owner.pickSpotItem(this.dataset.id)">${icoBox(i,i.label)}<span class="foodname"><b>${esc(i.label)}</b></span><span class="plusbig">${SP.item===i.id?'✓':'+'}</span></button>`;
  }).join('');
 }
   function pickSpotItem(id){if(SpotSubmitBusy||SpotSpecBusy)return;const it=IT(id);if(!it.id||it.kind!==SP.kind)return;closeModal();if(SP.item===id){spotClear();return;}sp({item:id,price:null,sell:it.kind==='PERSONAL'?(whPolicy(id).fixed_sell??null):null,custom:'',mode:'WANT'});spotFocus();}
-  function openSpotVariants(group){const e=productEntries(B.items.filter(i=>i.kind===SP.kind)).find(x=>x.group===group);if(e)openModal(variantPickerHTML(group,e.variants,'Owner.pickSpotItem','closeModal',id=>SP.item===id));}
+  function openSpotVariants(group){const e=productEntries(chargingOrderItems(B.items.filter(i=>i.kind===SP.kind),id=>SP.item===id)).find(x=>x.group===group);if(e)openModal(variantPickerHTML(group,e.variants,'Owner.pickSpotItem','closeModal',id=>SP.item===id));}
   const spotAsked=()=>SP?.askDate===undefined?B.today:SP.askDate;
   const spotAskedValid=()=>/^\d{4}-\d{2}-\d{2}$/.test(spotAsked()||'')&&spotAsked()<=B.today;
   function spotDateHTML(n){return '<div class="sectionhead">'+n+' · '+Z('Request date','要求日期')+'</div><div class="field"><input aria-label="'+Z('Request date','要求日期')+'" type="date" max="'+esc(B.today)+'" value="'+esc(spotAsked()||'')+'" onchange="Owner.spotDate(this.value)"></div>';}
@@ -2538,7 +2581,7 @@ const Owner = (() => {
     if(catDraft())h+=`<button class="btn gold block" onclick="Owner.catResume()">${Z('Continue unfinished product','继续未完成的商品')} · ${esc(catDraft().label||'')}</button>`;
     /* v11: filter cards — show one kind at a time, remembered */
     const KS = ['PERSONAL','FARM','SHARED','FOOD'], cur = KS.includes(lsGet('runcit_items_kind','PERSONAL')) ? lsGet('runcit_items_kind','PERSONAL') : 'PERSONAL';
-    h += `<div class="kfilter">${KS.map(k => `<button class="${k === cur ? 'on' : ''}" onclick="Owner.itemsKind('${k}')"><span class="kico">${KINDS[k].ico}</span><span class="ktx"><b>${KINDS[k].name}</b><small>${priceEntries(k).length} ${Z('items','样')}</small></span></button>`).join('')}</div>`;
+    h += `<div class="kfilter">${KS.map(k => `<button class="${k === cur ? 'on' : ''}" onclick="Owner.itemsKind('${k}')"><span class="kico">${KINDS[k].ico}</span><span class="ktx"><b>${KINDS[k].name}</b><small>${priceEntries(k).filter(e=>!e.setupOnly).length} ${Z('items','样')}</small></span></button>`).join('')}</div>`;
     h+='<div class="field"><label>'+Z('Search this category','搜索当前商品类别')+'</label><input id="catalogue-search" type="search" placeholder="'+Z('Name or code','商品名称／编号')+'" oninput="Owner.catalogueSearch(this.value)"></div>';
     for(const k of [cur]){
       h += `<div class="sectionhead">${KINDS[k].ico} ${KINDS[k].name}${k === 'FOOD' ? '' : ` <button class="btn small light" style="margin-left:8px" onclick="Owner.addItem('${k}')">${Z('+ Add item','+ 加物品')}</button>`}</div><div class="card" style="padding:8px 14px">`;
@@ -2547,18 +2590,18 @@ const Owner = (() => {
     return h;
   }
 
-  function priceEntries(k,managerOnly=false){const list=B.items.filter(x=>x.kind===k&&!!x.mgr_only===managerOnly).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label),OL==="zh"?"zh":"en"));if(k==='PERSONAL'&&managerOnly){const root=list.find(i=>i.code==='UBAT'),children=list.filter(medicineChild),other=list.filter(i=>i.code!=='UBAT'&&!medicineChild(i));return [...(root||children.length?[{group:'UBAT',root,variants:children}]:[]),...productEntries(other,false)];}return k==='PERSONAL'?productEntries(list,!managerOnly):list.map(item=>({item}));}
+  function priceEntries(k,managerOnly=false){const list=B.items.filter(x=>x.kind===k&&!!x.mgr_only===managerOnly).slice().sort((a,b)=>String(a.label).localeCompare(String(b.label),OL==="zh"?"zh":"en"));if(k==='PERSONAL'&&managerOnly){const root=list.find(i=>i.code==='UBAT'),children=list.filter(medicineChild),other=list.filter(i=>i.code!=='UBAT'&&!medicineChild(i));return [...(root||children.length?[{group:'UBAT',root,variants:children}]:[]),...productEntries(other,false)];}return k==='PERSONAL'?chargingCatalogueEntries(list):list.map(item=>({item}));}
   function medicineCatalogueRow(e){return '<div class="line" data-catalogue-row="1" data-search="'+esc(['UBAT','药物',...e.variants.map(i=>i.label)].join(' '))+'" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px">'+(e.root?icoBox(e.root,'UBAT'):'💊')+'<span><b>UBAT · '+Z('Medicine','药物')+'</b><br><small class="mut">'+e.variants.length+' '+Z('medicines','种药物')+'</small></span></span><button class="btn small light" onclick="Owner.medicineGroupOpen()">'+Z('Manage medicines','管理药物')+' ›</button></div>';}
   function medicineGroupOpen(){const xs=medicineList();openModal('<h2>💊 UBAT · '+Z('Medicine','药物')+'</h2>'+xs.map(i=>'<div class="line" style="gap:10px">'+icoBox(i,i.label)+'<b style="flex:1;overflow-wrap:anywhere">'+esc(i.label)+'</b><button class="btn small light" data-id="'+esc(i.id)+'" onclick="Owner.editItem(this.dataset.id)">'+Z('Edit medicine','编辑药物')+'</button></div>').join('')+(!xs.length?'<div class="hint">'+Z('No medicines added yet','尚未新增药物')+'</div>':'')+'<button class="btn primary block" onclick="Owner.medicineAdd()">＋ '+Z('Add medicine','新增药物')+'</button><button class="btn block" onclick="closeModal()">'+Z('Close','关闭')+'</button>');}
   function medicineAdd(origin='catalogue'){if(CatBusy||MedBusy)return;const old=catDraft();if(old){catResume();return;}catPersist({kind:'PERSONAL',group:'UBAT',origin,label:'',id:null});catModal(CatDraft);}
   function medicineEdit(i){openModal('<h2>✎ '+esc(i.label)+'</h2><div class="line">'+icoBox(i,i.label)+'<button class="btn small light" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.photo(this.dataset.id)">📷 '+Z('Add / change photo','新增／更换照片')+'</button></div><div class="field"><label>'+Z('Medicine name','药物名称')+'</label><input id="medicine-name" maxlength="30" value="'+esc(i.label)+'"></div><div class="hint">'+Z('Actual amount is entered when recording medical expenses.','每次买药填写实际金额，不设固定药价。')+'</div><button class="btn primary block" data-id="'+esc(i.id)+'" onclick="Owner.medicineSaveEdit(this.dataset.id)">'+Z('Save name','保存名称')+'</button><button class="btn light danger block" data-id="'+esc(i.id)+'" onclick="closeModal();Owner.hideItem(this.dataset.id)">'+Z('Remove from catalogue','从资料库移除')+'</button><button class="btn block" onclick="Owner.medicineGroupOpen()">'+Z('Back','返回')+'</button>');}
   async function medicineSaveEdit(id){if(CatBusy)return;const label=String($('#medicine-name')?.value||'').trim().replace(/\\s+/g,' ').toUpperCase();if(!label||label.length>30)return toast(Z('Enter 1–30 characters','请输入 1–30 个字'));CatBusy=true;busy(1);try{const r=await rpc('shop_owner_item_rename',{item_id:id,label});if(!r?.ok)throw Error(Z('Save not confirmed','保存未确认'));await catRefresh();medicineGroupOpen();}catch(e){toast(errZ(e.message));}finally{CatBusy=false;busy(0);}}
   function catalogueItemRow(i,k){return `<div class="line" data-catalogue-row="1" data-search="${esc(String(i.label||"")+" "+String(i.code||"")+" "+whiskeyBrands(i).map(v=>v.label).join(' '))}" style="flex-wrap:wrap"><span style="display:flex;gap:10px;align-items:center;min-width:0">${icoBox(i,i.label)}<span><b>${esc(i.label)}</b>${!itemPhoto(i)?` <span class="tag warn">${Z('Photo pending','照片待补')}</span>`:''}${i.unit?` <span class="mut">${esc(i.unit)}</span>`:''}${whiskeyBrands(i).length?`<br><small class="mut">${Z('Brand','品牌规格')} · ${esc(whiskeyBrands(i).map(v=>v.label).join(' / '))}</small>`:''}<br>${k==='PERSONAL'?`<span class="tag ok">${Z('Sell','卖')} ${i.default!=null?RM(i.default):'—'}</span>${(i.prices||[]).length>1?` <span class="mut" style="font-size:12px">${(i.prices||[]).map(RM).join(' / ')}</span>`:''}`:(i.prices||[]).map(p=>`<span class="tag ${p==i.default?'ok':''}">${RM(p)}</span>`).join(' ')||`<span class="mut">${Z('no price','没价钱')}</span>`}</span></span><button class="btn small light" onclick="Owner.editItem('${i.id}')">✎ ${Z('Edit item','编辑商品')}</button></div>`;}
-  const catGroupLabel=g=>({SHIRT:Z('SHIRT','SHIRT · 衣服'),PANTS:Z('PANTS','PANTS · 裤子'),CABLE:Z('CABLE','CABLE · 电话线'),CHARGER:Z('CHARGER','CHARGER · 充电头'),'ROKOK MYANMAR':Z('ROKOK MYANMAR','ROKOK MYANMAR · 缅甸香烟')})[g]||g;
-  function catalogueGroupRow(e){const real=e.variants.filter(i=>!i.custom),first=real.find(i=>itemPhoto(i))||real[0],labels=e.variants.map(i=>variantSpecLabel(i,OL==='zh'));
+  const catGroupLabel=g=>({SHIRT:Z('SHIRT','SHIRT · 衣服'),PANTS:Z('PANTS','PANTS · 裤子'),CABLE:Z('CABLE','CABLE · 电话线'),CHARGER:Z('CHARGER','CHARGER · 充电头'),'CHARGER SET':Z('CHARGER SET','CHARGER SET · 充电套装'),'ROKOK MYANMAR':Z('ROKOK MYANMAR','ROKOK MYANMAR · 缅甸香烟')})[g]||g;
+  function catalogueGroupRow(e){const real=e.variants.filter(i=>!i.custom),first=real.find(i=>itemPhoto(i))||real[0]||e.legacy?.find(i=>itemPhoto(i))||e.legacy?.[0],labels=e.variants.map(i=>variantSpecLabel(i,OL==='zh'));
     return `<div class="line" data-catalogue-row="1" data-search="${esc([catGroupLabel(e.group),...e.variants.flatMap(i=>[i.code,i.label,variantSpecLabel(i,true)])].join(' '))}" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px;min-width:0">${icoBox(first,e.group)}<span><b>${esc(catGroupLabel(e.group))}</b><br><small class="mut">${esc(labels.join(' / '))}</small><br><small class="mut">${real.length} / ${e.variants.length} ${Z('variants saved','规格已建立')}</small></span></span><button class="btn small light" onclick="Owner.editProductGroup('${e.group}')">${Z('Manage variants','管理规格')} ›</button></div>`;}
   function editProductGroup(group){const e=priceEntries('PERSONAL').find(x=>x.group===group);if(!e)return;
-    openModal(`<h2>${esc(catGroupLabel(group))}</h2><div class="hint">${Z('One product · select a variant to edit its photo and prices','一个商品 · 选择规格编辑照片及价格')}</div>${e.variants.map(i=>`<div class="line" style="gap:10px;flex-wrap:wrap">${icoBox(i,i.label)}<span class="grow"><b>${esc(variantSpecLabel(i,OL==='zh'))}</b><br><small class="mut">${i.custom?Z('Not yet in catalogue','尚未建立正式规格'):Z('Sell','卖价')+' '+(i.default!=null?RM(i.default):'—')}${!i.custom&&!itemPhoto(i)?' · '+Z('Photo pending','照片待补'):''}</small></span>${i.custom?`<button class="btn small" data-label="${esc(i.label)}" onclick="Owner.addItem('PERSONAL',this.dataset.label)">+ ${Z('Set up','建立规格')}</button>`:`<button class="btn small light" onclick="Owner.editItem('${i.id}')">✎ ${Z('Edit item','编辑商品')}</button>`}</div>`).join('')}<button class="btn block" onclick="closeModal()">${Z('Close','关闭')}</button>`);
+    openModal(`<h2>${esc(catGroupLabel(group))}</h2><div class="hint">${Z('One product · select a variant to edit its photo and prices','一个商品 · 选择规格编辑照片及价格')}</div>${e.variants.map(i=>`<div class="line" style="gap:10px;flex-wrap:wrap">${icoBox(i,i.label)}<span class="grow"><b>${esc(variantSpecLabel(i,OL==='zh'))}</b><br><small class="mut">${i.custom?Z('Not yet in catalogue','尚未建立正式规格'):Z('Sell','卖价')+' '+(i.default!=null?RM(i.default):'—')}${!i.custom&&!itemPhoto(i)?' · '+Z('Photo pending','照片待补'):''}</small></span>${i.custom?`<button class="btn small" data-label="${esc(i.label)}" onclick="Owner.addItem('PERSONAL',this.dataset.label)">+ ${Z('Set up','建立规格')}</button>`:`<button class="btn small light" onclick="Owner.editItem('${i.id}')">✎ ${Z('Edit item','编辑商品')}</button>`}</div>`).join('')}${(e.legacy||[]).length?`<div class="hint">${Z('Original item · historical records and stock retained','原商品 · 保留旧记录及库存')}</div>${e.legacy.map(i=>catalogueItemRow(i,'PERSONAL')).join('')}`:''}<button class="btn block" onclick="closeModal()">${Z('Close','关闭')}</button>`);
   }
 
   function catalogueSearch(value){const q=String(value||'').trim().toLowerCase();for(const el of document.querySelectorAll('#app [data-catalogue-row]'))el.style.display=String(el.dataset.search||'').toLowerCase().includes(q)?'':'none';}
@@ -2730,7 +2773,7 @@ const Owner = (() => {
   function mcLanguageChanged(){MC.langRevision=(MC.langRevision||0)+1;mcDiscard();}
   function mcSetLang(l){if(!['zh','en','my'].includes(l))return;MC.cardLang=l;mcLanguageChanged();render();}
   const mcCardStatus=c=>mcT(c.locked?'locked':'draft');
-  const MC_ZH={'TOP UP':'手机充值','WHISKEY':'酒','ROKOK':'香烟','CIGARETTES':'香烟','ROKOK MYANMAR BLUE':'蓝色包装香烟','UBAT':'药物','DOCTOR':'看医生','PHONE':'手机','HANDPHONE':'手机','SIM CARD':'电话卡','BAJU':'衣服','SELUAR':'裤子','KASUT':'鞋','SABUN':'香皂','SHAMPOO':'洗发水','BAG':'包包','CHARGER':'充电头','CABLE':'电话线','EARPHONE':'耳机','SOCKS':'袜子','LIGHTER':'打火机'};
+  const MC_ZH={'TOP UP':'手机充值','WHISKEY':'酒','ROKOK':'香烟','CIGARETTES':'香烟','ROKOK MYANMAR BLUE':'蓝色包装香烟','UBAT':'药物','DOCTOR':'看医生','PHONE':'手机','HANDPHONE':'手机','SIM CARD':'电话卡','BAJU':'衣服','SELUAR':'裤子','KASUT':'鞋','SABUN':'香皂','SHAMPOO':'洗发水','BAG':'包包','CHARGER':'充电头','CHARGER SET':'充电套装','CABLE':'电话线','EARPHONE':'耳机','SOCKS':'袜子','LIGHTER':'打火机'};
   const MC_MY={'TOP UP':'ဖုန်းငွေဖြည့်','WHISKEY':'ဝီစကီ','ROKOK':'ဆေးလိပ်','CIGARETTES':'ဆေးလိပ်','UBAT':'ဆေးဝါး','PHONE':'ဖုန်း','HANDPHONE':'ဖုန်း','BAJU':'အင်္ကျီ','SELUAR':'ဘောင်းဘီ','KASUT':'ဖိနပ်','SABUN':'ဆပ်ပြာ','SHAMPOO':'ခေါင်းလျှော်ရည်','BAG':'အိတ်','CHARGER':'အားသွင်းကြိုး','CABLE':'အားသွင်းကြိုး','EARPHONE':'နားကြပ်'};
   const mcNorm=v=>String(v||'').trim().toUpperCase();
   function mcItem(x){if(x.item_id)return IT(x.item_id)||{};const n=mcNorm(x.item),hits=B.items.filter(i=>i.kind==='PERSONAL'&&[i.label,i.code].some(v=>mcNorm(v)===n));return hits.length===1?hits[0]:{};}
