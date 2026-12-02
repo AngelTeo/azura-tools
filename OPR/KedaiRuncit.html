@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 146.4;
+const APP_VERSION = 146.5;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2980,7 +2980,7 @@ const Owner = (() => {
 
   // Read-only, manager-authorized history: only human-readable audit summaries.
   let EHSeq=0;
-  const ehKinds=()=>[['ALL',Z('All corrections','全部更正')],['EDIT_EXPENSE',Z('Completed expenses','已完成费用')],['EDIT_TOPUP',Z('Top-up','充值')],['EDIT_DIRECT',Z('Purchase','采购')],['EDIT_RECEIPT_GROUP',Z('Receipt','整张收据')],['EDIT_STOCK',Z('Stock receipt','库存入库')],['EDIT_DELIVERY',Z('Delivery','交货')],['EDIT_PAYMENT',Z('Payment','付款')],['EDIT_REIMBURSEMENT',Z('Reimbursement','报销')]];
+  const ehKinds=()=>[['ALL',Z('All corrections','全部更正')],['EDIT_EXPENSE',Z('Completed expenses','已完成费用')],['EDIT_BOTTLE',Z('Whole bottle','整瓶记录')],['EDIT_TOPUP',Z('Top-up','充值')],['EDIT_DIRECT',Z('Purchase','采购')],['EDIT_RECEIPT_GROUP',Z('Receipt','整张收据')],['EDIT_STOCK',Z('Stock receipt','库存入库')],['EDIT_DELIVERY',Z('Delivery','交货')],['EDIT_PAYMENT',Z('Payment','付款')],['EDIT_REIMBURSEMENT',Z('Reimbursement','报销')]];
   const ehSafe=v=>String(v??'').replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,'').replace(/\bINTERNAL-[\w-]+/gi,'').trim();
   function ehSummary(s){
     if(!s||typeof s!=='object')return '<div class="hint">'+Z('No summary available','暂无可显示的资料')+'</div>';
@@ -3111,6 +3111,39 @@ const Owner = (() => {
     if(saved){ExpenseEdit=null;closeModal();PC=null;try{await reload();if(ui.view==='purchasehistory')await historyLoad();else render();toast(Z('Record corrected','记录已更正'));}catch(_){toast(Z('Saved; refresh to verify','已保存，请刷新核实'));}}
   }
 
+
+  let BottleEdit=null;
+  async function bottleEditOpen(id){
+    if(WHBusy)return;WHBusy=true;busy(1);let c=null;
+    try{c=await rpc('shop_owner_wh_edit_context',{bottle_request_id:id});if(!c?.token)throw Error(Z('Unable to verify original bottle','无法核实原整瓶记录'));}
+    catch(err){toast(errZ(err.message));}finally{WHBusy=false;busy(0);}
+    if(!c)return;
+    if(c.blocked)return historyEditOpen(id,true,expenseEditReason(c.blocked));
+    BottleEdit={id,c,op:uuid(),submitted:null};bottleEditDraw();
+  }
+  function bottleEditDraw(){
+    const e=BottleEdit,c=e?.c;if(!c)return;const p=e.submitted||c,frozen=e.submitted?'disabled':'',grouped=Number(c.payment_groups)>1,done=c.status==='CONFIRMED';
+    const inp=(id,label,type,value,extra='')=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value??'')+'" '+extra+'></div>';
+    let h='<h2>✎ '+Z('Edit whole bottle','编辑整瓶记录')+'</h2><div class="card" style="padding:12px"><b>WHISKEY · '+esc(c.farm)+'</b><div class="hint">'+Z('One bottle · original sharing group','一瓶 · 原有分摊组')+'</div>'+c.members.map(w=>'<div class="line"><span>'+esc(w.worker)+'</span><b>'+RM(w.amount)+'</b></div>').join('')+'<div class="hint">'+Z('Original workers and fixed charges remain unchanged.','保留原领用人员及固定扣款。')+'</div></div>';
+    h+='<form id="be-form" onsubmit="event.preventDefault();Owner.bottleEditSave()">'+inp('be-cost',Z('Actual cost of whole bottle RM','整瓶实际买价 RM'),'number',p.bottle_cost,'required min="0.01" max="5000" step="0.01" '+frozen)+inp('be-buy',Z('Actual purchase date','实际购买日期'),'date',p.purchase_date,'required max="'+esc(B.today)+'" '+frozen);
+    if(done)h+=inp('be-delivery',Z('Actual delivery date','实际交货日期'),'date',p.delivery_date,'required max="'+esc(B.today)+'" '+frozen);
+    h+='<div class="field"><label>'+Z('Actual payer','实际付款人')+'</label><select id="be-payer" required '+(grouped?'disabled':frozen)+'>'+BUYERS.map(k=>'<option value="'+esc(k)+'" '+(p.payer===k?'selected':'')+'>'+esc(payerLabel(k))+'</option>').join('')+'</select></div>'+inp('be-paid',Z('Actual payment date','实际付款日期'),'date',p.paid_on,'required max="'+esc(B.today)+'" '+(grouped?'disabled':frozen));
+    if(grouped)h+='<div class="hint">'+Z('Combined payment: only this bottle cost changes. Payer and payment date require whole-payment reconciliation.','合并付款：只更正本瓶成本。付款人及付款日期须核对整笔付款。')+'</div>';
+    h+=inp('be-reason',Z('Correction reason','更正原因'),'text',p.reason,'required maxlength="200" '+frozen)+'<label class="checkrow"><input id="be-verified" type="checkbox" required '+(e.submitted?'checked disabled':'')+'> '+Z('Verified actual correction','已核实实际更正')+'</label><div id="be-error" class="note warn" style="display:none"></div><button id="be-save" type="submit" class="btn primary block">✓ '+Z(e.submitted?'Retry same correction':'Save changes',e.submitted?'重试原修改':'保存修改')+'</button></form>';
+    openModal(h+'<button class="btn block" onclick="closeModal()">'+Z('Close','关闭')+'</button>');
+  }
+  async function bottleEditSave(){
+    const e=BottleEdit,c=e?.c,form=$('#be-form');if(!e||!form||WHBusy)return;
+    if(!e.submitted&&!form.reportValidity())return;const val=id=>$(id)?.value;
+    const p=e.submitted||{action:'EDIT_BOTTLE',op_id:e.op,request_id:e.id,expected_token:c.token,bottle_cost:Number(val('#be-cost')),purchase_date:val('#be-buy'),delivery_date:val('#be-delivery')||null,paid_on:val('#be-paid'),payer:val('#be-payer'),reason:val('#be-reason'),verified:!!$('#be-verified')?.checked};
+    if(!p.verified)return;e.submitted=p;WHBusy=true;busy(1);$('#be-save').disabled=true;let saved=false;
+    try{const r=await rpc('shop_owner_wh',p);if(!r?.ok)throw Error(Z('Save not confirmed','未核实保存'));saved=true;}
+    catch(err){let st=null;try{st=await rpc('shop_owner_wh_op_status',{op_id:e.op});}catch(_){}
+      if(st?.saved&&!st.revoked)saved=true;else{if(st?.saved===false&&!st.revoked)e.submitted=null;else bottleEditDraw();const el=$('#be-error');if(el){el.textContent=errZ(err.message)+(e.submitted?' · '+Z('Retry the original submission only','只可重试原修改'):'');el.style.display='block';}}}
+    finally{WHBusy=false;busy(0);const btn=$('#be-save');if(btn)btn.disabled=false;}
+    if(saved){BottleEdit=null;closeModal();PC=null;try{await reload();if(ui.view==='purchasehistory')await historyLoad();else render();toast(Z('Whole bottle corrected','整瓶记录已更正'));}catch(_){toast(Z('Saved; refresh to verify','已保存，请刷新核实'));}}
+  }
+
   // One history edit entry; existing RPCs remain authoritative for all corrections.
   function historyEditRoutes(x){
     const invalid=['CANCELLED','REJECTED'].includes(x.status)||!!x.reversed;
@@ -3139,6 +3172,7 @@ const Owner = (() => {
     if(WHBusy||PH.loading)return;
     const x=(PH.data?.rows||[]).find(row=>row.id===id);if(!x)return;
     if(x.date_type==='TOPUP')return topupEditOpen(x.id);
+    if(!skipExpense&&x.bottle_id&&x.payment_purpose==='PURCHASE'&&['BOUGHT','CONFIRMED'].includes(x.status)&&!x.reversed)return bottleEditOpen(x.id);
     if(!skipExpense&&x.expense_edit_candidate&&!x.reversed)return expenseEditOpen(x.id);
     const r=historyEditRoutes(x),lab=(a,b)=>esc(Z(a,b)),v=x=>x==null?'—':esc(x);
     const kv=(a,b)=>'<div class="line" style="padding:5px 0"><span class="hint">'+a+'</span><b>'+b+'</b></div>';
@@ -3628,7 +3662,7 @@ const Owner = (() => {
     $('#app').innerHTML = ({buyhub:buyHub,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
     mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
   }
-  return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, confirmBuy, nobuy, finishTrip, copySup, copyWa, printSup,
+  return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, confirmBuy, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
           approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
