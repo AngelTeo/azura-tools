@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 150;
+const APP_VERSION = 151;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -3086,13 +3086,17 @@ const Owner = (() => {
     ExpenseEdit={id,c,op:uuid(),submitted:null};
     expenseEditDraw();
   }
+  // Match shop_valid_order_qty: half-units only for food measured in kg.
+  function expenseQuantityStep(kind,unit){return kind==='FOOD'&&String(unit||'').trim().toLowerCase()==='kg'?0.5:1;}
+  function expenseQuantityValid(q,step,max){return Number.isFinite(q)&&q>=step&&q<=max&&Number.isInteger(q/step);}
   function expenseEditDraw(){
     const e=ExpenseEdit,c=e?.c;if(!c)return;const p=e.submitted||c;
     const personal=c.kind==='PERSONAL',shared=['FOOD','SHARED'].includes(c.kind),grouped=Number(c.payment_members)>1,frozen=e.submitted?'disabled':'';
     const inp=(id,label,type,value,extra='')=>'<div class="field"><label for="'+id+'">'+label+'</label><input id="'+id+'" type="'+type+'" value="'+esc(value??'')+'" '+extra+'></div>';
     let h='<h2>✎ '+Z('Edit record','编辑记录')+'</h2><div class="card" style="padding:12px"><b>'+esc(c.item)+'</b><div class="hint">'+esc(c.farm)+(c.worker?' · '+esc(c.worker):'')+'</div></div>';
     h+='<form id="xe-form" onsubmit="event.preventDefault();Owner.expenseEditSave()">';
-    h+=inp('xe-qty',Z('Quantity','数量'),'number',p.qty,'required min="0.5" max="'+(personal?20:999)+'" step="'+(c.kind==='FOOD'?'0.5':'1')+'" '+(c.medical?'disabled':frozen));
+    const qtyStep=expenseQuantityStep(c.kind,IT(c.snapshot?.request?.option_id).unit);
+    h+=inp('xe-qty',Z('Quantity','数量'),'number',p.qty,'required min="'+qtyStep+'" max="'+(personal?20:999)+'" step="'+qtyStep+'" inputmode="'+(qtyStep===1?'numeric':'decimal')+'" '+(c.medical?'disabled':frozen));
     h+=inp('xe-cost',c.medical?Z('Actual expense RM','实际医疗费 RM'):Z('Unit buy price RM','单位买价 RM'),'number',p.buy_price,'required min="0.01" max="5000" step="0.01" '+frozen);
     if(personal&&!c.medical)h+=inp('xe-sell',Z('Unit sell price RM','单位卖价 RM'),'number',p.sell_price,'required min="0.01" max="5000" step="0.01" '+(c.fixed_sell!=null?'disabled':frozen));
     h+=inp('xe-buy-date',Z('Actual purchase date','实际购买日期'),'date',p.purchase_date,'required max="'+esc(B.today)+'" '+frozen);
@@ -3112,7 +3116,9 @@ const Owner = (() => {
     if(!e.submitted&&!form.reportValidity())return;
     const val=id=>$(id)?.value,verified=!!$('#xe-verified')?.checked;
     const p=e.submitted||{action:'EDIT_EXPENSE',op_id:e.op,request_id:e.id,expected_token:c.token,qty:Number(val('#xe-qty')),buy_price:Number(val('#xe-cost')),sell_price:c.kind==='PERSONAL'?(c.medical?Number(val('#xe-cost')):Number(val('#xe-sell'))):null,purchase_date:val('#xe-buy-date'),delivery_date:val('#xe-delivery-date'),paid_on:val('#xe-paid-date'),payer:val('#xe-payer'),note:val('#xe-note'),reason:val('#xe-reason'),verified,deduction_authorised:verified&&c.kind==='PERSONAL'};
-    if(!p.verified)return;e.submitted=p;WHBusy=true;busy(1);$('#xe-save').disabled=true;let saved=false;
+    if(!p.verified)return;
+    if(!e.submitted&&!c.medical&&!expenseQuantityValid(p.qty,expenseQuantityStep(c.kind,IT(c.snapshot?.request?.option_id).unit),c.kind==='PERSONAL'?20:999)){const el=$('#xe-error');if(el){el.textContent=Z('Enter a valid quantity for this product unit','请输入符合商品单位的数量');el.style.display='block';}return;}
+    e.submitted=p;WHBusy=true;busy(1);$('#xe-save').disabled=true;let saved=false;
     try{const r=await rpc('shop_owner_wh',p);if(!r?.ok)throw Error(Z('Save not confirmed','未核实保存'));saved=true;}
     catch(err){let st=null;try{st=await rpc('shop_owner_wh_op_status',{op_id:e.op});}catch(_){}
       if(st?.saved&&!st.revoked)saved=true;else{if(st?.saved===false&&!st.revoked)e.submitted=null;else expenseEditDraw();const el=$('#xe-error');if(el){el.textContent=errZ(err.message)+(e.submitted?' · '+Z('Retry the original submission only','只可重试原修改'):'');el.style.display='block';}}}
