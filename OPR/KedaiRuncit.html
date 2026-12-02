@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 145;
+const APP_VERSION = 146;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -3198,14 +3198,24 @@ const Owner = (() => {
     if(unresolved)h+='<div class="note warn">'+unresolved+' '+Z('batches excluded pending reconciliation','批销售或退款性质待核实，暂不计入毛利合计')+'</div>';
     return h+(all.length?all.map(b=>whBatchCard(b)).join(''):'<div class="empty">'+Z('No stock batches recorded','尚未记录库存批次')+'</div>')+(!ui.item_id&&whDirectReceipts().length?'<div class="sectionhead">'+Z('Direct purchases · adjusted actual cost','直接代购 · 调整后实际成本')+'</div>'+whDirectReceipts().map(whDirectCostCard).join(''):'');
   }
+  // ROKOK overview: use verified existing reports; do not rewrite historical costing.
+  function rokokStockOverview(x){
+    const available=Math.max(0,Number(whAvailable(x))||0),physical=Math.max(0,Number(x.physical)||0),reserved=Math.max(0,Number(x.reserved)||0);
+    const batches=whReportBatches().filter(b=>b.option_id===x.item_id),known=!!whReport()&&(physical===0||batches.length>0)&&batches.every(b=>b.remaining_value!=null&&Number.isFinite(Number(b.remaining_value)));
+    const value=known?batches.reduce((n,b)=>n+Number(b.remaining_value),0):null;
+    const verified=known&&batches.every(b=>Number(b.unresolved)===0&&b.gross_profit!=null&&b.revenue!=null);
+    const sum=k=>batches.reduce((n,b)=>n+Number(b[k]||0),0);
+    const line=(en,zh,v)=>'<div class="line"><span>'+Z(en,zh)+'</span><b>'+v+'</b></div>';
+    return '<div class="card" style="padding:14px;margin:12px 0"><div class="hint">'+Z('Available stock','可用库存')+'</div><strong style="font-size:30px;color:var(--green)">'+available+' PACK</strong><div class="hint">'+Z('Physical','实际')+' '+physical+' PACK · '+Z('Reserved','预留')+' '+reserved+' PACK</div>'+line('Stock value','剩余库存价值',value===null?'—':RM(value))+line('Average value / PACK','库存平均每包价值',value===null||!physical?'—':RM(value/physical))+line('Verified sales','已核实销售额',verified?RM(sum('revenue')):'—')+line('Verified gross profit','已核实毛利',verified?RM(sum('gross_profit')):'—')+(!verified?'<div class="hint">'+Z('Report pending verification','销售／成本尚待核实')+'</div>':'')+'</div>';
+  }
   function whStockDetail(id,openBatches=false){
     const x=(WH?.stock||[]).find(s=>s.item_id===id);if(!x)return;
     let h='<h2>'+esc(x.item)+'</h2><div style="display:flex;align-items:center;gap:12px">'+icoBox(IT(id),x.item)+'<span>'+esc(stockFactor(id)===3?'PACK · 3 PACK = 1 SET':x.unit||'—')+'</span></div>';
     if(x.opening_confirmed){
-      h+='<div class="homestats"><span class="homestat"><strong>'+esc(x.physical)+'</strong><small>'+Z('Physical','实际')+'</small></span><span class="homestat"><strong>'+esc(x.reserved)+'</strong><small>'+Z('Reserved','预留')+'</small></span><span class="homestat deliver"><strong>'+esc(whAvailable(x))+'</strong><small>'+Z('Available','可用')+'</small></span></div><div class="line"><span>'+Z('Stock value','库存价值')+'</span><b>'+RM(x.cost)+'</b></div><div class="line"><span>'+Z('Minimum stock','最低库存')+'</span><b>'+esc(x.minimum??'—')+'</b></div>'+(whLow(x)?'<div class="note warn">'+Z('Replenish','需要补货')+' · '+Math.max(0,Number(x.minimum)-whAvailable(x)-Number(x.inbound))+'</div>':'');
+      if(stockFactor(id)===3)h+=rokokStockOverview(x);else h+='<div class="homestats"><span class="homestat"><strong>'+esc(x.physical)+'</strong><small>'+Z('Physical','实际')+'</small></span><span class="homestat"><strong>'+esc(x.reserved)+'</strong><small>'+Z('Reserved','预留')+'</small></span><span class="homestat deliver"><strong>'+esc(whAvailable(x))+'</strong><small>'+Z('Available','可用')+'</small></span></div><div class="line"><span>'+Z('Stock value','库存价值')+'</span><b>'+RM(x.cost)+'</b></div><div class="line"><span>'+Z('Minimum stock','最低库存')+'</span><b>'+esc(x.minimum??'—')+'</b></div>'+(whLow(x)?'<div class="note warn">'+Z('Replenish','需要补货')+' · '+Math.max(0,Number(x.minimum)-whAvailable(x)-Number(x.inbound))+'</div>':'');
       h+=whBtn('Bought · stock in','买了 · 入库','QUICK_STOCK',id,'btn primary block');
     }else h+='<div class="note warn">'+Z('Opening count not confirmed','期初库存待确认，不视作零库存。')+'</div>'+whBtn('Confirm opening','确认期初库存','OPENING',id,'btn primary block');
-    h+='<div class="btnrow"><button class="btn grow" data-id="'+esc(id)+'" onclick="closeModal();Owner.go(\'whhistory\',{item_id:this.dataset.id})">'+Z('Movement history','进出历史')+'</button><button class="btn grow" data-id="'+esc(id)+'" onclick="closeModal();Owner.go(\'whprofit\',{item_id:this.dataset.id})">'+Z('Batch costs & profit','批次成本与利润')+'</button></div>';
+    h+='<div class="btnrow"><button class="btn grow" data-id="'+esc(id)+'" onclick="closeModal();Owner.go(\'whhistory\',{item_id:this.dataset.id})">'+Z('Movement history','进出历史')+'</button><button class="btn grow" data-id="'+esc(id)+'" onclick="closeModal();Owner.go(\'whprofit\',{item_id:this.dataset.id})">'+Z(stockFactor(id)===3?'Profit details':'Batch costs & profit',stockFactor(id)===3?'利润明细':'批次成本与利润')+'</button></div>';
     h+='<details '+(openBatches?'open':'')+' style="margin:12px 0"><summary>'+Z('Purchase batches','每次买了多少、多少钱')+'</summary>'+(whReport()?whReportBatches().filter(b=>b.option_id===id).map(b=>whBatchCard(b,false)).join(''):whReportUnavailable())+'</details><details><summary>'+Z('Stock quantity wrong?','库存数量不对？')+'</summary><div class="hint">'+Z('Only correct stock after counting the goods. New purchases use the green stock-in button above.','数过实物，发现数量不对才用这里。新买的货，请按上方绿色入库按钮。')+'</div>'+(x.opening_confirmed?whBtn('More goods found','实际比系统多','ADJUST_UP',id,'btn block'):'')+whReportBatches().filter(b=>b.option_id===id&&Number(b.on_hand)>Number(b.reserved)).map(b=>whBtn('Fewer goods · '+b.received_on+' · '+RM(b.unit_cost),'实际比系统少 · '+b.received_on+' · '+RM(b.unit_cost),'ADJUST_DOWN',b.id,'btn block')).join('')+'</details><details><summary>'+Z('Other operations','其他操作（非日常）')+'</summary>'+whBtn('Order goods not yet received','已经向供应商订货，货还没到','RESTOCK',id,'btn block')+'<button class="btn block" onclick="closeModal();Owner.go(\'prices\')">'+Z('Product settings in catalogue','商品设定（前往商品资料库）')+'</button></details><button class="btn block" onclick="closeModal()">'+Z('Close','关闭')+'</button>';
     openModal(h);
   }
