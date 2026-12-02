@@ -3,7 +3,7 @@
 -- Import valuation and balances, never create a second purchase/payment/salary.
 -- Old batch/receipt/issue history is deliberately left untouched.
 DO $import$
-DECLARE g record; a record; x jsonb; count_expected integer; expected_qty bigint; expected_reserved bigint; expected_value bigint;
+DECLARE g record; rr record; x jsonb; count_expected integer; expected_qty bigint; expected_reserved bigint; expected_value bigint;
 BEGIN
  PERFORM pg_advisory_xact_lock(27112026,64);
  IF EXISTS(SELECT 1 FROM owner_data.wh147_stock) OR EXISTS(SELECT 1 FROM owner_data.wh147_event) THEN
@@ -45,13 +45,13 @@ BEGIN
  LOOP
   x:=owner_data.wh147_post(jsonb_build_object('op_id',gen_random_uuid(),'kind','OPEN','item_id',g.item_id,'spec','','qty',0,'cost_cents',0,'source_id',gen_random_uuid()));
  END LOOP;
- FOR a IN
+ FOR rr IN
   SELECT a.request_id,b.option_id AS item_id,lower(btrim(regexp_replace(coalesce(b.stock_spec,''),'[[:space:]]+',' ','g'))) AS spec,
          a.qty/owner_data.shop_stock_units_per_sale(b.option_id) AS sale_qty
   FROM owner_data.shop_wh_alloc a JOIN owner_data.shop_wh_batch b ON b.id=a.batch_id WHERE a.status='READY'
   ORDER BY a.request_id
  LOOP
-  x:=owner_data.wh147_post(jsonb_build_object('op_id',gen_random_uuid(),'kind','RESERVE','item_id',a.item_id,'spec',a.spec,'request_id',a.request_id,'qty',a.sale_qty));
+  x:=owner_data.wh147_post(jsonb_build_object('op_id',gen_random_uuid(),'kind','RESERVE','item_id',rr.item_id,'spec',rr.spec,'request_id',rr.request_id,'qty',rr.sale_qty));
  END LOOP;
  -- Compare each product/specification separately, then the original totals.
  IF EXISTS(
