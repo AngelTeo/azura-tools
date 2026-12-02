@@ -119,8 +119,8 @@ BEGIN
   PERFORM set_config('request.jwt.claim.sub',actor::text,true);
   PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',actor,'role','authenticated')::text,true);
   IF auth.uid() IS DISTINCT FROM actor OR NOT public.shop_is_manager() THEN RAISE EXCEPTION 'Rollback test authorization unavailable';END IF;
-  INSERT INTO owner_data.shop_request(client_id,farm_code,worker_id,option_id,qty,status,kind,trip,ask_date,detail)
-    VALUES(gen_random_uuid(),who.farm_code,who.worker_id,i,1,'REQUESTED','PERSONAL',1,d,who.detail) RETURNING id INTO req;
+  INSERT INTO owner_data.shop_request(client_id,farm_code,worker_id,option_id,qty,status,kind,trip,ask_date,detail,made_by)
+    VALUES(gen_random_uuid(),who.farm_code,who.worker_id,i,1,'REQUESTED','PERSONAL',1,d,who.detail,actor) RETURNING id INTO req;
   p:=jsonb_build_object('action','QUICK_STOCK','op_id',buy_op,'item_id',i,'qty',3,'unit_cost',16,'date',d,'standard_purchase',true,'received_verified',true,'payment_status','UNPAID','allocations','[]'::jsonb,'unit_contract','PACK_SET_V1');
   x:=public.shop_owner_wh(p);batch:=(x->>'batch_id')::uuid;
   IF batch IS NULL OR NOT EXISTS(SELECT 1 FROM owner_data.shop_rokok_pool_v146 WHERE item_id=i AND packs=7 AND value_cents=11800 AND reserved_packs=3) THEN RAISE EXCEPTION 'Actual purchase RPC mirror failed';END IF;
@@ -134,7 +134,7 @@ BEGIN
   x:=public.shop_owner_wh_reconcile(jsonb_build_object('action','RETURN','op_id',gen_random_uuid(),'request_id',req,'date',d,'reason','ROLLBACK TEST ONLY','verified',true));
   IF NOT EXISTS(SELECT 1 FROM owner_data.shop_rokok_pool_v146 WHERE item_id=i AND packs=7 AND reserved_packs=3 AND value_cents=11800) OR NOT EXISTS(SELECT 1 FROM owner_data.shop_entry e WHERE e.id=expense AND e.voided_at IS NOT NULL) THEN RAISE EXCEPTION 'Actual return / payroll reversal failed';END IF;
   IF NOT EXISTS(SELECT 1 FROM owner_data.shop_rokok_reservation_v146 WHERE request_id=existing_req AND remaining_sets=1) THEN RAISE EXCEPTION 'Existing reservation lost';END IF;
-  SET CONSTRAINTS rokok_v146_validate_batch,rokok_v146_validate_alloc IMMEDIATE;
+  SET CONSTRAINTS ALL IMMEDIATE;
   IF NOT EXISTS(SELECT 1 FROM owner_data.shop_rokok_cutover_v146 WHERE item_id=i AND bridge_status='CURRENT') THEN RAISE EXCEPTION 'Deferred balance validation failed';END IF;
   RAISE EXCEPTION USING ERRCODE='ZX146',MESSAGE='Actual RPC bridge test passed; rolling back';
  EXCEPTION WHEN SQLSTATE 'ZX146' THEN NULL;
