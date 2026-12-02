@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 146;
+const APP_VERSION = 146.1;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1261,7 +1261,7 @@ const Owner = (() => {
     : (x.legacy||x.request_date_unknown) ? `<span class="hint" style="color:var(--warn);white-space:nowrap">📅 ${Z('asked: to fill in','要求日期 待补')}</span>${ids ? ` <button class="btn small light" style="min-height:28px;padding:2px 8px" onclick="Owner.askEdit('${ids}')">✎</button>` : ''}` : '';
   const waitTag = l => l.trip > 1 ? `<span class="tag ${l.trip > 2 ? 'bad' : 'warn'}">${Z(`waited ${l.trip-1} wk`, `已等 ${l.trip-1} 个礼拜`)}</span>` : '';
   const workers = f => (B.workers && B.workers[f]) || [];
-  const wname = id => (B.all_workers.find(w => w.id === id) || {}).name || '?';
+  const wname = id => ((B.all_workers||[]).find(w=>w.id===id)||(B.former_workers||[]).find(w=>w.id===id)||{}).name || '?';
   function nextTrip(){ const t = B.today; for(let i = 0; i < 8; i++){ const x = addD(t, i); if(new Date(x+'T00:00:00').getDay() === B.trip_day) return x; } return t; }
   function groups(lines){ const m = new Map(); for(const l of lines){ const k = lkey(l); if(!m.has(k)) m.set(k, {key:k, kind:l.kind, name:lname(l), ico:ico(l), item_id:l.item_id, lines:[]}); m.get(k).lines.push(l); }
     const o = {FARM:0, PERSONAL:1, SHARED:2, FOOD:3}; return [...m.values()].sort((a,b) => o[a.kind]-o[b.kind] || a.name.localeCompare(b.name)); }
@@ -2358,15 +2358,30 @@ const Owner = (() => {
   }
 
   /* ---------- At the farm ---------- */
+  // Historical entry only: former staff must not leak into active staff selectors.
+  function spotWorkers(f){
+    const active=workers(f),former=(B.former_workers||[]).filter(w=>w.stop_date&&w.stop_date<=B.today&&w.farm_history?.some(h=>h.farm===f));
+    return [...active,...former.filter(w=>!active.some(a=>a.id===w.id))];
+  }
+  const spotWorkerName=w=>w.name+(w.stop_date?' · '+Z('Left','已离职')+' '+w.stop_date:'');
+  function spotFormerSelected(){
+    if(!SP||SP.kind!=='PERSONAL'||spotIsTopup())return [];
+    const ids=new Set([SP.worker,...Object.keys(SP.specRows||{}),...(SP.bottles||[]).flat()].filter(Boolean));
+    return (B.former_workers||[]).filter(w=>ids.has(w.id));
+  }
+  function spotFormerValid(){
+    const d=spotAsked(),m=String(d||'').slice(0,7);
+    return spotFormerSelected().every(w=>!!d&&d<=w.stop_date&&(!w.join_date||d>=w.join_date)&&w.farm_history?.filter(h=>h.from<=m).slice(-1)[0]?.farm===SP.farm);
+  }
   function whiskeyItem(it){return !!it&&/\bWHISK(?:EY|Y)\b/i.test(String(it.label||'')+' '+String(it.code||''));}
   function whiskeyRate(n){return ({1:50,2:25,3:17})[n]||0;}
   function whiskeySpot(){return !!(SP&&SP.item&&whiskeyItem(IT(SP.item)));}
   function whiskeyBottles(){if(!Array.isArray(SP.bottles)||!SP.bottles.length)SP.bottles=[[]];return SP.bottles;}
-  function whiskeyToggle(i,id){const a=whiskeyBottles()[i];if(!a||!workers(SP.farm).some(w=>w.id===id))return;if(a.includes(id))a.splice(a.indexOf(id),1);else if(a.length<3)a.push(id);else return toast(Z('Maximum 3 people per bottle','每瓶最多3人'));render();}
+  function whiskeyToggle(i,id){const a=whiskeyBottles()[i];if(!a||!spotWorkers(SP.farm).some(w=>w.id===id))return;if(a.includes(id))a.splice(a.indexOf(id),1);else if(a.length<3)a.push(id);else return toast(Z('Maximum 3 people per bottle','每瓶最多3人'));render();}
   function whiskeyAdd(){const a=whiskeyBottles();if(!a[a.length-1].length)return; a.push([]);SP.bottleOpen=a.length-1;render();}
   function whiskeyOpen(i){SP.bottleOpen=i;render();}
   function whiskeyRemove(i){const a=whiskeyBottles();if(a.length<=1){spotClear();return;}a.splice(i,1);if(Array.isArray(SP.bottleCost))SP.bottleCost.splice(i,1);SP.bottleOpen=Math.min(i,a.length-1);render();}
-  function whiskeySingleReady(){const a=whiskeyBottles();return a.length>0&&a.every(b=>b.length>=1&&b.length<=3&&b.every(id=>workers(SP.farm).some(w=>w.id===id)))&&SP.kind==='PERSONAL';}
+  function whiskeySingleReady(){const a=whiskeyBottles();return a.length>0&&a.every(b=>b.length>=1&&b.length<=3&&b.every(id=>spotWorkers(SP.farm).some(w=>w.id===id)))&&SP.kind==='PERSONAL';}
   function whiskeyCost(i,v){if(!SP.bottleCost)SP.bottleCost=[];SP.bottleCost[i]=parseFloat(v)||null;spotBar();}
   function whiskeyTakenReady(){const a=whiskeyBottles();return !whPolicy(SP.item).stock_managed&&whiskeySingleReady()&&BUYERS.includes(SP.payer)&&a.every((b,i)=>detailPriceOk((SP.bottleCost||[])[i]));}
   async function whiskeySave(mode){
@@ -2379,8 +2394,8 @@ const Owner = (() => {
   }
   function whiskeySpotPage(){
  const a=whiskeyBottles(),idx=SP.bottleOpen??0,tot=a.reduce((sum,b)=>sum+b.length*whiskeyRate(b.length),0);
- const cards=a.map((b,i)=>{const n=b.length,rate=whiskeyRate(n),open=idx===i,names=b.map(id=>workers(SP.farm).find(w=>w.id===id)?.name||'—');
- return `<div class="card" style="padding:12px;margin:10px 0"><div class="titleline"><button class="btn small light" onclick="Owner.whiskeyOpen(${i})">${Z('Bottle','第')} ${i+1}${Z('','瓶')} ${open?'▾':'▸'}</button><b>${n?`${n} ${Z('people','人')} · ${RM(rate)} / ${Z('person','人')}`:Z('Choose people','选择工人')}</b><button class="btn small light danger" onclick="Owner.whiskeyRemove(${i})">${Z('Remove','删除')}</button></div>${open?`<div class="pills" style="flex-wrap:wrap;margin:8px 0">${workers(SP.farm).map(w=>`<button class="pill ${b.includes(w.id)?'on':''}" onclick="Owner.whiskeyToggle(${i},'${w.id}')">${esc(w.name)}</button>`).join('')}</div>`:`<div class="hint">${esc(names.join(' · '))}</div>`}<div class="line"><span>${Z('Total charge','本瓶收费合计')}</span><strong>${RM(n*rate)}</strong></div><div class="field" ${SP.mode==='TAKEN'?'':'hidden'} style="margin:6px 0 0"><label>${Z('Actual buy price of this bottle (only for "took it now")','这瓶实际买价（「已经拿了」才填）')}</label><input type="number" step="0.01" inputmode="decimal" value="${esc((SP.bottleCost||[])[i]??'')}" oninput="Owner.whiskeyCost(${i},this.value)"></div></div>`;}).join('');
+ const cards=a.map((b,i)=>{const n=b.length,rate=whiskeyRate(n),open=idx===i,names=b.map(id=>wname(id));
+ return `<div class="card" style="padding:12px;margin:10px 0"><div class="titleline"><button class="btn small light" onclick="Owner.whiskeyOpen(${i})">${Z('Bottle','第')} ${i+1}${Z('','瓶')} ${open?'▾':'▸'}</button><b>${n?`${n} ${Z('people','人')} · ${RM(rate)} / ${Z('person','人')}`:Z('Choose people','选择工人')}</b><button class="btn small light danger" onclick="Owner.whiskeyRemove(${i})">${Z('Remove','删除')}</button></div>${open?`<div class="pills" style="flex-wrap:wrap;margin:8px 0">${spotWorkers(SP.farm).map(w=>`<button class="pill ${b.includes(w.id)?'on':''}" onclick="Owner.whiskeyToggle(${i},'${w.id}')">${esc(spotWorkerName(w))}</button>`).join('')}</div>`:`<div class="hint">${esc(names.join(' · '))}</div>`}<div class="line"><span>${Z('Total charge','本瓶收费合计')}</span><strong>${RM(n*rate)}</strong></div><div class="field" ${SP.mode==='TAKEN'?'':'hidden'} style="margin:6px 0 0"><label>${Z('Actual buy price of this bottle (only for "took it now")','这瓶实际买价（「已经拿了」才填）')}</label><input type="number" step="0.01" inputmode="decimal" value="${esc((SP.bottleCost||[])[i]??'')}" oninput="Owner.whiskeyCost(${i},this.value)"></div></div>`;}).join('');
  return `${whiskeyBrands(IT(SP.item)).length?`<div class="field"><label>${Z('Brand','品牌规格')}</label><div class="pills"><button class="pill ${!SP.detail?'on':''}" onclick="Owner.sp({detail:''})">${Z('Existing / unspecified','原有／未指定')}</button><button class="pill ${SP.detail==='KAPAK'?'on':''}" onclick="Owner.sp({detail:'KAPAK'})">KAPAK</button></div>${whiskeyBrands(IT(SP.item)).filter(v=>v.code===SP.detail&&v.photo).map(v=>icoBox(v,v.label)).join('')}</div>`:''}<div class="sectionhead">4 · ${Z('Share per bottle','每瓶独立选人')}</div><div class="hint">${Z('1 person RM50 · 2 people RM25 each · 3 people RM17 each','1人 RM50 · 2人 每人RM25 · 3人 每人RM17')}</div>${cards}<button class="btn block light" ${a[a.length-1].length?'':'disabled'} onclick="Owner.whiskeyAdd()">＋ ${Z('Add next bottle','增加下一瓶')}</button><div class="line totrow" style="padding:10px;margin:12px 0"><span>${Z('Total charge','全部收费合计')}</span><strong>${RM(tot)}</strong></div><div class="hint">${Z('Fixed worker charges, not the actual purchase cost.','固定个人收费，不等同实际采购成本。')}</div><div class="field" ${SP.mode==='TAKEN'?'':'hidden'}><label>${Z('Who actually paid?','实际谁付钱？')}</label>${payPills(SP.payer,'Owner.spPayer')}</div>${spotDateHTML(5)}<div id="bottombar" class="bottom" style="flex-direction:column;align-items:stretch"></div>`;
 }
   function whiskeyBar(b){const a=whiskeyBottles(),ok=whiskeySingleReady(),taken=SP.mode==='TAKEN',valid=taken?whiskeyTakenReady():ok;
@@ -2391,16 +2406,16 @@ const Owner = (() => {
   function spotSpecs(){if(!SP||SP.kind!=='PERSONAL'||!SP.item)return [];const it=IT(SP.item),v=fixedVariant(it);return v?[v.spec]:personalSpecs(it);}
   function spotRows(){if(!SP.specRows)SP.specRows={};return SP.specRows;}
   function spotChooseSpec(v){if(!spotSpecs().includes(v))return;SP.spec=v;render();}
-  function spotWorkerToggle(id){if(!workers(SP.farm).some(w=>w.id===id))return;const rs=spotRows();if(rs[id])delete rs[id];else{if(!spotSpecs().includes(SP.spec))return toast(Z('Choose the specification first.','请先选择规格。'));rs[id]={qty:1,detail:SP.spec};}render();}
+  function spotWorkerToggle(id){if(!spotWorkers(SP.farm).some(w=>w.id===id))return;const rs=spotRows();if(rs[id])delete rs[id];else{if(!spotSpecs().includes(SP.spec))return toast(Z('Choose the specification first.','请先选择规格。'));rs[id]={qty:1,detail:SP.spec};}render();}
   function spotWorkerQty(id,d){const r=spotRows()[id];if(r)r.qty=Math.max(1,Math.min(20,r.qty+d));render();}
   function spotWorkerSpec(id){const r=spotRows()[id];if(r&&spotSpecs().includes(SP.spec))r.detail=SP.spec;render();}
-  function spotSpecReady(){const o=spotSpecs(),ws=workers(SP.farm),rs=Object.entries(spotRows());return !!(o.length&&rs.length&&rs.every(([id,r])=>ws.some(w=>w.id===id)&&o.includes(r.detail)&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=20));}
+  function spotSpecReady(){const o=spotSpecs(),ws=spotWorkers(SP.farm),rs=Object.entries(spotRows());return !!(o.length&&rs.length&&rs.every(([id,r])=>ws.some(w=>w.id===id)&&o.includes(r.detail)&&Number.isInteger(r.qty)&&r.qty>=1&&r.qty<=20));}
   function spotSpecPayer(v){if(BUYERS.includes(v))SP.specPayer=v;render();}
   function spotSpecPage(){
  const it=IT(SP.item),opts=spotSpecs(),rs=spotRows(),q=Object.values(rs).reduce((n,r)=>n+r.qty,0);
  return `<div class="card" style="padding:12px;margin:8px 0"><div style="display:flex;align-items:center;gap:12px">${icoBox(it,it.label)}<div><b>${esc(it.label)}</b><div class="hint">${esc(it.unit||'')}</div></div></div>
  <div class="sectionhead">4 · ${Z('Choose specification','选择规格')}</div><div class="pills" style="flex-wrap:wrap">${opts.map(v=>`<button class="pill ${SP.spec===v?'on':''}" onclick="Owner.spotChooseSpec('${v}')">${esc(v)}</button>`).join('')}</div>
- <div class="sectionhead">5 · ${Z('Choose workers','选择工人')}</div>${workers(SP.farm).map(w=>{const r=rs[w.id];return `<div class="shrow ${r?'on':''}"><button class="shname" onclick="Owner.spotWorkerToggle('${w.id}')"><span class="tick">${r?'✓':''}</span>${esc(w.name)}</button>${r?`<div class="shdet"><span class="pill on">${esc(r.detail)}</span><div class="step"><button onclick="Owner.spotWorkerQty('${w.id}',-1)">−</button><input class="count" readonly value="${r.qty}"><button class="plus" onclick="Owner.spotWorkerQty('${w.id}',1)">+</button></div>${SP.spec!==r.detail&&opts.includes(SP.spec)?`<button class="btn small light" onclick="Owner.spotWorkerSpec('${w.id}')">${esc(Z('Change to ','改为 ')+SP.spec)}</button>`:''}</div>`:''}</div>`;}).join('')||`<div class="note warn">${Z('No workers','没有工人')}</div>`}
+ <div class="sectionhead">5 · ${Z('Choose workers','选择工人')}</div>${spotWorkers(SP.farm).map(w=>{const r=rs[w.id];return `<div class="shrow ${r?'on':''}"><button class="shname" onclick="Owner.spotWorkerToggle('${w.id}')"><span class="tick">${r?'✓':''}</span>${esc(spotWorkerName(w))}</button>${r?`<div class="shdet"><span class="pill on">${esc(r.detail)}</span><div class="step"><button onclick="Owner.spotWorkerQty('${w.id}',-1)">−</button><input class="count" readonly value="${r.qty}"><button class="plus" onclick="Owner.spotWorkerQty('${w.id}',1)">+</button></div>${SP.spec!==r.detail&&opts.includes(SP.spec)?`<button class="btn small light" onclick="Owner.spotWorkerSpec('${w.id}')">${esc(Z('Change to ','改为 ')+SP.spec)}</button>`:''}</div>`:''}</div>`;}).join('')||`<div class="note warn">${Z('No workers','没有工人')}</div>`}
  <div class="line"><b>${Z('Selected quantity','已选数量')}</b><b>${q}</b></div></div>
  <div class="field" ${SP.mode==='TAKEN'?'':'hidden'}><label>${Z('Actual buy price per unit (RM) — only for items already taken','实际买价，每件 (RM) — 已经拿了才填写')}</label><input type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(SP.price??'')}" oninput="Owner.spPrice(this.value)"></div>
  <div class="field" ${SP.mode==='TAKEN'?'':'hidden'}><label>${Z('Sell price per unit (RM) — what the worker pays','卖价，每件 (RM) — 工人要付的')}</label><input type="number" inputmode="decimal" min="0.01" step="0.01" value="${esc(SP.sell??'')}" ${whPolicy(SP.item).fixed_sell!=null?'disabled':''} oninput="Owner.spSell(this.value)"></div>
@@ -2454,7 +2469,7 @@ const Owner = (() => {
     if(whiskeySpot())return h+whiskeySpotPage();
     if(spotSpecs().length)return h+spotSpecPage();
     h+=`<div class="field"><input placeholder="${Z('Detail (size, colour, phone + RM for TOP UP)','细节（尺码、颜色；TOP UP 写电话和 RM 金额）')}" value="${esc(SP.detail||'')}" oninput="Owner.spDet(this.value)"></div>
-      ${SP.kind === 'PERSONAL' ? `<div class="sectionhead">4 · ${Z('Who','谁')}</div><div class="pills" style="flex-wrap:wrap">${workers(SP.farm).map(w => `<button class="pill ${SP.worker===w.id?'on':''}" onclick="Owner.sp({worker:'${w.id}'})">${esc(w.name)}</button>`).join('')}</div>` : ''}
+      ${SP.kind === 'PERSONAL' ? `<div class="sectionhead">4 · ${Z('Who','谁')}</div><div class="pills" style="flex-wrap:wrap">${spotWorkers(SP.farm).map(w => `<button class="pill ${SP.worker===w.id?'on':''}" onclick="Owner.sp({worker:'${w.id}'})">${esc(spotWorkerName(w))}</button>`).join('')}</div>` : ''}
       <div class="titleline" style="margin-top:6px"><span>${Z('Quantity','数量')}</span><div class="step"><button onclick="Owner.sp({qty:Math.max(1,${SP.qty}-1)})">−</button><input class="count" readonly value="${SP.qty}"><button class="plus" onclick="Owner.sp({qty:${SP.qty}+1})">+</button></div></div>
       <div class="field" ${SP.mode==='TAKEN'?'':'hidden'}><label>${Z('Actual buy price per unit (RM) — for "took it now"','实际买价，每件 (RM) —「已经拿了」要填')}</label><input type="number" inputmode="decimal" step="0.01" value="${SP.price ?? ''}" oninput="Owner.spPrice(this.value)"></div>
       ${SP.kind === 'PERSONAL'&&SP.mode==='TAKEN' ? `<div class="field"><label>${Z('Worker pays per unit (sell price)','工人付，每件（卖价）')}</label><input type="number" inputmode="decimal" step="0.01" value="${SP.sell ?? ''}" ${whPolicy(SP.item).fixed_sell!=null?'disabled':''} oninput="Owner.spSell(this.value)"><label class="checkrow" style="margin-top:6px"><input type="checkbox" ${SP.wpaid?'checked':''} onchange="Owner.sp({wpaid:this.checked})"> ${Z('Worker already paid cash — do not deduct','工人已经付现金 — 不扣薪')}</label></div>` : ''}
@@ -2472,11 +2487,11 @@ const Owner = (() => {
   function spCustom(v){SP.custom=String(v||'').toUpperCase();}
   function spotCustomChoose(){if(!SP.custom.trim())return toast(Z('Enter item name','请输入物品名称'));SP.customSelected=true;SP.item=null;SP.mode='WANT';SP.worker=null;SP.qty=1;SP.price=null;SP.sell=null;SP.detail='';SP.payer=null;SP.wpaid=false;render();spotFocus();}
   const spotIsTopup=()=>IT(SP?.item).code==='TOP UP';
-  const spotCanTaken=()=>stockFactor(SP?.item)!==3&&!spotIsTopup()&&!isPhoneProduct(SP.item?IT(SP.item):{label:SP.custom})&&!whPolicy(SP.item).stock_managed;
-  function spotModeHTML(){if(!spotCanTaken()){SP.mode='WANT';return '<div class="hint">'+Z('Request only; complete actual processing later','只登记申请，之后在对应页面处理')+'</div>';}return '<div class="seg" style="margin:8px 0 12px"><button class="'+(SP.mode!=='TAKEN'?'on':'')+'" onclick="Owner.spotMode(\'WANT\')">'+Z('Request to buy','申请购买')+'</button><button class="'+(SP.mode==='TAKEN'?'on':'')+'" onclick="Owner.spotMode(\'TAKEN\')">'+Z('Already taken','已经拿了')+'</button></div>';}
+  const spotCanTaken=()=>!spotFormerSelected().length&&stockFactor(SP?.item)!==3&&!spotIsTopup()&&!isPhoneProduct(SP.item?IT(SP.item):{label:SP.custom})&&!whPolicy(SP.item).stock_managed;
+  function spotModeHTML(){if(!spotCanTaken()){SP.mode='WANT';return '<div class="hint">'+(spotFormerSelected().length?Z('Historical employee: add to purchase list; use actual purchase and delivery dates later.','离职员工：先补录至采购清单，购买及交货时填写实际历史日期。'):Z('Request only; complete actual processing later','只登记申请，之后在对应页面处理'))+'</div>';}return '<div class="seg" style="margin:8px 0 12px"><button class="'+(SP.mode!=='TAKEN'?'on':'')+'" onclick="Owner.spotMode(\'WANT\')">'+Z('Request to buy','申请购买')+'</button><button class="'+(SP.mode==='TAKEN'?'on':'')+'" onclick="Owner.spotMode(\'TAKEN\')">'+Z('Already taken','已经拿了')+'</button></div>';}
   function spotMode(m){if(SpotSubmitBusy||SpotSpecBusy||!['WANT','TAKEN'].includes(m)||m==='TAKEN'&&!spotCanTaken())return;SP.mode=m;render();}
   let SpotSubmitBusy=false;
-  function spotActionBar(b,ok,reason,count=''){if(!spotAskedValid()){ok=false;reason=Z('Choose a valid request date','请选择正确的要求日期');}const taken=SP.mode==='TAKEN';b.className='card';b.style.cssText='margin-top:12px;display:flex;flex-direction:column;gap:8px';b.innerHTML=(reason?'<div class="hint" role="status">'+esc(reason)+'</div>':'')+'<button class="btn primary block" '+(ok&&!SpotSubmitBusy?'':'disabled')+' onclick="Owner.spot(\''+(taken?'TAKEN':'WANT')+'\')">'+(taken?Z('Confirm actual purchase & charge','确认实际购买及扣款'):Z('Add to purchase list','加入采购清单'))+(count?' · '+esc(count):'')+'</button><button class="btn block" '+(SpotSubmitBusy?'disabled':'')+' onclick="Owner.spotClear()">'+Z('Cancel / choose another item','取消／选择其他商品')+'</button>';}
+  function spotActionBar(b,ok,reason,count=''){if(!spotAskedValid()){ok=false;reason=Z('Choose a valid request date','请选择正确的要求日期');}if(!spotFormerValid()){ok=false;reason=Z('Set the request date within the former worker’s employment at this farm','请选择该员工在这个园区任职期间的实际要求日期');}const taken=SP.mode==='TAKEN';b.className='card';b.style.cssText='margin-top:12px;display:flex;flex-direction:column;gap:8px';b.innerHTML=(reason?'<div class="hint" role="status">'+esc(reason)+'</div>':'')+'<button class="btn primary block" '+(ok&&!SpotSubmitBusy?'':'disabled')+' onclick="Owner.spot(\''+(taken?'TAKEN':'WANT')+'\')">'+(taken?Z('Confirm actual purchase & charge','确认实际购买及扣款'):Z('Add to purchase list','加入采购清单'))+(count?' · '+esc(count):'')+'</button><button class="btn block" '+(SpotSubmitBusy?'disabled':'')+' onclick="Owner.spotClear()">'+Z('Cancel / choose another item','取消／选择其他商品')+'</button>';}
   function spotTopupPage(){return '<div class="sectionhead">4 · '+Z('Choose worker','选择工人')+'</div><div class="pills" style="flex-wrap:wrap">'+workers(SP.farm).map(w=>'<button class="pill '+(SP.worker===w.id?'on':'')+'" onclick="Owner.sp({worker:\''+w.id+'\'})">'+esc(w.name)+'</button>').join('')+'</div><div class="field"><label>'+Z('Phone number','电话号码')+'</label><input type="tel" value="'+esc(SP.topPhone||'')+'" oninput="Owner.spotTopField(\'topPhone\',this.value)"></div><div class="field"><label>'+Z('Top-up RM','充值金额 RM')+'</label><input type="number" min="0.01" step="0.01" inputmode="decimal" value="'+esc(SP.topAmount||'')+'" oninput="Owner.spotTopField(\'topAmount\',this.value)"></div>' + spotDateHTML(5) + '<div id="bottombar" class="card"></div>';}
   function spotTopField(k,v){if(['topPhone','topAmount'].includes(k)){SP[k]=v;SP.client_id=null;spotBar();}}
   function spotTopDetail(){const phone=String(SP.topPhone||'').trim();if(!phoneValid(phone))return null;return topDetail(phone.replace(/[ ()-]/g,'')+' · RM '+String(SP.topAmount||''));}
@@ -2489,7 +2504,7 @@ const Owner = (() => {
     const ok=!!spotReady(),taken=SP.mode==='TAKEN',okT=ok&&spotCanTaken()&&detailPriceOk(SP.price)&&BUYERS.includes(SP.payer)&&(SP.kind!=='SHARED'||halfAuto(B.today)||SP.ws?.length)&&(SP.kind!=='PERSONAL'||detailPriceOk(SP.sell));
     spotActionBar(b,taken?okT:ok,!ok?Z('Choose the recipient','请选择工人'):taken&&!okT?Z('Enter actual buy price, payer and required sell price','请填写实际买价、付款人及所需卖价'):'',String(SP.qty));
   }
-  async function spot(mode){if(SpotSubmitBusy||SpotSpecBusy||!SP||!['WANT','TAKEN'].includes(mode)||mode!==(SP.mode||'WANT')||!spotAskedValid())return;SpotSubmitBusy=true;spotBar();try{await spotSubmit(mode);}finally{SpotSubmitBusy=false;spotBar();}}
+  async function spot(mode){if(SpotSubmitBusy||SpotSpecBusy||!SP||!['WANT','TAKEN'].includes(mode)||mode!==(SP.mode||'WANT')||!spotAskedValid()||!spotFormerValid()||mode==='TAKEN'&&spotFormerSelected().length)return;SpotSubmitBusy=true;spotBar();try{await spotSubmit(mode);}finally{SpotSubmitBusy=false;spotBar();}}
   async function spotSubmit(mode){
     if(spotIsTopup()){const d=spotTopDetail();if(mode!=='WANT'||!SP.worker||!d)return;const client=SP.client_id||(SP.client_id=uuid());const r=await act('shop_owner_lrequest',{farm:SP.farm,kind:'PERSONAL',item_id:SP.item,workers:[SP.worker],qty:1,detail:d.phone+' · RM '+d.amount,client_id:client,ask_date:spotAsked()},Z('Top-up request added','充值申请已加入清单'));if(r){SP={farm:SP.farm,kind:SP.kind,item:null,worker:null,qty:1,custom:'',detail:'',ws:null,mode:'WANT'};render();}return;}
     if(mode==='WANT'&&!whiskeySpot()&&!spotSpecs().length&&!spotReady())return;
