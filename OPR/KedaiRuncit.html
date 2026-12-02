@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 146.1;
+const APP_VERSION = 146.2;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1251,7 +1251,9 @@ const Owner = (() => {
   const bought = () => B.lines.filter(l => l.status === 'BOUGHT'&&!reviewReason(l));
   const foodAll=()=>B.lines.filter(l=>l.kind==='FOOD'&&['REQUESTED','BOUGHT'].includes(l.status));
   const foodDate=()=>ui.round||foodRound(B.today).deliver;
-  const food=()=>foodAll().filter(l=>l.round===foodDate()&&!reviewReason(l));
+  const historicalFoodUnit=l=>l?.kind==='FOOD'&&l.round==='2026-11-15'&&l.farm==='AD 1'&&String(l.detail||'').includes('上一轮追加，已购买，待Owner补录及关单')?({'ANTABAX (香皂)':'块','NESCAFE 3IN1':'原包装','UBAT GIGI (牙膏)':'支'})[l.code]||null:null;
+  const historicalFood=()=>foodAll().filter(l=>historicalFoodUnit(l));
+  const food=()=>foodAll().filter(l=>l.round===foodDate()&&!historicalFoodUnit(l)&&!reviewReason(l));
   const sumQty = ls => ls.reduce((s,l) => s + Number(l.qty), 0);
   const foodLineCost=(qty,price)=>Math.round(Number(qty)*Math.round(Number(price)*100))/100;
   const foodBuyTotal=(ls,p)=>ls.reduce((s,l)=>s+foodLineCost(l.qty,p),0);
@@ -2227,25 +2229,25 @@ const Owner = (() => {
     window.__waLast = t; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
   function copyList(){ const txt = '🛒 Kedai Runcit · ' + ddm(nextTrip()) + '\n' + groups(toBuy()).filter(x=>!priorityStockPlan(x.lines).cover).map(x => needRows(x.lines) ? `${x.name} × ${whPhysicalQty(x.lines)}\n` + x.lines.map(l => '   - ' + lineTxt(l)).join('\n') : `${x.name} × ${whPhysicalQty(x.lines)}  (${byFarm(x.lines)})`).join('\n');
     try { navigator.clipboard.writeText(txt); } catch(e){} toast(Z('Copied','已复制')); }
-  function buySheet(key, pool){ if(pool!=='food'){BuyTab='buy';return go('item',{key});} const src = pool === 'food' ? food().filter(l => l.status === 'REQUESTED') : toBuy(); const lines = src.filter(l => lkey(l) === key); if(!lines.length) return;
-    BS = {key, pool, ticks:Object.fromEntries(lines.map(l => [l.id, true])), price: IT(lines[0].item_id).default ?? null, by: null}; drawBuy(); }
-  function bsLines(){ const src = BS.pool === 'food' ? food().filter(l => l.status === 'REQUESTED') : toBuy(); return src.filter(l => lkey(l) === BS.key); }
+  function buySheet(key, pool){ if(!['food','historicalFood'].includes(pool)){BuyTab='buy';return go('item',{key});} const src = (pool==='historicalFood'?historicalFood():food()).filter(l=>l.status==='REQUESTED'); const lines = src.filter(l => lkey(l) === key); if(!lines.length) return;
+    BS = {key, pool, ticks:Object.fromEntries(lines.map(l => [l.id, true])), price:pool==='historicalFood'?null:(IT(lines[0].item_id).default ?? null), by:null,date:'',client_id:uuid()}; drawBuy(); }
+  function bsLines(){ const src = BS.pool === 'historicalFood'?historicalFood().filter(l=>l.status==='REQUESTED'):BS.pool === 'food' ? food().filter(l => l.status === 'REQUESTED') : toBuy(); return src.filter(l => lkey(l) === BS.key); }
   function drawBuy(){
-    const lines = bsLines(); if(!lines.length){ closeModal(); return; } const x = lines[0], it = IT(x.item_id), n = lines.filter(l => BS.ticks[l.id]), q = sumQty(n);
-    openModal(`<h2>${ico(x)} ${esc(lname(x))}${it.unit ? ` <span class="mut" style="font-size:14px">${esc(it.unit)}</span>` : ''}</h2>
-      <div class="field"><label>${Z('Actual price per unit (RM)','实际单价 (RM)')}</label><div class="pills" style="flex-wrap:wrap">${(it.prices||[]).map(p => `<button class="pill ${BS.price==p?'on':''}" onclick="Owner.bsSet('price',${p})">${p}</button>`).join('')}</div>
+    const lines = bsLines(); if(!lines.length){ closeModal(); return; } const x = lines[0], it = IT(x.item_id), n = lines.filter(l => BS.ticks[l.id]), q = sumQty(n),hist=BS.pool==='historicalFood',unit=hist?historicalFoodUnit(x):it.unit;
+    openModal(`<h2>${ico(x)} ${esc(lname(x))}${unit ? ` <span class="mut" style="font-size:14px">${esc(unit)}</span>` : ''}</h2>${hist?`<div class="note">${Z('Historical purchase only. Check original receipt and payment; do not purchase again.','历史补录：核对原收据及实际付款，不要重新购买。')}</div><div class="field"><label>${Z('Actual purchase date','实际购买日期')}</label><input type="date" max="${esc(B.today)}" value="${esc(BS.date)}" onchange="Owner.bsSet('date',this.value)"></div>`:''}
+      <div class="field"><label>${hist?Z('Actual price per original unit (RM)','实际原单位单价 (RM)'):Z('Actual price per unit (RM)','实际单价 (RM)')}</label><div class="pills" style="flex-wrap:wrap">${(it.prices||[]).map(p => `<button class="pill ${BS.price==p?'on':''}" onclick="Owner.bsSet('price',${p})">${p}</button>`).join('')}</div>
         <input id="bsprice" type="number" inputmode="decimal" step="0.01" value="${BS.price ?? ''}" placeholder="${Z('Price','价钱')}" oninput="Owner.bsPrice(this.value)"></div>
       <div class="field"><label>${Z('Bought for (untick = not this trip, stays on the list)','买给谁（不勾 = 这趟不买，留在清单上）')}</label>${lines.map(l => `<label class="checkrow line"><span style="display:flex;gap:10px;align-items:center"><input type="checkbox" ${BS.ticks[l.id]?'checked':''} onchange="Owner.bsTick('${l.id}',this.checked)"> <span><b>${l.farm}</b> · ${esc(who(l))} × ${l.qty} ${waitTag(l)}${l.detail ? `<br><span class="mut">📝 ${esc(l.detail)}</span>` : ''}</span></span>${l.kind==='FOOD'?'':`<span class="btnrow"><button class="btn small light" onclick="event.preventDefault();closeModal();Owner.editLine('${l.id}')">✎ ${Z('Edit','改')}</button><button class="btn small light" onclick="event.preventDefault();Owner.nobuy('${l.id}')">${Z("Won't buy",'不买')}</button></span>`}</label>`).join('')}</div>
       <div class="field"><label>${Z('Paid by','谁付钱')}</label><div class="pills">${BUYERS.map(b => `<button class="pill ${BS.by===b?'on':''}" onclick="Owner.bsSet('by','${b}')">${esc(payerLabel(b))}</button>`).join('')}</div></div>
       <div class="line totrow" style="padding:10px;border-radius:10px"><span>${q} × ${Z('price','单价')}</span><strong id="bstot">${BS.price ? RM(foodBuyTotal(n,BS.price)) : '—'}</strong></div>
-      <div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Cancel','取消')}</button><button class="btn primary" id="bsok" ${n.length && BS.price > 0 && BUYERS.includes(BS.by) ? '' : 'disabled'} onclick="Owner.confirmBuy()">${Z('✓ Bought','✓ 买了')} (${n.length})</button></div>`);
+      <div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Cancel','取消')}</button><button class="btn primary" id="bsok" ${n.length && BS.price > 0 && BUYERS.includes(BS.by)&&(!hist||/^\d{4}-\d{2}-\d{2}$/.test(BS.date)&&BS.date<=B.today) ? '' : 'disabled'} onclick="Owner.confirmBuy()">${hist?Z('Save historical purchase','保存历史采购'):Z('✓ Bought','✓ 买了')} (${n.length})</button></div>`);
   }
   function bsSet(k, v){ BS[k] = v; drawBuy(); }
   function bsTick(id, on){ BS.ticks[id] = on; drawBuy(); }
   function bsPrice(v){ BS.price = parseFloat(v) || null; const q = sumQty(bsLines().filter(l => BS.ticks[l.id]));
-    $('#bstot').textContent = BS.price ? RM(foodBuyTotal(bsLines().filter(l=>BS.ticks[l.id]),BS.price)) : '—'; $('#bsok').disabled = !(BS.price > 0 && q > 0 && BUYERS.includes(BS.by)); }
-  async function confirmBuy(){ const ids = bsLines().filter(l => BS.ticks[l.id]).map(l => l.id); closeModal();
-    await act('shop_owner_buy', {ids, price: BS.price, paid_by: BS.by, client_id: uuid()}, r => Z(`${r.count} bought · hand over to finish`, `${r.count} 样已买 · 交货后才算完成`)); }
+    $('#bstot').textContent = BS.price ? RM(foodBuyTotal(bsLines().filter(l=>BS.ticks[l.id]),BS.price)) : '—'; $('#bsok').disabled = !(BS.price > 0 && q > 0 && BUYERS.includes(BS.by)&&(BS.pool!=='historicalFood'||/^\d{4}-\d{2}-\d{2}$/.test(BS.date)&&BS.date<=B.today)); }
+  async function confirmBuy(){ const ids = bsLines().filter(l => BS.ticks[l.id]).map(l => l.id),hist=BS.pool==='historicalFood';if(hist&&(!ids.length||!detailPriceOk(BS.price)||!BUYERS.includes(BS.by)||!/^\d{4}-\d{2}-\d{2}$/.test(BS.date)||BS.date>B.today))return;if(hist&&!confirm(Z('Confirm original purchase date, actual payment and no duplicate expense?','确认原购买日期、实际付款，且没有重复记账？')))return;closeModal();
+    await act('shop_owner_buy', {ids,price:BS.price,paid_by:BS.by,client_id:BS.client_id||uuid(),...(hist?{date:BS.date}:{})}, r => Z(`${r.count} bought · hand over to finish`, `${r.count} 样已买 · 交货后才算完成`)); }
   async function nobuy(id){ const l = B.lines.find(x => x.id === id);if(!l)return;if(l.salary_already_recorded)return toast(Z('Original salary expense exists; reconcile before cancelling','已有原工资扣款，请先核对工资再取消')); const r = prompt(Z(`Why not buy ${lname(l)} for ${who(l)}? (the Leader will see this)`, `为什么不买 ${lname(l)}（${who(l)}）？（工头会看到）`)); if(!r || !r.trim()) return;
     closeModal(); await act('shop_owner_nobuy', {id, reason: r.trim()}, Z('Marked: won’t buy','已记：不买')); }
   async function finishTrip(){ const left = toBuy().filter(l=>!isTopIt(IT(l.item_id)));if(!left.length)return; if(!confirm(Z(`${left.length} line(s) were not bought. Move them to the next trip?`, `${left.length} 样没买到，移到下一趟？`))) return;
@@ -2256,13 +2258,19 @@ const Owner = (() => {
     for(const l of ls){ const it = IT(l.item_id); if((it.supplier || 'Grocery') !== sup) continue; if(!m.has(l.item_id)) m.set(l.item_id, {it, lines:[]}); m.get(l.item_id).lines.push(l); }
     const order = (FO_SEED||[]).map(a => a[0]); return [...m.values()].sort((a,b) => order.indexOf(a.it.code) - order.indexOf(b.it.code)); }
   const qf = (ls, f) => sumQty(ls.filter(l => l.farm === f));
+  function historicalFoodPanel(){
+    const rows=historicalFood();
+    if(!rows.length)return '';
+    return '<div class="card noprint"><h3>'+Z('Historical groceries · 15/11','买菜历史补录 · 15/11')+' · '+rows.length+'</h3><div class="hint">'+Z('Already reported purchased. Not included in supplier order. Enter original amounts and dates only.','原记录已注明购买，不列入供应商订单。只补录原金额及日期。')+'</div>'+rows.map(l=>'<div class="line"><div style="flex:1;min-width:0"><b>'+esc(l.item)+'</b><div class="hint">'+esc(l.farm)+' · '+esc(l.qty)+' '+esc(historicalFoodUnit(l))+'</div></div>'+(l.status==='REQUESTED'?'<button class="btn small primary" data-id="'+esc(l.item_id)+'" onclick="Owner.buySheet(this.dataset.id,\'historicalFood\')">'+Z('Record amount','补录金额')+'</button>':'<button class="btn small" data-farm="'+esc(l.farm)+'" onclick="Owner.go(\'deliver\',{farm:this.dataset.farm})">'+Z('Confirm delivery','确认交货')+'</button>')+'</div>').join('')+'</div>';
+  }
   function foodPage(){
     const d=foodDate(),F={deliver:d,order:addD(d,-4)},sup=ui.sup||'Huat Tiong',rows=fItems(sup),all=food();
     const sent = f => all.some(l => l.farm === f);
-    let h = `<div class="hero"><div><h1>🥬 ${Z('Groceries','买菜')}</h1><div class="sub">${Z(`Order by ${ddm(F.order)} · Delivery ${ddm(F.deliver)}`, `${ddm(F.order)} 前订 · ${ddm(F.deliver)} 送到`)}</div></div>${back()}</div><div class="pills">${[...new Set([foodRound(B.today).deliver,...foodAll().map(l=>l.round).filter(Boolean)])].sort().map(d=>`<button class="pill ${d===foodDate()?'on':''}" onclick="Owner.go('food',{round:'${esc(d)}',sup:'${esc(sup)}'})">${esc(d)}</button>`).join('')}</div>${foodAll().some(l=>reviewReason(l)==='PHOTO')?`<button class="btn block" onclick="Owner.go('review')">📷 ${Z('Food photo requests to identify','照片订菜待核实')}</button>`:''}
+    let h = `<div class="hero"><div><h1>🥬 ${Z('Groceries','买菜')}</h1><div class="sub">${Z(`Order by ${ddm(F.order)} · Delivery ${ddm(F.deliver)}`, `${ddm(F.order)} 前订 · ${ddm(F.deliver)} 送到`)}</div></div>${back()}</div><div class="pills">${[...new Set([foodRound(B.today).deliver,...foodAll().filter(l=>!historicalFoodUnit(l)).map(l=>l.round).filter(Boolean)])].sort().map(d=>`<button class="pill ${d===foodDate()?'on':''}" onclick="Owner.go('food',{round:'${esc(d)}',sup:'${esc(sup)}'})">${esc(d)}</button>`).join('')}</div>${foodAll().some(l=>reviewReason(l)==='PHOTO')?`<button class="btn block" onclick="Owner.go('review')">📷 ${Z('Food photo requests to identify','照片订菜待核实')}</button>`:''}
       <div class="card" style="padding:10px 14px">${FARMS.map(f => `<div class="line"><b>${f}</b>${sent(f) ? `<span class="tag ok">${Z('Sent','已报')}</span>` : `<span class="tag warn">${Z('Not sent yet','还没报')}</span>`}</div>`).join('')}</div>
       <div class="pills noprint">${SUPPLIERS.map(s => `<button class="pill ${s===sup?'on':''}" onclick="Owner.go('food',{sup:'${s}',round:'${esc(foodDate())}'})">${esc(s)} · ${fItems(s).length}</button>`).join('')}</div>
       <div id="printarea"><h2 class="printonly">${esc(sup === 'Huat Tiong' ? 'Huat Thiong' : sup)} x Azura Delta ${pdfDate(F.deliver)}</h2>`;
+    h=h.replace('<div id="printarea">',historicalFoodPanel()+'<div id="printarea">');
     const oldFood=reviewLines().filter(l=>reviewReason(l)==='FOOD_UNIT');if(oldFood.length)h+='<div class="note warn">'+Z('Old grocery requests pending unit confirmation: ','旧订菜申请待核实单位：')+oldFood.length+' <button class="btn small" onclick="Owner.go(\'review\',{reason:\'FOOD_UNIT\'})">'+Z('View','查看')+'</button></div>';
     if(!rows.length) h += `<div class="card empty">${Z(`No items for ${esc(sup)}`, `${esc(sup)} 没有东西`)}</div>`;
     else h += `<div class="tablewrap"><table><thead><tr><th>${Z('Food','食物')}</th>${FARMS.map(f => `<th class="num">${f}</th>`).join('')}<th class="num">TOTAL</th><th class="noprint"></th></tr></thead><tbody>${rows.map(r => {
