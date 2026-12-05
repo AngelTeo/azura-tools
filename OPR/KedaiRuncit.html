@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 154;
+const APP_VERSION = 155;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -868,7 +868,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
  function shNew(){if(!SH||PhotoBusy||LeaderBusy)return;const k=baseKey(SH.key);if(!confirm(specLabel('Start another style? Unsaved edits will be discarded.','另开款式？本弹窗未确认修改将舍弃。','နောက်တစ်မျိုး ထည့်မယ်။ မသိမ်းရသေးတာ ပယ်မယ်။')))return;openSheet('b:'+uuid()+':'+k);}
  function shQty(w,d){if(!SH||PhotoBusy)return;if(w==='_')SH.qty=Math.max(1,Math.min(999,SH.qty+d));else SH.rows[w].qty=Math.max(1,Math.min(20,SH.rows[w].qty+d));saveCart();drawSheet();}
   function shSet(w,k,v,redraw){if(!SH||PhotoBusy)return;if(w==='_')SH[k]=v;else SH.rows[w][k]=v;saveCart();if(redraw)drawSheet();else sheetBtn();}
-  function shOk(){if(!sheetOk())return;const {key,...c}=SH,old=ui.cart[key],sheet=SH;ui.cart[key]=c;SH=null;if(!saveCart()){SH=sheet;if(old)ui.cart[key]=old;else delete ui.cart[key];return;}if(ui.kind==='PERSONAL')sizeSave(cartItem(key),c.rows);closeModal();render();}
+  function shOk(){if(!sheetOk())return;const {key,...c}=SH,old=ui.cart[key],sheet=SH;ui.cart[key]=c;SH=null;if(!saveCart()){SH=sheet;if(old)ui.cart[key]=old;else delete ui.cart[key];return;}if(ui.kind==='PERSONAL')sizeSave(cartItem(key),c.rows);closeModal();if(ui.kind==='PERSONAL'&&isTop(cartItem(key))&&Object.keys(ui.cart).every(k=>isTop(cartItem(k))))return commitAdd();render();}
   function shDel(){delete ui.cart[SH.key];SH=null;saveCart();closeModal();render();}
   function shCancel(){if(PhotoBusy||LeaderBusy)return;SH=null;if(!saveCart())return;closeModal();if(ui.kind==='FOOD'&&!Object.keys(ui.cart).length&&!ui.pending)return foodBack();render();}
   function cartReqs(){ const reqs = [];
@@ -1001,8 +1001,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   }
   function topWaText(rows){
     const d=new Date(),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-    const tot=rows.reduce((a,x)=>a+Number(x.amount),0);
-    return 'TOP UP · '+FARM+' · '+dd+'\n\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n   '+x.phone+(x.telco?' · '+x.telco:'')+' · RM '+Number(x.amount).toFixed(2)).join('\n')+'\n\nTOTAL: '+rows.length+' · RM '+tot.toFixed(2);
+    return '*TOP UP '+dd+'*\n\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n*'+x.phone+'*\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount).toFixed(2)).join('\n\n');
   }
   function topWa(){const rows=ui.topSent||[];if(!rows.length)return;window.open('https://wa.me/?text='+encodeURIComponent(topWaText(rows)),'_blank','noopener');}
 
@@ -1011,7 +1010,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     const n=ui.savedCount??lines().filter(l=>l.status==='REQUESTED').length;
     return `<div class="donebox" style="margin-top:8px"><div class="tick">✅</div><h2 style="margin:6px 0">${esc((ui.what === 'food' ? t('foodAdded') : t('added')).replace(' ✓',''))}</h2><div class="sub">${esc(FARM)} · ${n} ${t('items')}</div>${ui.catalogueCount?`<div class="note" style="margin:12px 0 0">${esc(specLabel('Named items saved in catalogue · choose directly next time','有名称的商品已存入商品资料库 · 下次直接选择','နာမည်ပါ ပစ္စည်းများကို စာရင်းထဲ သိမ်းပြီးပါပြီ။ နောက်တစ်ခါ တိုက်ရိုက်ရွေးနိုင်ပါသည်။'))}</div>`:''}</div>
       ${(ui.topSent||[]).length?`<button class="btn primary block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="Leader.topWa()">📲 ${esc(specLabel('Send TOP UP to boss','TOP UP 传给老板','TOP UP သူဌေးကို ပို့မယ်'))} (${ui.topSent.length})</button>`:''}
-      <button class="btn gold block" style="min-height:58px;font-size:18px;margin-top:${(ui.topSent||[]).length?10:16}px" onclick="Leader.showCard()">${t('wa')}</button>
+      ${(ui.topSent||[]).length?'':`<button class="btn gold block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="Leader.showCard()">${t('wa')}</button>`}
       ${ui.foodExtra?`<button class="btn primary block" style="margin-top:10px" onclick="Leader.foodBack()">${esc(specLabel('Back to regular food order','返回普通订菜','ပုံမှန်စားစရာစာရင်းသို့'))}</button>`:''}<button class="btn block" style="margin-top:10px" onclick="Leader.home()">${t('home')}</button>`;
   }
 
