@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 159;
+const APP_VERSION = 160;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1592,7 +1592,8 @@ const Owner = (() => {
   async function waBatchCopy(){const el=$('#waBatchMsg');try{await navigator.clipboard.writeText(el.value);toast(Z('Copied','已复制'));}catch(e){el.focus();el.select();toast(Z('Select and copy manually','请手动复制已选文字'));}}
   function buyPage(){
     const g = groups(purchaseQueue()),tk=TOPKEY();
-    if(BuyTab==='buy'&&tk && !g.some(x => x.key === tk)){ g.push({key: tk, kind: 'PERSONAL', name: IT(tk).label || 'TOP UP', ico: '', item_id: tk, lines: []});
+    if(BuyTab==='buy'&&tk && !g.some(x => x.key === tk) && tfWait().length){ // v160: empty TOP UP card hidden unless old records still need payment filled in
+       g.push({key: tk, kind: 'PERSONAL', name: IT(tk).label || 'TOP UP', ico: '', item_id: tk, lines: []});
       const o = {FARM:0, PERSONAL:1, SHARED:2, FOOD:3}; g.sort((a,b) => o[a.kind]-o[b.kind] || a.name.localeCompare(b.name)); }
     for(const k of WASelected) if(!g.some(x=>x.key===k&&x.lines.some(l=>l.status==='REQUESTED')&&!priorityStockPlan(x.lines).cover)) WASelected.delete(k);
     let h = `<div class="hero"><div><h1>🛒 ${Z('Buying list','采购清单')}</h1><div class="sub">${Z(`Next trip ${ddm(nextTrip())} · ${purchaseQueue().length} requests · 3 farms`, `下一趟 ${ddm(nextTrip())} · ${purchaseQueue().length} 笔申请 · 3 个园`)}</div></div>${back()}</div>${whTabs()}${BuyTab==='buy'?`
