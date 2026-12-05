@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 155;
+const APP_VERSION = 156;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1634,7 +1634,7 @@ const Owner = (() => {
   function specMissing(l){const it=IT(l.item_id),o=l.kind==='PERSONAL'?personalSpecs(it):[];return !!(o.length&&!specFromDetail(it,l.detail));}
   // One purchase entry = one request, except a physically shared bottle.
   function purchaseCancelButton(l){
-    if(l?.salary_already_recorded)return '';
+    if(l?.salary_already_recorded){const why=Z('Salary already deducted for this request, so it cannot be deleted. Edit it instead.','这一笔以前已经从薪水扣了，所以不能删；要改请按上面的笔。');return '<span title="'+esc(why)+'" aria-label="'+esc(why)+'" style="width:32px;text-align:center;font-size:9.5px;line-height:1.15;font-weight:700;color:#945d0c;background:#fff2dc;border-radius:6px;padding:3px 0">'+Z('Paid','已扣薪')+'<br>'+Z('keep','不能删')+'</span>';}
     if(!l||l.status!=='REQUESTED'||whOrdered(l)||l.pay_id||l.buy||l.reserved)return '';
     const title=Z('Cancel this request','取消这笔申请');
     return '<button class="btn light" style="width:30px;min-width:30px;min-height:30px;height:30px;margin:0;padding:3px;color:#a33b36;background:transparent;border:1px solid var(--line);display:flex;align-items:center;justify-content:center" title="'+esc(title)+'" aria-label="'+esc(title)+'" data-id="'+esc(l.id)+'" onclick="Owner.cancelPurchaseRequest(this.dataset.id)"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V3h8v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg></button>';
