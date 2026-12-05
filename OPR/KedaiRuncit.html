@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 160;
+const APP_VERSION = 161;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -438,8 +438,14 @@ function catalogEntries(list){
  if(/^PANTS (LONG|长裤)$/.test(n))return {group:'PANTS',spec:'LONG'};return null;}
 
 function productEntries(list,includeMissing=false){
+ // v161: UBAT is a parent like a shirt — its medicines are the choices inside (plus "other" = the plain UBAT)
+ const meds=list.filter(medicineChild).sort((a,b)=>String(a.label).localeCompare(String(b.label))),ubat=list.find(i=>i.kind==='PERSONAL'&&i.code==='UBAT'&&!i.custom);
+ const medGroup=meds.length?{group:'UBAT',label:'UBAT',variants:[...meds,...(ubat?[ubat]:[])],medicine:true}:null;
+ const base=medGroup?list.filter(i=>!medicineChild(i)):list;
  const out=[],seen=new Set();
- for(const e of catalogEntries(list)){
+ if(medGroup&&!ubat)out.push(medGroup);
+ for(const e of catalogEntries(base)){
+  if(medGroup&&e.item===ubat){out.push(medGroup);continue;}
   const v=e.item&&garment(e.item);if(!v){out.push(e);continue;}
   if(seen.has(v.group))continue;seen.add(v.group);
   const variants=list.filter(i=>garment(i)?.group===v.group);
@@ -490,7 +496,7 @@ function chargingSetupGroup(list,g){
  }
  return {group:g,label:g,variants,legacy,setupOnly:!legacy.length&&variants.every(i=>i.custom)};
 }
-function productVariant(it){return garment(it)||catalogueVariant(it);}
+function productVariant(it){if(medicineChild(it))return {group:'UBAT',spec:it.label};if(it?.kind==='PERSONAL'&&it.code==='UBAT'&&!it.custom)return {group:'UBAT',spec:'UBAT · OTHER / 其他'};return garment(it)||catalogueVariant(it);}
 function variantSpecLabel(it,zh){if(it?.setup_spec)return it.setup_spec;const v=productVariant(it);if(!v)return it.label;
  const labels={'SHORT SLEEVE':'短袖','LONG SLEEVE':'长袖','SHORT':'短裤','LONG':'长裤'};
  return zh?(labels[v.spec]||v.spec):v.spec;
@@ -1654,7 +1660,7 @@ const Owner = (() => {
     const l=B.lines.find(x=>x.id===id);
     if(!l||l.status!=='REQUESTED'||whOrdered(l)||l.pay_id||l.buy||l.reserved)return;
     const old=purchaseEditSnapshot(l);
-    PE={id,old,farm:old.farm,kind:old.kind,worker_id:old.worker_id,detail:old.detail,qty:String(old.qty),asked:old.asked||'',recipients:[...old.farm_recipient_ids],bottle:!!l.bottle_id,error:''};purchaseEditDraw();
+    PE={id,old,farm:old.farm,kind:old.kind,worker_id:old.worker_id,detail:old.detail,qty:String(old.qty),asked:old.asked||'',recipients:[...old.farm_recipient_ids],bottle:!!l.bottle_id,medicine:l.item_id,error:''};purchaseEditDraw();
   }
   function purchaseEditKinds(l){
     if(PE.bottle||l.salary_already_recorded)return [PE.old.kind];
@@ -1698,6 +1704,8 @@ const Owner = (() => {
     h+='<div class="field"><label>'+lab('Specification / details','规格／细节')+'</label>'+sizes+'<input maxlength="80" '+disabled+' value="'+esc(d.detail)+'" oninput="Owner.purchaseEditField(\'detail\',this.value)"></div><div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><div class="field"><label>'+lab('Quantity','数量')+'</label><input type="number" min="1" max="999" step="1" inputmode="numeric" '+disabled+' '+bottle+' value="'+esc(d.qty)+'" oninput="Owner.purchaseEditField(\'qty\',this.value)"></div><div class="field"><label>'+lab('Request date','要求日期')+'</label><input type="date" '+disabled+' max="'+esc(B.today)+'" value="'+esc(d.asked)+'" onchange="Owner.purchaseEditField(\'asked\',this.value)"></div></div>';
     h+='<div class="field"><label>'+lab('Farm','园区')+'</label><div class="pills">'+FARMS.map(f=>'<button class="pill '+(d.farm===f?'on':'')+'" '+disabled+' '+bottle+' onclick="Owner.purchaseEditField(\'farm\',\''+f+'\')">'+esc(f)+'</button>').join('')+'</div></div><div class="field"><label>'+lab('Category','类别')+'</label><div class="pills" style="flex-wrap:wrap">'+kinds.map(k=>'<button class="pill '+(d.kind===k?'on':'')+'" '+disabled+' '+bottle+' onclick="Owner.purchaseEditField(\'kind\',\''+k+'\')">'+esc(KINDS[k].name)+'</button>').join('')+'</div><div class="hint">'+esc(KINDS[d.kind].sub)+'</div></div>';
     if(d.kind==='PERSONAL'&&!d.bottle&&!l.salary_already_recorded)h+='<div class="field"><label>'+lab('Worker (required)','工人姓名（必填）')+'</label><div class="pills" style="flex-wrap:wrap">'+(d.worker_id&&!ws.some(w=>w.id===d.worker_id)?'<span class="hint">'+esc(l.worker||'—')+'</span>':'')+ws.map(w=>'<button class="pill '+(w.id===d.worker_id?'on':'')+'" '+disabled+' data-id="'+esc(w.id)+'" onclick="Owner.purchaseEditField(\'worker_id\',this.dataset.id)">'+esc(w.name)+'</button>').join('')+'</div></div>';
+    // v161: a UBAT request can be set to the actual medicine from the medicine list
+    if(isMedicineLine(l)){const meds=medicineList(),root=medicineRoot();h+='<div class="field"><label>'+lab('Actual medicine','实际药物')+'</label>'+(l.salary_already_recorded?'<div class="hint">'+lab('Salary already deducted; medicine cannot change here.','已扣薪，这里不能改药物。')+'</div>':'<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">'+meds.map(i=>'<button type="button" class="food pick '+(d.medicine===i.id?'chosen':'')+'" style="display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;padding:8px;overflow-wrap:anywhere" '+disabled+' data-id="'+esc(i.id)+'" onclick="Owner.purchaseEditMed(this.dataset.id)">'+icoBox(i,i.label)+'<b>'+esc(i.label)+'</b></button>').join('')+'</div>'+(root?'<button type="button" class="btn small light block '+(d.medicine===root.id?'on':'')+'" style="margin-top:8px" '+disabled+' data-id="'+esc(root.id)+'" onclick="Owner.purchaseEditMed(this.dataset.id)">'+(d.medicine===root.id?'✓ ':'')+lab('Medicine not specified (original UBAT)','未细分药物（原 UBAT）')+'</button>':'')+'<div class="hint">'+lab('New medicine: add it in Items & prices › UBAT › Manage medicines first.','新药物：先到「物品和价钱 › UBAT › 管理药物」新增。')+'</div>')+'</div>';}
     if(l.salary_already_recorded)h+='<div class="note warn">'+lab('Original salary charge retained. Worker, quantity and category cannot be changed here.','原工资扣款保留；这里不能更改工人、数量或类别。')+'</div>';
     if(!d.old.asked)h+='<div class="hint">'+lab('Unknown original request date may remain blank until verified.','原要求日期不明，可先留空，核实后再补。')+'</div>';
     if(d.bottle)h+='<div class="hint">'+lab('Shared bottle: only details and request date can change for the whole group.','同瓶分摊只可一起修改规格及日期，数量及成员保持原状。')+'</div>';
@@ -1707,13 +1715,15 @@ const Owner = (() => {
     }
     h+='<div id="pe-warning" class="hint" role="status"></div><div class="modalfoot"><button class="btn" '+disabled+' onclick="closeModal()">'+lab('Cancel','取消')+'</button><button class="btn primary" id="pe-save" onclick="Owner.purchaseEditSave()">'+lab('Save changes','保存修改')+'</button></div>';openModal(h);purchaseEditValidate();
   }
+  function isMedicineLine(l){const it=IT(l?.item_id);return l?.kind==='PERSONAL'&&!l.bottle_id&&(it.code==='UBAT'||medicineChild(it));}
+  function purchaseEditMed(id){if(!PE||PEBusy)return;const l=B.lines.find(x=>x.id===PE.id);if(!isMedicineLine(l)||l.salary_already_recorded)return;if(!(medicineList().some(i=>i.id===id)||medicineRoot()?.id===id))return;PE.medicine=id;PE.error='';purchaseEditDraw();}
   function purchaseEditSpec(v){if(!PE||PEBusy)return;const l=B.lines.find(x=>x.id===PE.id);if(!l)return;PE.detail=mergeDetailSpec(IT(l.item_id),PE.detail,v);purchaseEditDraw();}
   async function purchaseEditSave(){
     if(!PE||PEBusy||purchaseEditError())return;const d=PE;PEBusy=true;busy(1);purchaseEditValidate();
     try{
-      const res=await rpc('shop_owner_line_edit',{standard_edit:true,id:d.id,expected:d.old,qty:Number(d.qty),asked:d.asked,detail:d.detail,farm:d.farm,kind:d.kind,worker_id:d.kind==='PERSONAL'?d.worker_id:null,farm_recipient_ids:d.kind==='FARM'?d.recipients:[]});
+      const res=await rpc('shop_owner_line_edit',{standard_edit:true,id:d.id,expected:d.old,qty:Number(d.qty),asked:d.asked,detail:d.detail,farm:d.farm,kind:d.kind,worker_id:d.kind==='PERSONAL'?d.worker_id:null,farm_recipient_ids:d.kind==='FARM'?d.recipients:[],...(d.medicine&&d.medicine!==d.old.item_id?{medicine_id:d.medicine}:{})});
       if(!res?.ok)throw Error(Z('Save not confirmed','保存尚未确认'));
-      await reload();const fresh=B.lines.find(x=>x.id===d.id);if(!fresh||Number(fresh.qty)!==Number(d.qty)||(fresh.asked||'')!==(d.asked||'')||fresh.farm!==d.farm||fresh.kind!==d.kind||(fresh.detail||'')!==d.detail.trim()||(fresh.worker_id||null)!==(d.kind==='PERSONAL'?d.worker_id:null)||JSON.stringify(fresh.farm_recipient_ids||[])!==JSON.stringify(d.kind==='FARM'?d.recipients:[]))throw Error(Z('Refresh to verify saved request','请刷新核对申请'));
+      await reload();const fresh=B.lines.find(x=>x.id===d.id);if(!fresh||Number(fresh.qty)!==Number(d.qty)||(fresh.asked||'')!==(d.asked||'')||fresh.farm!==d.farm||fresh.kind!==d.kind||(fresh.detail||'')!==d.detail.trim()||(fresh.worker_id||null)!==(d.kind==='PERSONAL'?d.worker_id:null)||JSON.stringify(fresh.farm_recipient_ids||[])!==JSON.stringify(d.kind==='FARM'?d.recipients:[])||(d.medicine&&fresh.item_id!==d.medicine))throw Error(Z('Refresh to verify saved request','请刷新核对申请'));
       PE=null;closeModal();DBuy=null;if(ui.view==='item'){ui.key=lkey(fresh);ui.request=fresh.id;}render();toast(Z('Request updated','申请已修改'));
     }catch(e){d.error=errZ(e.message);purchaseEditValidate();}
     finally{PEBusy=false;busy(0);if(PE===d)purchaseEditValidate();}
@@ -1882,6 +1892,27 @@ const Owner = (() => {
     }catch(e){toast(errZ(e.message));}
     finally{FarmRecipientBusy=false;busy(0);if(context==='together'&&Together)togetherDraw();else render();}
   }
+  // v161: on a pending UBAT request, choose the actual medicine first (tap = save), like choosing short / long sleeve
+  function medicineEditable(l){return isMedicineLine(l)&&l.status==='REQUESTED'&&!l.salary_already_recorded&&!whOrdered(l)&&!l.pay_id&&!l.buy&&!l.reserved;}
+  function purchaseMedicineCard(l){
+    if(!isMedicineLine(l))return '';
+    if(!medicineEditable(l))return l.salary_already_recorded?'<div class="card" style="padding:12px"><b>'+Z('Actual medicine','实际药物')+'</b><div class="hint">'+Z('Salary already deducted; medicine cannot change.','已扣薪，药物不能改。')+'</div></div>':'';
+    const meds=medicineList(),root=medicineRoot(),all=[...meds,...(root?[root]:[])];
+    return '<div class="card" style="padding:12px"><b>'+Z('Actual medicine (tap to save)','实际药物（点选即保存）')+'</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px">'+all.map(i=>'<button type="button" class="food pick '+(l.item_id===i.id?'chosen':'')+'" style="display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;padding:8px;overflow-wrap:anywhere" data-id="'+esc(i.id)+'" data-line="'+esc(l.id)+'" onclick="Owner.detailMedicine(this.dataset.line,this.dataset.id)">'+icoBox(i,i.label)+'<b>'+esc(i===root?Z('Other / not sure','其他／未确定'):i.label)+'</b>'+(l.item_id===i.id?'<small>✓</small>':'')+'</button>').join('')+'</div><div class="hint">'+Z('New medicine: Items & prices › UBAT › Manage medicines.','新药物：到「物品和价钱 › UBAT › 管理药物」新增。')+'</div></div>';
+  }
+  let MedPickBusy=false;
+  async function detailMedicine(id,medId){
+    if(MedPickBusy||DetailBusy||PEBusy||WHBusy)return;const l=B.lines.find(x=>x.id===id);if(!medicineEditable(l)||l.item_id===medId)return;
+    if(!(medicineList().some(i=>i.id===medId)||medicineRoot()?.id===medId))return;
+    const old=purchaseEditSnapshot(l);MedPickBusy=true;busy(1);
+    try{
+      const res=await rpc('shop_owner_line_edit',{standard_edit:true,id,expected:old,qty:old.qty,asked:old.asked,detail:old.detail,farm:old.farm,kind:old.kind,worker_id:old.worker_id,farm_recipient_ids:old.farm_recipient_ids,medicine_id:medId});
+      if(!res?.ok)throw Error(Z('Save not confirmed','保存尚未确认'));
+      await reload();const fresh=B.lines.find(x=>x.id===id);if(!fresh||fresh.item_id!==medId)throw Error(Z('Refresh to verify saved request','请刷新核对申请'));
+      DBuy=null;if(ui.view==='item'){ui.key=lkey(fresh);ui.request=fresh.id;}toast(Z('Medicine saved','药物已保存'));
+    }catch(e){toast(errZ(e.message));}
+    finally{MedPickBusy=false;busy(0);render();}
+  }
   function purchaseWorkerCard(l){
     if(l.kind!=='PERSONAL')return '';
     if(l.salary_already_recorded)return '<div class="card" style="padding:12px"><b>'+Z('Original worker record','原工人记录')+'</b><div>'+esc(detailLines().map(who).filter(Boolean).join(' / '))+'</div><div class="hint">'+Z('Existing charge retained; no second deduction','原有工资记录保留，不重复扣款')+'</div></div>';
@@ -1917,7 +1948,7 @@ const Owner = (() => {
     const line=(name,id,strong=false,hide=false)=>'<div class="line'+(strong?' totrow':'')+'" '+(hide?'id="'+hide+'" hidden':'')+'><span>'+name+'</span><b id="'+id+'">—</b></div>';
     const batches=detailStockBatches(l);
     let html='<div class="card" style="padding:14px"><div style="display:flex;gap:12px;align-items:center;margin-bottom:12px">'+zoomBox({item_id:l.item_id,name:l.item},false)+'<div style="min-width:0;flex:1"><b style="font-size:18px">'+esc(l.item)+' × '+(p.factor===3?p.wantSets+' SET / '+p.want+' '+Z('bundles','捆'):p.want)+'</b><div>'+esc(l.farm)+(personal?' · '+esc(ls.map(x=>who(x)||'—').join(' / ')):'')+'</div><div class="hint">'+esc(l.detail||'')+' '+askTag(l)+'</div>'+refButton(l)+'</div></div>';
-    if(personal)html+='</div>'+purchaseWorkerCard(l)+'<div class="card" style="padding:14px">';else if(l.kind==='FARM')html+=farmRecipientUI(l,'buy');
+    if(personal)html+='</div>'+purchaseMedicineCard(l)+purchaseWorkerCard(l)+'<div class="card" style="padding:14px">';else if(l.kind==='FARM')html+=farmRecipientUI(l,'buy');
     if(!priorityStockBatches(l).length)html+=priorityListHint(ls);
     if(priorityStockBatches(l).length){html=priorityDetailCard(l)+(personal?purchaseWorkerCard(l):l.kind==='FARM'?farmRecipientUI(l,'buy'):'')+'<div class="card" style="padding:12px"><div class="btnrow"><button class="btn small light grow" data-id="'+esc(l.id)+'" onclick="Owner.purchaseEditOpen(this.dataset.id)">'+label('Edit request','修改申请资料')+'</button><button class="btn small light" data-id="'+esc(l.id)+'" onclick="Owner.cancelPurchaseRequest(this.dataset.id)">'+label("Won't buy",'取消申请')+'</button></div><button class="btn small light block" style="margin-top:8px" onclick="Owner.go(\'whinventory\')">'+label('Verify stock','库存不符？核实仓库')+'</button></div>';const inline=document.getElementById('detail-buy-form');if(inline)inline.innerHTML=html;return;}
     if(personal&&!l.bottle_id)html+='<div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">'+buy+sell+'</div><div style="margin-top:12px">'+qty+'</div>';
@@ -3764,7 +3795,7 @@ const Owner = (() => {
     $('#app').innerHTML = ({buyhub:buyHub,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
     mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
   }
-  return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, confirmBuy, nobuy, finishTrip, copySup, copyWa, printSup,
+  return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, confirmBuy, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
           approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
