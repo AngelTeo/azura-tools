@@ -20,7 +20,7 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
@@ -45,6 +45,33 @@ const ZH = {
   'Today is already closed': '今天已结账 · Today is closed'
 };
 const zh = m => ZH[m] || m;
+
+// one ledger: records before 05/12 (history table) + TopUpGo from 05/12; the first TopUpGo deposit is the carried-over balance
+function ledger() {
+  const rows = [];
+  for (const x of (hist?.lines || [])) if (!x.voided_at) rows.push({day: x.day, kind: x.kind, amount: Number(x.amount), worker: x.worker, farm: x.farm, phone: x.phone, telco: x.telco, old: true});
+  const funds = (data.funds || []).slice(0, -1);
+  for (const f of funds) rows.push({day: f.day, kind: 'FUND', amount: Number(f.amount)});
+  for (const j of (data.jobs || [])) if (j.status === 'DONE') rows.push({day: j.done_on, kind: 'RECHARGE', amount: Number(j.amount), worker: j.worker, farm: j.farm, phone: j.phone, telco: j.telco});
+  return rows.sort((a, b) => String(b.day).localeCompare(String(a.day)));
+}
+function historyHTML() {
+  const rows = ledger();
+  return '<div class="sectionhead">历史记录 (' + rows.length + ')<small>预付款和已完成的充值</small></div>' + (rows.map(r => '<div class="card job"><div class="row"><div class="grow">' + (r.kind === 'FUND' ? '<div class="who">💰 预付款</div>' : '<div class="who">' + E(r.worker || '—') + ' <small>' + E(r.farm || '') + '</small></div><div class="muted">' + E(r.phone || '') + (r.telco ? ' · ' + E(r.telco) : '') + '</div>') + '<small>' + E(dm(r.day)) + '</small></div><div class="amt" style="color:' + (r.kind === 'FUND' ? 'var(--green)' : 'var(--ink)') + '">' + (r.kind === 'FUND' ? '+ ' : '') + rm(r.amount) + '</div></div></div>').join('') || '<div class="empty">没有</div>');
+}
+let reportMonth = '';
+function reportHTML() {
+  const rows = ledger(), months = [...new Set(rows.map(r => String(r.day).slice(0, 7)))].sort().reverse();
+  if (!reportMonth || !months.includes(reportMonth)) reportMonth = months[0] || data.today.slice(0, 7);
+  const m = rows.filter(r => String(r.day).slice(0, 7) === reportMonth), rec = m.filter(r => r.kind === 'RECHARGE'), fund = m.filter(r => r.kind === 'FUND');
+  const sum = a => a.reduce((t, r) => t + r.amount, 0), byW = {}, byD = {};
+  for (const r of rec) { const k = (r.worker || '—') + '|' + (r.farm || ''); byW[k] = (byW[k] || {n: 0, a: 0}); byW[k].n++; byW[k].a += r.amount; byD[r.day] = (byD[r.day] || {n: 0, a: 0}); byD[r.day].n++; byD[r.day].a += r.amount; }
+  let h = '<div class="sectionhead">月度报告<small></small></div><div class="card"><div class="btnrow" style="margin-top:0">' + months.map(x => '<button type="button" class="small ' + (x === reportMonth ? 'primary' : '') + '" data-act="month" data-id="' + E(x) + '">' + E(x.slice(5) + '/' + x.slice(0, 4)) + '</button>').join('') + '</div>';
+  h += '<div class="line row"><span>预付款</span><b>' + rm(sum(fund)) + '</b></div><div class="line row"><span>充值 ' + rec.length + ' 笔</span><b>' + rm(sum(rec)) + '</b></div></div>';
+  h += '<div class="card"><b>每个工人</b>' + (Object.entries(byW).sort((a, b) => b[1].a - a[1].a).map(([k, v]) => '<div class="line row"><span>' + E(k.split('|')[0]) + ' <small>' + E(k.split('|')[1]) + ' · ' + v.n + ' 笔</small></span><b>' + rm(v.a) + '</b></div>').join('') || '<p class="muted">没有</p>') + '</div>';
+  h += '<div class="card"><b>每天</b>' + (Object.entries(byD).sort((a, b) => b[0].localeCompare(a[0])).map(([d, v]) => '<div class="line row"><span>' + E(dm(d)) + ' <small>' + v.n + ' 笔</small></span><b>' + rm(v.a) + '</b></div>').join('') || '<p class="muted">没有</p>') + '</div>';
+  return h;
+}
 
 function jobCard(j, mode) {
   const head = owner ? '<div class="who">' + E(j.worker || '—') + ' <small>' + E(j.farm || '') + '</small></div>' : '';
@@ -71,10 +98,9 @@ function render() {
   h += '<div class="sectionhead">今天已完成 (' + doneToday.length + ')</div>';
   h += doneToday.length ? doneToday.map(j => jobCard(j)).join('') : '<div class="empty">今天还没有 · None yet</div>';
   if (owner) {
-    h += '<div class="sectionhead">充值店</div><div class="card"><b>充值店专用链接</b><p class="muted">充值店用这个链接看「未完成」名单，充好一笔按一笔「已充值成功」。不用登入，只看得到电话、电信公司和金额。</p><div class="btnrow">' + b('📲 WhatsApp 传给充值店', 'primary', 'walink') + b('复制链接', '', 'link') + '</div><details style="margin-top:12px"><summary class="muted">链接外流了？换新链接</summary><p class="muted">换了以后旧链接马上失效，要把新链接再传给充值店。</p>' + b('换新链接', 'danger full', 'rotate') + '</details></div>';
-    h += '<div class="card"><b>加预付款</b><p class="muted">只记已经实际转给充值店的钱。</p><input id="fund" type="number" inputmode="decimal" min="0.01" max="100000" step="0.01" placeholder="例 800.00" value="' + E(pendingDeposit?.amount ?? depositText) + '" ' + (pendingDeposit ? 'readonly' : '') + '>' + b(pendingDeposit ? '重试 · 加预付款' : '加预付款', 'primary full', 'fund') + '<details style="margin-top:12px"><summary class="muted">预付款记录</summary>' + ((data.funds || []).map(f => '<div class="line row"><small>' + E(f.day) + '</small><b>' + rm(f.amount) + '</b></div>').join('') || '<p class="muted">没有</p>') + '</details></div>';
-    const older = jobs.filter(j => !(j.status === 'PENDING') && !(j.status === 'DONE' && j.done_on === today));
-    h += '<div class="homequickgrid"><a class="homequick" href="#" data-act="history"><span class="ico">🕓</span><b>历史记录</b><small>' + older.length + ' 笔（05/12 起）</small></a><a class="homequick" href="TopUpGoSetup.html"><span class="ico">📊</span><b>旧账 · 月度报告</b><small>05/12 以前</small></a></div><div id="history"></div>';
+    h += '<div class="homequickgrid"><a class="homequick" href="#" data-act="report"><span class="ico">📊</span><b>月度报告</b><small>每日及工人汇总</small></a><a class="homequick" href="#" data-act="history"><span class="ico">🕓</span><b>历史记录</b><small>' + ledger().length + ' 笔已记录</small></a></div><div id="more"></div>';
+    h += '<div class="card"><b>加预付款</b><p class="muted">只记已经实际转给充值店的钱。</p><input id="fund" type="number" inputmode="decimal" min="0.01" max="100000" step="0.01" placeholder="例 800.00" value="' + E(pendingDeposit?.amount ?? depositText) + '" ' + (pendingDeposit ? 'readonly' : '') + '>' + b(pendingDeposit ? '重试 · 加预付款' : '加预付款', 'primary full', 'fund') + '</div>';
+    h += '<div class="card"><b>给充值店的链接</b><p class="muted">充值店打开这个链接，就看得到上面「未完成」的电话和金额，充好一笔按一笔「已充值成功」。只要传一次，以后一直用同一个。</p><div class="btnrow">' + b('📲 WhatsApp 传给充值店', 'primary', 'walink') + b('复制链接', '', 'link') + '</div><details style="margin-top:12px"><summary class="muted">链接外流了？换新链接</summary><p class="muted">换了以后旧链接马上失效，要把新链接再传给充值店。</p>' + b('换新链接', 'danger full', 'rotate') + '</details></div>';
     h += '<p class="muted" style="margin-top:14px">充值店按「已充值成功」：扣预付余额，Kedai 自动记录并扣工人薪水一次。不要另外记付款。</p>';
   } else {
     h += '<p class="muted" style="margin-top:14px">只在真的充值成功后才按。按错了请联络老板 · Press only after a successful top-up. Mistake? Contact the owner.</p>';
@@ -107,10 +133,9 @@ $('#app').addEventListener('input', e => { if (e.target.id === 'fund') depositTe
 $('#app').addEventListener('click', async e => {
   const btn = e.target.closest('[data-act]'); if (!btn || busy) return;
   const act = btn.dataset.act, id = btn.dataset.id; e.preventDefault();
-  if (act === 'history') {
-    const jobs = (data.jobs || []).filter(j => !(j.status === 'PENDING') && !(j.status === 'DONE' && j.done_on === data.today));
-    $('#history').innerHTML = '<div class="sectionhead">历史记录</div>' + (jobs.map(j => jobCard(j)).join('') || '<div class="empty">没有</div>'); return;
-  }
+  if (act === 'history') { $('#more').innerHTML = historyHTML(); $('#more').scrollIntoView({behavior: 'smooth'}); return; }
+  if (act === 'report') { $('#more').innerHTML = reportHTML(); $('#more').scrollIntoView({behavior: 'smooth'}); return; }
+  if (act === 'month') { reportMonth = id; $('#more').innerHTML = reportHTML(); return; }
   if (act === 'copy') { const j = data.jobs.find(x => x.id === id); try { await navigator.clipboard.writeText(j.phone); notice('已复制 · Copied ' + j.phone, true); } catch (x) { notice(j.phone, true); } return; }
   if (act === 'link') { try { await navigator.clipboard.writeText(shopURL()); notice('链接已复制，只传给充值店', true); } catch (x) { notice(shopURL(), true); } return; }
   if (act === 'walink') { const t = 'Azura Delta · TOP UP\n\n充值店专用链接（看未完成名单，充好按「已充值成功」）:\n' + shopURL(); window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); return; }
