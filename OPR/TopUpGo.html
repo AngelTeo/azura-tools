@@ -20,7 +20,7 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 8;
+const APP_VERSION = 9;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
@@ -28,7 +28,7 @@ const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>
 const rm = n => 'RM ' + Number(n ?? 0).toFixed(2), dm = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '';
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
 const depositKey = 'topupgo-fund-pending-v1';
-let data = null, hist = null, busy = false, depositText = '';
+let data = null, hist = null, busy = false, depositText = '', justDone = null;
 let pendingDeposit = (() => { try { return JSON.parse(store.get(depositKey) || 'null'); } catch (e) { return null; } })();
 $('#ver').textContent = 'v' + APP_VERSION;
 if (!owner) { $('#platform').remove(); $('#title').textContent = '充值店 · Phone shop'; }
@@ -73,6 +73,9 @@ function reportHTML() {
   return h;
 }
 
+function waDoneText(list) {
+  return '*TOP UP 已完成 ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + j.phone + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2)).join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
+}
 function jobCard(j, mode) {
   const head = owner ? '<div class="who">' + E(j.worker || '—') + ' <small>' + E(j.farm || '') + '</small></div>' : '';
   let foot = '';
@@ -95,7 +98,8 @@ function render() {
   let h = '<div class="card balance"><div class="label">' + (owner ? 'Petty Cash · 预付余额' : 'AVAILABLE BALANCE · 预付余额') + '</div><div class="big">' + rm(data.balance) + '</div><div class="split"><div><small>今日已充</small><strong>' + rm(doneToday.reduce((a, j) => a + Number(j.amount), 0)) + '</strong></div><div><small>' + (owner ? '本月已充' : '今日笔数') + '</small><strong>' + (owner ? rm(monthSpent) : doneToday.length) + '</strong></div></div></div>';
   h += '<div class="sectionhead">未完成 Top Up (' + pend.length + ')' + (owner ? '<small>工头送出就自动出现</small>' : '<small>Pending</small>') + '</div>';
   h += pend.length ? pend.map(j => jobCard(j)).join('') : '<div class="empty">' + (owner ? '没有未完成的 Top Up' : '没有要充的 · Nothing to top up') + '</div>';
-  h += '<div class="sectionhead">今天已完成 (' + doneToday.length + ')</div>';
+  if (!owner && justDone) h += '<div class="card" style="border-color:#bfe3cc;background:#e9f7ee"><b>✓ 已完成 ' + E(justDone.phone) + ' · ' + rm(justDone.amount) + '</b><p class="muted">传回给老板 · Send back to the owner</p>' + b('📲 WhatsApp 传给老板 · Send to owner', 'primary full', 'waback', justDone.id) + '</div>';
+  h += '<div class="sectionhead">今天已完成 (' + doneToday.length + ')' + (!owner && doneToday.length ? b('📲 传今天全部', 'small', 'waall') : '') + '</div>';
   h += doneToday.length ? doneToday.map(j => jobCard(j)).join('') : '<div class="empty">今天还没有 · None yet</div>';
   if (owner) {
     h += '<div class="homequickgrid"><a class="homequick" href="#" data-act="report"><span class="ico">📊</span><b>月度报告</b><small>每日及工人汇总</small></a><a class="homequick" href="#" data-act="history"><span class="ico">🕓</span><b>历史记录</b><small>' + ledger().length + ' 笔已记录</small></a></div><div id="more"></div>';
@@ -136,13 +140,17 @@ $('#app').addEventListener('click', async e => {
   if (act === 'history') { $('#more').innerHTML = historyHTML(); $('#more').scrollIntoView({behavior: 'smooth'}); return; }
   if (act === 'report') { $('#more').innerHTML = reportHTML(); $('#more').scrollIntoView({behavior: 'smooth'}); return; }
   if (act === 'month') { reportMonth = id; $('#more').innerHTML = reportHTML(); return; }
+  if (act === 'waback' || act === 'waall') {
+    const list = act === 'waback' ? data.jobs.filter(j => j.id === id) : data.jobs.filter(j => j.status === 'DONE' && j.done_on === data.today);
+    if (!list.length) return; window.open('https://wa.me/?text=' + encodeURIComponent(waDoneText(list)), '_blank', 'noopener'); return;
+  }
   if (act === 'copy') { const j = data.jobs.find(x => x.id === id); try { await navigator.clipboard.writeText(j.phone); notice('已复制 · Copied ' + j.phone, true); } catch (x) { notice(j.phone, true); } return; }
   if (act === 'link') { try { await navigator.clipboard.writeText(shopURL()); notice('链接已复制，只传给充值店', true); } catch (x) { notice(shopURL(), true); } return; }
   if (act === 'walink') { const t = 'Azura Delta · TOP UP\n\n充值店专用链接（看未完成名单，充好按「已充值成功」）:\n' + shopURL(); window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank', 'noopener'); return; }
   busy = true; btn.disabled = true; notice('');
   try {
     if (act === 'login') { const r = await sb.auth.signInWithPassword({email: $('#email').value.trim(), password: $('#password').value}); if (r.error) throw Error(r.error.message); busy = false; return load(); }
-    if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return; if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); notice('✓ 已完成 · Done', true); }
+    if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return; if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
     if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + rm(j?.amount) + '？\n充值店那边会消失，这一笔回到 Kedai「等待充值」由你处理。')) return; data = await rpc('cancel', {id}); }
     if (act === 'rotate') { if (!confirm('换新链接？旧链接马上失效。')) return; data = await rpc('rotate'); notice('已换新链接，记得把新链接传给充值店', true); }
     if (act === 'fund') {
