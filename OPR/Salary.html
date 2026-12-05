@@ -640,7 +640,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 98;
+const APP_VERSION = 99;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -1706,6 +1706,7 @@ function psWorker(wid){ // 一个工人这个月买了什么
   PS_WID = wid; PS = null;
   let h = '<div class="ad-grab"></div><h3>' + esc(w.name) + '</h3><p>' + MONTHS[Number(mk.slice(5))-1] + ' · ' + fmtRM(calcPersonalDeduct(wid, mk)) + '</p>';
   h += it.length ? '<div class="ad-list">' + it.map(p => { const ok = p.date && p.date.slice(0,7) === mk;
+      if(p.gift) return '<div class="ad-row"><div class="fd-d">' + (ok ? MONTHS[Number(mk.slice(5))-1].slice(0,3) : '') + '<b>' + (ok ? Number(p.date.slice(8)) : '—') + '</b></div><div class="n">🎁 Company gift: ' + esc(p.description || '') + '<small>Kedai · not deducted</small></div><div class="fd-amt">Gift</div></div>';
       return '<div class="ad-row" data-edit="' + p.id + '"><div class="fd-d">' + (ok ? MONTHS[Number(mk.slice(5))-1].slice(0,3) : '') + '<b>' + (ok ? Number(p.date.slice(8)) : '—') + '</b></div><div class="n">' + (p.description ? esc(p.description) : '<span style="color:var(--red)">What? (not filled)</span>') + (ok || !p.date ? '' : '<small style="color:var(--red)">Date typed wrong: ' + esc(p.date) + '</small>') + '</div><div class="fd-amt">' + fmtRM(Number(p.amount)||0) + '</div></div>'; }).join('') + '</div>'
     : '<div class="empty"><p>Nothing this month</p></div>';
   if(!lock) h += '<button class="fd-save" data-act="addfor">+ Add for ' + esc(w.name) + '</button>';
@@ -1715,7 +1716,7 @@ function psWorker(wid){ // 一个工人这个月买了什么
 function psOpen(wid, pid){
   const mk = monthKey(); if(isLocked(mk)){ toast('This month is locked'); return; }
   const t = new Date(), today = t.getFullYear() + '-' + pad2(t.getMonth()+1) + '-' + pad2(t.getDate());
-  if(pid){ const p = (S.personal[mk]?.[wid] || []).find(x => x.id === pid); if(!p) return;
+  if(pid){ const p = (S.personal[mk]?.[wid] || []).find(x => x.id === pid); if(!p || p.gift) return;
     PS = {id:pid, wids:[wid], fixed:true, date:(p.date && p.date.slice(0,7) === mk) ? p.date : '', what:p.description||'', amount:p.amount ? String(p.amount) : '', newItem:false}; }
   else PS = {id:null, wids: wid ? [wid] : [], fixed: !!wid, date: today.slice(0,7) === mk ? today : mk + '-01', what:'', amount:'', newItem:false};
   if(PS.what && !persItems().some(v => sameShop(v, PS.what))) PS.newItem = true;
@@ -2239,7 +2240,10 @@ function printReceipt(wid, mk){
   persItems.forEach(function(p, i){
     const ds = p.date ? p.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2') : '';
     const bg = i%2===0 ? '#E8F5E8' : '#fff';
-    persRowsHtml += '<tr style="background:' + bg + '"><td>' + ds + '</td><td>' + p.description + '</td>'
+    // v99: company gift (Kedai 公司送) — show the item, no amount, not deducted
+    persRowsHtml += p.gift
+      ? '<tr style="background:' + bg + '"><td>' + ds + '</td><td>&#127873; Company gift (free): ' + esc(p.description || '') + '</td><td style="text-align:right;color:#1a5c1a">&mdash;</td></tr>'
+      : '<tr style="background:' + bg + '"><td>' + ds + '</td><td>' + p.description + '</td>'
       + '<td style="text-align:right;font-weight:700;color:#1a5c1a">' + p.amount.toFixed(2) + '</td></tr>';
   });
 
