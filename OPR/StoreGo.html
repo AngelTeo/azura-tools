@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>StoreGo v16</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>StoreGo v17</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,7 +54,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v16</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v17</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
 <script>/* StoreGo v16 engine: stock / usage / days-left / purchase plan. Pure functions over S (loaded docs). */
 const FARMS=['AD1','AD2','AD3'];const MIXES=['A','B','C'];
@@ -191,9 +191,9 @@ function buyPlan(S){const c=cfg(S);const H=(Number(c.cycle)||14)+(Number(c.safet
   buys.sort((a,b)=>{const pa=S.products.find(x=>x.id===a.pid),pb2=S.products.find(x=>x.id===b.pid);return (pa?.name||'').localeCompare(pb2?.name||'')});
   return {H,moves,buys,covered,short:res}}
 if(typeof module!=='undefined')module.exports={imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};
-</script><script>/* StoreGo v16 UI. Needs engine.js loaded first. */
+</script><script>/* StoreGo v17 UI. Needs engine.js loaded first. */
 (()=>{'use strict';
-const APP_VERSION=16;
+const APP_VERSION=17;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan','audit'];
@@ -462,7 +462,7 @@ const recvUpTo=(po,pid,d)=>recvB(po,pid).filter(x=>x.date<=d).reduce((a,x)=>a+Nu
 const distUpTo=(po,pid,d)=>S.ledger.filter(x=>x.t==='dist'&&!x.void&&x.po===po.id&&x.pid===pid&&x.date<=d).reduce((a,x)=>a+Number(x.packs||0),0);
 function recvTxt(po,it){const B=recvB(po,it.pid);if(!B.length)return `到 ${fmt(it.recvPacks)}`;const by={};for(const x of B)by[x.date]=(by[x.date]||0)+Number(x.packs||0);return Object.entries(by).map(([d,n])=>`${dd(d)} 到 ${fmt(n)}`).join('<br>')}
 function recvDateOf(po,pid){const d=S.ledger.filter(x=>x.t==='recv'&&!x.void&&x.po===po.id&&x.pid===pid).map(x=>x.date).sort()[0];return d||(po.recvAt||'').slice(0,10)||today()}
-function distLeft(po){const L={};for(const it of po.items.filter(x=>x.recvPacks>0&&!x.cancelled)){let d=0;for(const f of FARMS)d+=cellSum(po,it.pid,f);L[it.pid]=Math.round((it.recvPacks-d)*1000)/1000}return L}
+function distLeft(po){const L={};for(const it of po.items.filter(x=>x.recvPacks>0&&!x.cancelled)){let d=0;for(const f of FARMS)d+=cellSum(po,it.pid,f);L[it.pid]=Math.round((it.recvPacks-d-(Number(it.keptPacks)||0))*1000)/1000}return L}
 function distSugg(po,it,f){const left=distLeft(po)[it.pid];if(!(left>0))return 0;const und=FARMS.filter(g=>!cellRecs(po,it.pid,g).length);const a=it.alloc||{};let w=und.map(g=>Number(a[g])||0);if(!w.some(x=>x>0))w=und.map(()=>1);const sw=w.reduce((x,y)=>x+y,0);if(!sw)return 0;const q=w.map(x=>left*x/sw);const r=q.map(Math.floor);let rest=Math.round(left-r.reduce((x,y)=>x+y,0));q.map((x,k)=>[x-r[k],k]).sort((x,y)=>y[0]-x[0]).forEach(([_,k])=>{if(rest>0){r[k]++;rest--}});const k=und.indexOf(f);if(k<0)return 0;const tot=r.reduce((x,y)=>x+y,0);if(Math.abs(tot-left)>0.001&&k===und.length-1)r[k]+=Math.round((left-tot)*100)/100;return r[k]}
 const ADD={};
 function distCell(po,it,f,left){const R=cellRecs(po,it.pid,f);const key=`${it.pid}|${f}`;const rd=recvDateOf(po,it.pid);
@@ -471,9 +471,15 @@ function distCell(po,it,f,left){const R=cellRecs(po,it.pid,f);const key=`${it.pi
   const tot=cellSum(po,it.pid,f);const dates=[...new Set(R.map(x=>dd(x.date)))].join('、');
   return `<div style="text-align:center"><b style="font-size:17px">✓ ${fmt(tot)}</b><div class="tiny">${dates}</div></div><button class="btn sm neededit" style="width:100%;margin-top:4px;padding:4px 0" data-act="dist-fix" data-id="${h(po.id)}" data-pid="${h(it.pid)}" data-f="${f}">改</button>${left>0.001?(ADD[po.id+key]?inp(left):`<button class="btn s sm neededit" style="width:100%;margin-top:4px;padding:4px 0" data-act="dist-add" data-id="${h(po.id)}" data-pid="${h(it.pid)}" data-f="${f}">+补一批</button>`):''}`}
 function sheetDist(id){const po=S.po.find(x=>x.id===id);const items=po.items.filter(it=>it.recvPacks>0&&!it.cancelled);const left=distLeft(po);
-  sheet(`<h2>分货 · #${po.no}</h2><p class="tiny">每一格 = 一个药送去一个园。货分批到、分批送都可以：每次送到哪个园，就在那一格填数量、选那天的日期、按「分」；同一园第二批按「+补一批」。日期不能早过那批货到的日子。分错按「改」。送出去后别园要，用「调货」。</p><table class="t" style="table-layout:fixed;width:100%"><colgroup><col style="width:28%">${FARMS.map(()=>'<col style="width:24%">').join('')}</colgroup><tr><th>药</th>${FARMS.map(f=>`<th class="n" style="text-align:center">${f}</th>`).join('')}</tr>${items.map(it=>{const p=P(it.pid);
-    return `<tr><td style="vertical-align:top">${h(p?.name)}<div class="tiny">${recvTxt(po,it)}</div><div class="tiny" style="${left[it.pid]>0.001?'color:var(--red);font-weight:800':'color:var(--green)'}">${left[it.pid]>0.001?'还没分 '+fmt(left[it.pid]):'分完了'}</div></td>${FARMS.map(f=>`<td class="n" style="vertical-align:top">${distCell(po,it,f,left[it.pid])}</td>`).join('')}</tr>`}).join('')}</table>
+  sheet(`<h2>分货 · #${po.no}</h2><p class="tiny">每一格 = 一个药送去一个园。货分批到、分批送都可以：每次送到哪个园，就在那一格填数量、选那天的日期、按「分」；同一园第二批按「+补一批」。日期不能早过那批货到的日子。分错按「改」。送出去后别园要，用「调货」。剩下的不分、先放仓库，按「留仓库」，这张单就会关；以后从仓库送去园里，用「调货」（从仓库）。</p><table class="t" style="table-layout:fixed;width:100%"><colgroup><col style="width:28%">${FARMS.map(()=>'<col style="width:24%">').join('')}</colgroup><tr><th>药</th>${FARMS.map(f=>`<th class="n" style="text-align:center">${f}</th>`).join('')}</tr>${items.map(it=>{const p=P(it.pid);
+    return `<tr><td style="vertical-align:top">${h(p?.name)}<div class="tiny">${recvTxt(po,it)}</div><div class="tiny" style="${left[it.pid]>0.001?'color:var(--red);font-weight:800':'color:var(--green)'}">${left[it.pid]>0.001?'还没分 '+fmt(left[it.pid]):'分完了'}</div>${Number(it.keptPacks)>0?`<div class="tiny">留仓库 ${fmt(it.keptPacks)}${it.keptAt?' · '+dd(it.keptAt.slice(0,10)):''}</div><button class="btn sm neededit" style="margin-top:4px;padding:4px 8px" data-act="dist-unkeep" data-id="${h(po.id)}" data-pid="${h(it.pid)}">取消留仓库</button>`:''}${left[it.pid]>0.001?`<button class="btn s sm neededit" style="margin-top:4px;padding:4px 8px" data-act="dist-keep" data-id="${h(po.id)}" data-pid="${h(it.pid)}">剩下 ${fmt(left[it.pid])} 留仓库</button>`:''}</td>${FARMS.map(f=>`<td class="n" style="vertical-align:top">${distCell(po,it,f,left[it.pid])}</td>`).join('')}</tr>`}).join('')}</table>
   <div class="row" style="margin-top:14px"><button class="btn grow" data-act="close">关</button></div>`)}
+async function distKeep(id,pid,on){const po=S.po.find(x=>x.id===id);const p=P(pid);const left=distLeft(po)[pid]||0;const it0=po.items.find(x=>x.pid===pid&&!x.cancelled);if(!it0)return;
+  if(on){if(!(left>0.001))return;if(!confirm(`${p?.name}：剩下 ${fmt(left)} ${packWord(p)} 先放仓库，不分了？\n这张单会关掉；仓库会显示这 ${fmt(left)} ${packWord(p)}，以后用「调货」从仓库送去园里。`))return}
+  else if(!confirm(`取消「${p?.name} 留仓库 ${fmt(it0.keptPacks)}」？这张单会回到等分货。`))return;
+  const items=po.items.map(it=>it.pid===pid&&!it.cancelled?(on?{...it,keptPacks:Math.round(((Number(it.keptPacks)||0)+left)*1000)/1000,keptAt:nowIso(),keptBy:ME.name}:(({keptPacks,keptAt,keptBy,...r})=>r)(it)):it);
+  await put('po',{...po,items});await audit(on?`#${po.no} ${p?.name} 剩下 ${fmt(left)} 留仓库`:`#${po.no} ${p?.name} 取消留仓库`,'po',po.id);
+  const done=await poDistStatus(S.po.find(x=>x.id===id));toast(on?(done?`已留仓库 ${fmt(left)}，这张单分完了`:`已留仓库 ${fmt(left)}`):'已取消留仓库，回到等分货');sheetDist(id);render(true)}
 async function poDistStatus(po){const L=distLeft(po);const all=Object.values(L).every(v=>v<=0.001);const at=nowIso();const np={...po,status:all?'done':'received',...(all?{distAt:po.distAt||at,distBy:po.distBy||ME.name}:{})};if(np.status!==po.status||all!==(po.status==='done'))await put('po',np);return all}
 async function distCellSave(id,pid,f){const po=S.po.find(x=>x.id===id);const key=`${pid}|${f}`;const qi=document.getElementById('dq-'+key);const di=document.getElementById('dd-'+key);const n=Number(qi?.value)||0;const date=di?.value||today();const rd=recvDateOf(po,pid);const left=distLeft(po)[pid];const p=P(pid);
   if(!(n>0)){toast('⚠ 数量要大过 0');return}if(n>left+0.001){toast(`⚠ ${p?.name}：只剩 ${fmt(left)} 还没分`);return}
@@ -615,7 +621,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('#zoom')){const 
     case 'recv':sheetRecv(id);break;
     case 'recv-save':a.disabled=true;await recvSave(id);a.disabled=false;break;
     case 'dist':sheetDist(id);break;
-    case 'po-edit':sheetPoEdit(id);break;case 'po-edit-save':a.disabled=true;await poEditSave(id);a.disabled=false;break;case 'dist-cell':a.disabled=true;await distCellSave(id,a.dataset.pid,a.dataset.f);a.disabled=false;break;case 'dist-fix':await distCellFix(id,a.dataset.pid,a.dataset.f);break;case 'dist-add':ADD[id+a.dataset.pid+'|'+a.dataset.f]=1;sheetDist(id);break;
+    case 'po-edit':sheetPoEdit(id);break;case 'po-edit-save':a.disabled=true;await poEditSave(id);a.disabled=false;break;case 'dist-cell':a.disabled=true;await distCellSave(id,a.dataset.pid,a.dataset.f);a.disabled=false;break;case 'dist-fix':await distCellFix(id,a.dataset.pid,a.dataset.f);break;case 'dist-add':ADD[id+a.dataset.pid+'|'+a.dataset.f]=1;sheetDist(id);break;case 'dist-keep':await distKeep(id,a.dataset.pid,true);break;case 'dist-unkeep':await distKeep(id,a.dataset.pid,false);break;
     case 'paid':{const po=S.po.find(x=>x.id===id);if(!confirm(`#${po.no} ${supName(po.sup)} ${money(poTotal(po))} 已付款？`))return;await put('po',{...po,paid:true,paidAt:nowIso(),paidBy:ME.name});render();break}
     case 'photo':{const po=S.po.find(x=>x.id===id);const path=(po.photos||[]).at(-1);if(MOCK){toast('（测试模式没有照片）');break}const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,300);if(error){toast('⚠ 打不开：'+error.message);break}window.open(data.signedUrl,'_blank');break}
     case 'sf-toggle':sub.sfo=!sub.sfo;render();break;
