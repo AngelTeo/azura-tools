@@ -441,6 +441,60 @@ function dxDrugs(x){if(!x.kw.length)return '<p class="tiny">这个不是靠喷�
   const L=S.products.filter(p=>p.active!==false&&x.kw.some(k=>String(p.target||'').includes(k))&&!String(p.target||'').includes('不放进喷药桶')).map(p=>{const pb=packBase(p);const tot=FARMS.reduce((a,f)=>a+(stock[f][p.id]>0?stock[f][p.id]:0),0);return {p,pb,tot,g:grpOf(p)}}).sort((a,b)=>((b.tot>0)-(a.tot>0))||a.g.localeCompare(b.g));
   return `<div class="card amber" style="margin:6px 0"><b>⚠ 只是参考，不是喷药指令</b><div class="tiny" style="margin-top:4px">要喷之前全部确认：① 问题已经确认 ② 马来西亚有登记、标签写可用于茄子 ③ 有效成分和用量照标签 ④ 跟上次换不同组（抗药性） ⑤ 混配可以 ⑥ 采收安全间隔（PHI）来得及 ⑦ <b>AT 批准</b>。批准后到「喷药」那园按「＋ 加病害药」。</div></div>
   ${L.length?`<div class="list">${L.map(c=>`<div style="${c.tot>0||!c.pb?'':'opacity:.55'}">${pic(c.p)}<div class="grow"><b>${h(c.p.name)}</b>${c.g?` <span class="badge grey">${h(c.g)} 组</span>`:''}<div class="tiny">${c.p.ai?'成分：'+h(c.p.ai)+' · ':''}${h(c.p.target||'')}</div><div class="tiny">${c.pb?FARMS.map(f=>`${f} ${stock[f][c.p.id]==null?'没点':leftTxt(c.p,{left:stock[f][c.p.id]}).replace('剩 ','')}`).join(' · '):'不追踪库存'}</div></div></div>`).join('')}</div>`:'<p class="tiny">仓库里还没有药写「杀这个」。不要照网上或海报的药名直接买来喷，先问清楚再加进 StoreGo。</p>'}`}
+
+/* 第四层：解决方案和用药核对。资料用于工头决策；不等于自动授权喷药。 */
+const DX_SOL={"thrips":["检查花和幼果擦伤；少量虫先保留天敌、记录变化","清理严重受害花器并追踪周边杂草；不要仅凭一只虫马上全园喷药","确认虫群持续增加、出现新伤或风险升高后由 AT 判断","经核实登记适用于长茄蓟马的杀虫剂；注意 IRAC 轮换","下一次巡园重查花朵及新生幼果"],"whitefly":["先翻叶背量化成虫、卵和若虫","清除杂草与严重虫源；结合黄板监测，保护天敌","叶背虫量持续上升或蜜露污染果实，考虑防治","已登记的粉虱防治药剂；叶背覆盖、作用对象和采收期须核对","48–72 小时后看活虫趋势，之后持续巡查"],"aphid":["确认嫩梢是否群聚、有没有蚂蚁和蜜露","少量可局部清除；保护瓢虫、草蛉等天敌并处理蚂蚁干扰","群聚扩大并开始影响嫩梢或果实清洁","经登记的蚜虫防治药剂，避免伤害天敌的无必要广谱喷药","2–3 天后复查活虫及新嫩梢"],"leafhopper":["确认会跳的楔形虫并统计新叶黄点","清理杂草，重点巡查边缘株；不单凭黄点开药","有明确活虫及新损伤持续增加","核对登记用于长茄叶蝉的产品及标签","3 天后检查新叶失绿是否继续增加"],"mite":["用放大镜确认叶背活螨与卵","先处理热干严重发生区、减少尘土、保留捕食螨","活螨存在且受害继续扩散时考虑杀螨","经登记用于长茄叶螨的专用杀螨剂；核实对成螨或卵的效果","2–3 天看活螨和新失绿点，必要时多次复查"],"broadmite":["检查嫩梢畸形并用放大镜确认茶黄螨","标记症状株，避免把病毒性畸形误作螨害","检查到螨或农技人员确认螨害后再考虑药物","经登记用于长茄茶黄螨的杀螨剂，核对目标虫态","观察新长出的叶是否恢复正常，旧畸形叶未必恢复"],"borer":["追查萎梢、果孔及虫粪，剖开核实幼虫","及时清除确认蛀虫的嫩梢和受害果，装袋带出园","持续发现新钻孔或虫果比例上升，才评估药物","经登记的茄螟/钻果虫药剂，应在幼虫钻入果内前针对合适虫期","次日检查有无新萎梢，3 天内重查新果孔"],"caterpillar":["找活幼虫，区分叶食虫与钻果虫","少量先人工捉除并清除虫卵集中的叶片","新鲜食痕不断增加、幼虫数量变多","按幼虫种类核对登记适用的 Bt 或其他鳞翅目害虫药剂","次日复查活幼虫、虫粪及新咬痕"],"stinkbug":["确认椿象活虫和刺吸果斑","清晨人工捉成虫和卵块，清理杂草寄主","大量活虫持续造成新果伤","核对登记用于长茄椿象的药剂，评估天敌影响","2–3 天看新果刺点，不以旧斑消失作为有效指标"],"beetle":["确定硬壳虫是否食叶害虫而非益虫","少量人工捕捉，检查叶背幼虫和卵","活虫数量增加且出现新的食叶孔","只有确认虫种后核对相应的长茄登记药剂","3 天后看新咬孔及虫数"],"epilachna":["用甲虫背部茸毛、斑点及叶片网状食痕确认","人工收集成虫、带刺幼虫及卵块，保护真正捕食性瓢虫","多株持续出现网状新食痕","只考虑对该食叶瓢虫类登记适用的药剂","3 天后查新孵化幼虫及新食痕"],"leafspot":["记录病斑形状、叶位和是否扩大","移除严重病叶并保持通风，避免叶片长时间潮湿","确诊病原且病斑持续扩大，再决定是否需杀菌","依据具体病原核对登记适用的杀菌剂/抗性组，不能只凭‘叶斑’两字选择","2 天后同株复拍新病斑和面积"],"anthracnose":["核查果实凹陷斑、轮纹或孢子体","摘除严重病果带出园，清理病残体并减少果面潮湿","有明确炭疽病依据且新果继续感染","核对长茄炭疽目标病原登记杀菌剂及 FRAC 轮换","每日检查新果病斑，记录新增病果数"],"blight":["检查水渍斑及扩散速度，并检查积水","优先排水、减少水溅、移出严重腐烂果，保持病部隔离","快速扩展且确认是疫霉类病原","优先核对针对卵菌类的长茄登记药剂；一般叶斑杀菌剂未必合适","当天及次日复查传播范围和积水"],"wilt":["记录突然萎蔫、茎基变色及根部状态","隔离疑似病株，清洁剪刀及工具，避免传播；取样检测","需先区分细菌青枯、根腐、失水和虫伤","没有通过叶面喷药直接治愈细菌青枯的可靠方案；应以卫生管理和病株处理为主","次日检查同一水路附近新增萎蔫株"],"downy":["黄斑和叶背霉层需先查清真实病原","拍叶正背面和清晨霉层，保持通风","尚未证实为长茄霜霉，禁止直接按霜霉配药","当前不推荐自动匹配药剂，须完成病原鉴别","次日同一叶位拍照并请农技人员复核"],"rust":["确认白点是孢子疱、虫卵还是茸毛","拍叶背高倍照片并标记位置","长茄白锈尚未确认，不得按症状直接喷药","当前不推荐自动匹配药剂，须明确病原","2 天后检查白点是否继续出现"],"fruitspot":["从多角度看巧克力色水渍斑是否下陷或扩展","剔除严重病果并保持样本，避免与可售果混放","区分疫病、炭疽、日灼及药害后再决定","症状不是病名；无对应自动药物推荐","当天及次日同一果和同一区记录新病果"],"virus":["标记出现黄绿花叶的新叶及受害株数量","避免携带疑似带毒汁液跨株操作；先评估传播媒介和感染程度","需要农技/检测区分病毒、螨害、药害、缺素","没有喷在叶面就能治疗植物病毒的药剂；如有已确认媒介虫，另按其卡处理","每次巡园追踪同区新株和新叶，不以旧叶恢复为判断"],"curl":["检查生长点、叶背和最近喷药记录","暂停未经核准的追加药剂，标记异常株","先分辨茶黄螨、病毒、药害、营养/根系问题","不能依据‘卷叶’直接选杀虫、杀螨或杀菌剂","后续 2–3 天观察新叶和症状是否扩散"],"sprayburn":["检查症状发生日与近期混药、EC、天气","停止追加可疑药液，排查喷药设备及施肥记录","确认是药害或生理问题后纠正来源","不要再加农药‘治疗药害’，只有在另查明虫病时才考虑用药","2–3 天看新叶及受害是否继续出现"],"mechanical":["检查裂伤周边有无虫粪及植株失水","支撑受损枝条，避免继续摩擦；按需要修剪无法恢复的枝条","若出现扩大软腐或萎蔫，另查感染","单纯机械伤通常无须喷药，禁止无原因加药","次日查看伤口变化及枝条支撑情况"],"normal":["区分茸毛、落花和果面反光与真实虫病","确认正常即可停止无必要处理，记录异常疑点来源","若出现真实虫群或新病斑则进入对应卡","无需用药","2–3 天原位复拍确认"]};
+const DX_NO_AUTO_DRUG=new Set(['downy','rust','fruitspot','virus','curl','sprayburn','mechanical','normal','wilt']);
+function dxCandidates(x){if(DX_NO_AUTO_DRUG.has(x.id)||x.status||!x.kw?.length)return [];return S.products.filter(p=>p.active!==false&&x.kw.some(k=>String(p.target||'').includes(k))&&!String(p.target||'').includes('不放进喷药桶'))}
+function dxSolution(x,record){
+ const p=DX_SOL[x.id]||[x.confirm,x.a,'先确认问题及其影响程度','只有核对标签后才可推荐药','复查新损伤'];
+ const C=dxCandidates(x),st=(()=>{try{return before(todayStr())}catch(_){return {}}})();
+ const cards=C.map(o=>{const stocked=FARMS.map(f=>{const n=st[f]?.[o.id];return n==null?f+' 未点库存':f+' '+(n>0?'有库存':'无库存')}).join(' · ');return `<div class="dx-med"><b>${h(o.name)}</b> <span class="badge amber">标签待核实</span><div class="tiny">有效成分：${h(o.ai||'未填写')} · 防治目标：${h(o.target||'未填写')}</div><div class="tiny">${h(stocked)}</div></div>`}).join('');
+ return `<div class="dxsolution"><h3>🛠️ 解决方案 · ${h(x.t)}</h3>
+ <div class="dx-step"><b>① 现在马上做</b><div>${h(p[0])}；${h(p[1])}</div></div>
+ <div class="dx-step"><b>② 什么时候考虑用药</b><div>${h(p[2])}</div></div>
+ <div class="dx-step"><b>③ 药物应用方向</b><div>${h(p[3])}</div><p class="tiny" style="margin:6px 0">下列仅按 StoreGo「杀什么」文字匹配，<b>不是已登记或已批准的药</b>。没有经过具体产品标签核对，不得据此给工人下喷药指令。</p>
+ ${C.length?cards:'<p class="tiny">目前没有可自动列出的已核对候选药；请先鉴别问题或完善药品资料。</p>'}
+ <div class="tiny" style="margin-top:7px"><b>必要核对：</b>产品登记号、长茄及目标病虫用途、标签用量、IRAC/FRAC、混配相容性、PHI/REI、最近使用记录、AT 批准。</div>
+ <a href="https://www.doa.gov.my/index.php/pages/view/302" target="_blank" rel="noopener noreferrer" class="btn sm" style="margin-top:8px">查马来西亚农药登记</a></div>
+ <div class="dx-step"><b>④ 什么时候复查</b><div>${h(p[4])}</div></div>
+ ${record?`<button class="btn p full neededit" data-dx="sol-edit" data-id="${h(record.id)}">记录措施 / 用药核对 / 复查</button>`:'<button class="btn p full neededit" data-dx="rec" data-id="'+h(x.id)+'">先记录现场发现，再安排解决方案</button>'}
+ </div>`;}
+function sheetSol(id){
+ const f=S.finding.find(v=>v.id===id&&!v.void);if(!f)return toast('⚠ 找不到发现记录');
+ const x=DXP(f.issue),sol=f.solution||{},stage=sol.stage||'待处理';
+ const opts=['待处理','已执行现场措施','待药物核对','已处理待复查','复查完成'];
+ const label=ME.owner&&f.status==='已确认'&&x&&!DX_NO_AUTO_DRUG.has(x.id)&&!x.status;
+ const candidates=label?dxCandidates(x):[];
+ sheet(`<h2>解决方案 · ${h(f.farm)} · ${h(f.loc||'未填位置')}</h2><p class="tiny">发现：${h(x?.t||f.issueText||'待确认')} · ${h(f.status)}。不会自动改变喷药配方、剂量、库存或工资。</p>
+ ${x?dxSolution(x,null):'<p class="tiny">尚未选择问题；先确认诊断。</p>'}
+ <label class="l">处理进度</label><select id="sol-stage" class="txt">${opts.map(o=>`<option value="${o}" ${o===stage?'selected':''}>${o}</option>`).join('')}</select>
+ <label class="l">现场处理／复查记录</label><textarea id="sol-note" class="txt" placeholder="例如：已清理受蛀果 5 个，复查 10 株；未喷药。">${h(sol.note||'')}</textarea>
+ <label class="l">下次复查日期</label><input type="date" class="txt" id="sol-date" value="${h(sol.recheckDate||'')}">
+ <div class="card amber"><b>药物审批需由 Owner 完成</b><p class="tiny">确认病虫、核实登记标签及 PHI 后才能下药。记录用药审批不等于执行喷药，实际喷药仍应在原喷药流程记录。</p></div>
+ ${label?`<label class="l">待审批药品（来自 StoreGo，仅候选）</label><select class="txt" id="sol-product"><option value="">— 不选择药品 —</option>${candidates.map(p=>`<option value="${h(p.id)}" ${p.id===sol.productId?'selected':''}>${h(p.name)}</option>`).join('')}</select>
+ <label class="l">药品标签登记号（Owner 输入）</label><input class="txt" id="sol-reg" value="${h(sol.regNo||'')}" placeholder="具体产品登记编号">
+ <label class="l">标签 PHI（天数，Owner 核对）</label><input class="txt" type="number" min="0" step="1" id="sol-phi" value="${sol.phiDays??''}" placeholder="例如：3">
+ <label class="l"><input type="checkbox" id="sol-verify" style="width:auto"> 我已实际核对长茄/目标病虫登记用途、标签用量、PHI、混配及轮换限制，确认由 AT 批准。</label>`:''}
+ <div class="row" style="margin-top:14px"><button class="btn p grow" data-dx="sol-save" data-id="${h(f.id)}">保存处理进度</button><button class="btn" data-act="close">取消</button></div>`);
+}
+async function saveSol(id){
+ const f=S.finding.find(v=>v.id===id&&!v.void);if(!f)throw Error('记录已不存在');
+ const stage=$('#sol-stage').value,note=$('#sol-note').value.trim(),recheckDate=$('#sol-date').value;
+ const prev=f.solution||{};let approval={};
+ const p=$('#sol-product');
+ if(p&&p.value){
+   if(!ME.owner||f.status!=='已确认'||DX_NO_AUTO_DRUG.has(f.issue))throw Error('尚未满足 Owner 审批条件');
+   const regNo=$('#sol-reg').value.trim(),phi=$('#sol-phi').value,verified=$('#sol-verify').checked;
+   if(!regNo||phi===''||!(Number(phi)>=0)||!Number.isInteger(Number(phi))||!verified)throw Error('请核对并填写登记号、PHI，勾选实际标签核验');
+   if(!dxCandidates(DXP(f.issue)).some(x=>x.id===p.value))throw Error('候选药品已变化，请重新核查');
+   approval={productId:p.value,regNo,phiDays:Number(phi),approvedBy:ME.name,approvedAt:nowIso(),approvalNote:'由 Owner 声明确认标签，未自动创建喷药计划'};
+ }else if(prev.productId){approval={productId:prev.productId,regNo:prev.regNo,phiDays:prev.phiDays,approvedBy:prev.approvedBy,approvedAt:prev.approvedAt,approvalNote:prev.approvalNote}}
+ if(stage==='复查完成'&&!note)throw Error('复查完成必须填写观察结果');
+ await put('finding',{...f,solution:{...approval,stage,note,recheckDate,updatedAt:nowIso(),updatedBy:ME.name}});
+ closeSheet();sub.dx='log';tab='dict';toast('处理方案进度已保存（未自动开药）');render();
+}
+
 function sheetDx(id){const x=DXP(id);if(!x)return;const [pc,pl]=PRI[x.pri]||PRI['橙'];
   sheet(`<div class="row wrapf" style="gap:6px"><span class="badge ${pc}">${pl}</span><span class="badge grey">${h(x.ty)}</span>${x.status?`<span class="badge amber">${h(x.status)} · 不能当确诊教材</span>`:''}</div><h2 style="margin:6px 0">${h(x.t)}</h2>
   <div style="display:flex;gap:4px;border-radius:10px;overflow:hidden;background:#eef2ee;min-height:90px">${dxImgs(x)}</div><p class="tiny">示意图＝AI 生成的教学图，帮你认样子，不是园里实拍。点图可以放大。</p>
