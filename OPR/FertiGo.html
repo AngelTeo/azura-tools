@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>FertiGo v2</title>
+<title>FertiGo v4</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
@@ -86,9 +86,10 @@ nav{display:flex;gap:6px;margin-left:auto}
 </div></header>
 <main class="shell view" id="root"><div class="loading">载入中…</div></main>
 <div class="toast" id="toast" hidden></div>
+<script src="cropcare_engine.js?v=1"></script>
 <script>
 /* FertiGo platform shell: sign-in gate + ferti_doc store; products shared with SprayGo (spray_doc). */
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 (()=>{'use strict';
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
@@ -136,6 +137,11 @@ async function boot(){
   try{const [fa,co]=await Promise.all([sb.from('hub_farm').select('code,active,company_id'),sb.from('hub_company').select('id,code')]);
     const ad=(co.data||[]).find(x=>x.code==='AD');if(!fa.error&&ad){const L=(fa.data||[]).filter(x=>x.active&&x.company_id===ad.id).map(x=>x.code).sort((a,b)=>a.localeCompare(b,undefined,{numeric:true}));
       if(L.length)window.SG.farms=L.map(c=>({id:c.toLowerCase().replace(/\s+/g,''),name:c}))}}catch(x){}
+  try{const cols=['products','suppliers','ledger','po','cfg','recipe','farmplan'];const {data,error}=await sb.from('store_doc').select('col,id,doc').in('col',cols.map(c=>'sg16_'+c));
+    if(!error){const S={};cols.forEach(c=>S[c]=[]);for(const r of data)S[r.col.slice(5)].push({...r.doc,id:r.id});
+      window.CC={S,
+        async saveCfg(doc){doc=JSON.parse(JSON.stringify(doc));let {error}=await sb.from('store_doc').insert({col:'sg16_cfg',id:doc.id,doc});if(error&&error.code==='23505')({error}=await sb.from('store_doc').update({doc,updated_at:new Date().toISOString()}).eq('col','sg16_cfg').eq('id',doc.id).select('id').single());if(error)throw error;const i=S.cfg.findIndex(x=>x.id===doc.id);if(i>=0)S.cfg[i]=doc;else S.cfg.push(doc)},
+        async audit(what){const id='A'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);try{await sb.from('store_doc').insert({col:'sg16_audit',id,doc:{id,at:new Date().toISOString(),by:me.display_name,col:'cfg',ref:'ab',what}})}catch(x){}}}}}catch(x){}
   if(document.readyState==='loading')await new Promise(r=>document.addEventListener('DOMContentLoaded',r));
   const m=document.getElementById('main-js');const s=document.createElement('script');s.textContent=m.textContent;document.body.appendChild(s);
   setInterval(()=>{if(!document.hidden)refreshAll()},60000);
@@ -172,24 +178,23 @@ function toast(t){const el=$('toast');el.textContent=t;el.hidden=false;clearTime
 const TABS=[['day','📝','今天的表'],['hist','📋','记录'],['order','🧮','订肥料']];
 const ODEF={ad1:{per:4,extra:0},ad2:{per:2.5,extra:0},ad3:{per:6,extra:1}};
 let forder=null,odraft=null,odirty=false,odays=(()=>{try{const v=Number(localStorage.getItem('ferti_odays'));return v>0?v:10}catch(x){return 10}})();
-const oset=fid=>{const src=odraft||((forder&&forder.farms)||{});const x=src[fid]||(odraft?null:ODEF[fid])||{per:'',extra:0};return {per:x.per??'',extra:x.extra??0}};
+const oset=fid=>{if(odraft&&odraft[fid])return {per:odraft[fid].per??'',extra:0};const ab=window.CC&&window.CC.S.cfg.find(x=>x.id==='ab');const v=ab&&ab.per&&ab.per[fid.toUpperCase()];return {per:v??(ODEF[fid]?ODEF[fid].per:''),extra:0}};
 const r2=n=>String(Math.round(n*100)/100);
 function oneed(fid){const x=oset(fid),p=Number(x.per),ex=Number(x.extra)||0;if(x.per===''||!(p>0)||!(odays>0))return null;const raw=odays/p,base=Math.ceil(Math.round(raw*1e6)/1e6);return {n:base+ex,raw,base,ex,p}}
-function ocalc(){let tot=0,ok=true;for(const f of FARMS){const r=oneed(f.id),c=$('on-'+f.id);if(!c)continue;
-    if(!r){ok=false;c.innerHTML='—';continue}tot+=r.n;c.innerHTML=`${r.n}<small> 套</small><span class="ocalc">${odays}÷${r2(r.p)}=${r2(r.raw)}${r.raw!==r.base?'→'+r.base:''}${r.ex?'+'+r.ex:''}</span>`}
-  const t=ok&&odays>0?tot:'—';if($('otot'))$('otot').textContent=t;if($('ofoot'))$('ofoot').innerHTML=ok&&odays>0?`${tot}<small> 套</small>`:'—';
-  if($('ok'))$('ok').textContent=odays>0?`准备 ${odays} 天需要订购`:'请填天数';
-  document.querySelectorAll('[data-act="odays"]').forEach(b=>b.classList.toggle('on',Number(b.dataset.id)===odays));
-  const sv=$('osave');if(sv)sv.disabled=!odirty}
-function vOrder(){const ed=!!(window.SG&&window.SG.edit);const who=forder&&forder.updatedByName?`上次改：${e(forder.updatedByName)} · ${e(dm((forder.updatedAt||'').slice(0,10)))}`:'还没改过，现在是默认数字';
-  return head('订肥料','要订几套肥料','选要准备几天，按每个园「1 套可用几天」算出要订几套。')+
-  `<section class="panel"><div class="olbl">要准备几天</div><div class="ochips">${[10,20,30,40].map(d=>`<button class="ochip ${odays===d?'on':''}" data-act="odays" data-id="${d}">${d} 天</button>`).join('')}</div>
-   <div class="orow"><label class="olbl" for="odays">自订天数</label><input id="odays" class="inp" type="number" min="1" step="1" inputmode="numeric" value="${odays}"></div></section>
-  <section class="panel"><div class="ototal"><div id="ok"></div><div class="obig"><span id="otot"></span><small>套肥料</small></div></div>
-   <div class="otable"><table><thead><tr><th>园区</th><th>1 套可用（天）</th><th>额外预留（套）</th><th class="r">要订</th></tr></thead><tbody>
-   ${FARMS.map(f=>{const x=oset(f.id);return `<tr><td class="of">${e(f.name)}</td><td><input class="inp" type="number" data-ord="per" data-of="${e(f.id)}" id="op-${e(f.id)}" min="0.1" step="0.5" inputmode="decimal" value="${e(x.per)}" ${ed?'':'disabled'} aria-label="${e(f.name)} 1 套可用天数"></td><td><input class="inp" type="number" data-ord="extra" data-of="${e(f.id)}" id="ox-${e(f.id)}" min="0" step="1" inputmode="numeric" value="${e(x.extra)}" ${ed?'':'disabled'} aria-label="${e(f.name)} 额外预留套数"></td><td class="oneed" id="on-${e(f.id)}"></td></tr>`}).join('')}
-   </tbody><tfoot><tr><td class="of">合计</td><td></td><td></td><td class="oneed" id="ofoot"></td></tr></tfoot></table></div>
-   <p class="note">算法：天数 ÷ 1 套可用天数，有小数就进位，再加额外预留。${ed?'改了「1 套可用」或「额外预留」要按保存，大家才看到。':'「1 套可用」和「额外预留」只有老板能改。'}<br>${who}</p>
+function ocalc(){const sv=$('osave');if(sv)sv.disabled=!odirty}
+function abPlan(){const C=window.CC;if(!C)return null;const S=C.S;const pid='ab-set';const ab=S.cfg.find(x=>x.id==='ab');const pr=project(S);const bp=buyPlan(S);const c=cfg(S);const H=(Number(c.cycle)||14)+(Number(c.safety)||7);
+  const b=bp.buys.find(x=>x.pid===pid)||null;const rows=FARMS.map(f=>{const F=f.id.toUpperCase();const st=pr[F]?pr[F].stock[pid]:undefined;const di=pr[F]?daysInfo(S,pr,F,pid):null;return {f,F,st,di,buy:b?(b.alloc[F]||0):0}});
+  return {S,ab,H,b,rows,pool:pool(S)[pid]||0}}
+function vOrder(){const ed=!!(window.SG&&window.SG.edit);const A=abPlan();
+  if(!A)return head('订肥料','AB 肥要订几套','')+`<section class="panel"><div class="empty"><strong>读不到 StoreGo 的库存资料</strong>请重新整理。</div></section>`;
+  const tx=n=>r2(n)+' 套';const X=A.b?(A.b.shortBase||0)+(A.b.fromPool||0)+(A.b.fromOrder||0):0;
+  return head('订肥料','AB 肥要订几套','库存跟 StoreGo 同一份：点算、分货、调货都在 StoreGo 记。这里只设定「1 套可用几天」。')+
+  `<section class="panel"><div class="ototal"><div>看 ${A.H} 天（跟 StoreGo 采购一样）</div><div class="obig"><span>${A.b?A.b.packs:0}</span><small>套要订</small></div></div>
+   <div class="otable"><table><thead><tr><th>园区</th><th class="r">现在</th><th>1 套可用（天）</th><th class="r">撑几天</th><th class="r">要订</th></tr></thead><tbody>
+   ${A.rows.map(r=>{const x=oset(r.f.id);return `<tr><td class="of">${e(r.f.name)}</td><td class="r">${r.st==null?'没点':tx(r.st)}</td><td><input class="inp" type="number" data-ord="per" data-of="${e(r.f.id)}" min="0.1" step="0.5" inputmode="decimal" value="${e(x.per)}" ${ed?'':'disabled'} aria-label="${e(r.f.name)} 1 套可用天数"></td><td class="r">${!A.ab||r.st==null?'—':'撑 '+e(daysTxt(r.di?r.di.own:null))}</td><td class="oneed">${r.buy} 套</td></tr>`}).join('')}
+   </tbody></table></div>
+   <p class="note">${A.ab?`算法（跟 StoreGo、SprayGo、DripGo 同一套）：每园每天用 1 ÷「1 套可用几天」套，从 StoreGo 的套数往下扣。<br>${A.H} 天内三园不够 ${tx(X)}${A.b&&A.b.fromPool>0?' − 仓库 '+tx(A.b.fromPool):''}${A.b&&A.b.fromOrder>0?' − 已订 '+tx(A.b.fromOrder):''} = ${tx(A.b?A.b.shortBase||0:0)} → 订 ${A.b?A.b.packs:0} 套。仓库现在 ${tx(A.pool)}。`:'还没设定：填好「1 套可用几天」按保存，系统才开始每天扣 AB 肥。'}
+   <br>${ed?'改了「1 套可用」要按保存，StoreGo 的天数和采购单会一起跟着变。':'「1 套可用」只有老板能改。'}</p>
    <div class="obtns">${ed?'<button class="btn" id="osave" data-act="osave" disabled>保存设定</button>':''}<button class="btn dark" data-act="ocopy">复制订购数量</button></div>
    <textarea id="ocopybox" hidden readonly aria-label="订购数量文字"></textarea></section>`}
 document.addEventListener('input',ev=>{const t=ev.target;if(tab!=='order')return;
@@ -209,7 +214,7 @@ function vDay(){const s=sheet;const saved=findDay(farm,date);
       <label>放水<input class="inp sm" inputmode="decimal" data-f="min" data-i="${si}" value="${e(sl.min??'')}" placeholder="分钟"></label>
       <label>浓度 EC<input class="inp sm" inputmode="decimal" data-f="ec" data-i="${si}" value="${e(sl.ec??'')}" placeholder="例 231"></label></div>
     <div class="zones">${ZONES.map(z=>`<button class="z ${String(sl.zones||'').includes(z)?'on':''}" data-act="zone" data-id="${si}:${z}" aria-pressed="${String(sl.zones||'').includes(z)}">${z}</button>`).join('')}
-      <button class="btn small soft" data-act="adddose" data-id="${si}">＋ 加料</button></div>
+</div>
     ${sl.doses.length?`<div class="doses">${sl.doses.map((x,di)=>doseLine(si,di,x)).join('')}</div>`:''}</div>`).join('');
   const day=`<div class="panel"><h2>整天</h2><div class="grid2">
     <label class="field">pH<input class="inp" inputmode="decimal" data-d="ph" value="${e(s.ph??'')}" placeholder="例 6.2"></label>
@@ -218,6 +223,7 @@ function vDay(){const s=sheet;const saved=findDay(farm,date);
     <label class="field">水表 早上<input class="inp" inputmode="decimal" data-d="meterAM" value="${e(s.meterAM??'')}"></label>
     <label class="field">水表 晚上<input class="inp" inputmode="decimal" data-d="meterPM" value="${e(s.meterPM??'')}"></label>
     <div class="field"><span>今天用水</span><b class="big">${s.meterAM!=null&&s.meterPM!=null&&s.meterPM>=s.meterAM?Math.round((s.meterPM-s.meterAM)*100)/100:'—'}</b></div></div>
+    <p class="note">滴灌加料（Seaweed、Trichoderma、Amino、洗管等）在 DripGo 记，这里不用填。</p>
     <label class="field wide">问题备注<textarea class="inp" data-d="note" rows="2" placeholder="例：B 区水管堵，洗过滤器">${e(s.note||'')}</textarea></label></div>`;
   return `${head('FERTIGO','滴灌 · 水肥记录','一个园一天一张表。可以分几次填，每次按保存。')}
   <div class="panel"><div class="chips">${FARMS.map(f=>`<button class="chip ${farm===f.id?'on':''}" data-act="farm" data-id="${f.id}">${f.name}</button>`).join('')}</div>
@@ -272,13 +278,13 @@ document.addEventListener('click',async ev=>{const b=ev.target.closest('[data-na
     out.updatedAt=new Date().toISOString();out.updatedByName=(window.SG&&window.SG.name)||'';b.disabled=true;
     try{await db.collection('ferti').doc(dayId(farm,date)).set(out);dirty=false;toast('已保存');loadSheet();render()}catch(err){b.disabled=false;toast('保存不了：'+(err.code||err.message))}break}
   case 'odays':odays=Number(id);try{localStorage.setItem('ferti_odays',String(odays))}catch(x){}const di=$('odays');if(di)di.value=odays;ocalc();break;
-  case 'osave':{const out={farms:{}};for(const f of FARMS){const x=oset(f.id);const p=Number(x.per),ex=Number(x.extra);
-      if(x.per===''||!(p>0)){toast(f.name+' 的「1 套可用」要填大过 0 的数字');return}if(Number.isNaN(ex)||ex<0||!Number.isInteger(ex)){toast(f.name+' 的「额外预留」要填 0 或整数');return}out.farms[f.id]={per:p,extra:ex}}
-    out.updatedAt=new Date().toISOString();out.updatedByName=(window.SG&&window.SG.name)||'';b.disabled=true;
-    try{await db.collection('forder').doc('settings').set(out);odraft=null;odirty=false;toast('已保存，大家都看到新的设定');render()}catch(err){b.disabled=false;toast('保存不了：'+(err.code||err.message))}break}
-  case 'ocopy':{const L=[`肥料订购 · 准备 ${odays} 天`];let tot=0;for(const f of FARMS){const r=oneed(f.id);L.push(`${f.name}：${r?r.n+' 套':'—'}`);if(r)tot+=r.n}L.push(`合计：${tot} 套`);const t=L.join('\n');
+  case 'osave':{if(!window.CC){toast('读不到 StoreGo 资料');return}const per={};for(const f of FARMS){const x=oset(f.id);const p=Number(x.per);if(x.per===''||!(p>0)){toast(f.name+' 的「1 套可用」要填大过 0 的数字');return}per[f.id.toUpperCase()]=p}
+    const old=window.CC.S.cfg.find(x=>x.id==='ab');const doc={id:'ab',pid:'ab-set',from:(old&&old.from)||today(),per,updatedAt:new Date().toISOString(),updatedBy:(window.SG&&window.SG.name)||''};b.disabled=true;
+    try{await window.CC.saveCfg(doc);await window.CC.audit('AB 肥 1 套可用天数：'+Object.entries(per).map(([k,v])=>k+' '+v).join('、'));odraft=null;odirty=false;toast('已保存，StoreGo 跟着用新的天数');render()}catch(err){b.disabled=false;toast('保存不了：'+(err.code||err.message))}break}
+  case 'ocopy':{const A=abPlan();if(!A){toast('读不到资料');break}const L=[`AB 肥订购 · 看 ${A.H} 天`];for(const r of A.rows)L.push(`${r.f.name}：${r.buy} 套`);L.push(`合计：${A.b?A.b.packs:0} 套`);const t=L.join('\n');
     try{await navigator.clipboard.writeText(t);toast('已复制')}catch(err){const bx=$('ocopybox');bx.value=t;bx.hidden=false;bx.focus();bx.select();toast('请长按选取复制')}break}
-  case 'hfarm':histFarm=id;render();break;
+  
+case 'hfarm':histFarm=id;render();break;
   case 'open':{const [f,d]=id.split('|');farm=f;date=d;tab='day';loadSheet();render();window.scrollTo(0,0);break}
   }});
 window.addEventListener('beforeunload',ev=>{if(dirty){ev.preventDefault();ev.returnValue=''}});

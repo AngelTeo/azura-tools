@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>StoreGo v17</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>StoreGo v18</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,146 +54,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v17</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v18</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
-<script>/* StoreGo v16 engine: stock / usage / days-left / purchase plan. Pure functions over S (loaded docs). */
-const FARMS=['AD1','AD2','AD3'];const MIXES=['A','B','C'];
-const D=s=>new Date(s+'T00:00:00Z');const ymd=d=>d.toISOString().slice(0,10);
-const addDays=(s,n)=>{const d=D(s);d.setUTCDate(d.getUTCDate()+n);return ymd(d)};
-const diffDays=(a,b)=>Math.round((D(b)-D(a))/86400000);
-const todayStr=()=>{if(globalThis.__TODAY)return globalThis.__TODAY;const d=new Date();return new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,10)};
-const mult=u=>({L:1000,l:1000,kg:1000,KG:1000,ml:1,g:1,set:1})[u]||null;
-function packBase(p){if(!p)return null;const s=Number(p.packSize),m=mult(p.packUnit);return s>0&&m?s*m:null}
-function unitOf(p){return p&&p.unit==='g'?'g':'ml'}
-function packLabel(p){if(!p||!(Number(p.packSize)>0))return '包装待补';return `${p.packSize} ${p.packUnit||''}`.trim()}
-function packWord(p){return p&&p.packWord||(unitOf(p)==='g'?'包':'瓶')}
-/* refill source: product.home='AD2' (big container); other farms keep small containers product.sub={size,unit,word} filled from home */
-function homeOf(S,pid){const p=S.products.find(x=>x.id===pid);return p&&p.home&&FARMS.includes(p.home)?p.home:null}
-function subBase(p){if(!p||!p.sub)return null;const s=Number(p.sub.size),m=mult(p.sub.unit);return s>0&&m?s*m:null}
-function packAt(p,f){return p&&p.home&&f&&f!==p.home&&subBase(p)?subBase(p):packBase(p)}
-function imgId(p,f,id){const x=id||p?.id;return p&&p.home&&p.sub&&f&&f!==p.home&&p.sub.img?x+'-sub':x}
-function packWordAt(p,f){return p&&p.home&&f&&f!==p.home&&p.sub?(p.sub.word||'小桶'):packWord(p)}
-
-/* plan for farm on a date: farmplan hist sorted by from; returns {ver, mix} or null */
-/* spray / skip records per farm-day (latest wins) */
-function recIdx(S){const k=S.ledger.length+':'+(S.ledger.at(-1)?.id||'');if(S._ri&&S._ri.k===k)return S._ri.m;const m={};
-  for(const x of S.ledger)if((x.t==='spray'||x.t==='skip')&&!x.void){const key=x.farm+'|'+x.date;if(!m[key]||(x.at||'')>(m[key].at||''))m[key]=x}S._ri={k,m};return m}
-function recOn(S,f,day){return recIdx(S)[f+'|'+day]||null}
-function skipsBetween(S,f,from,day){let n=0;const m=recIdx(S);for(const key in m){const x=m[key];if(x.t==='skip'&&!x.makeup&&x.farm===f&&x.date>=from&&x.date<day)n++}return n}
-function planOn(S,f,day){const fp=S.farmplan.find(x=>x.id===f);if(!fp||!Array.isArray(fp.hist))return null;
-  const h=fp.hist.filter(x=>x.from<=day).sort((a,b)=>a.from<b.from?-1:1).at(-1);if(!h)return null;
-  const ms=mixSetOf(S,f,h.from,day);const base=ms?ms.date:h.from,m0=ms?ms.mix:h.mix0;
-  const n=diffDays(base,day)-skipsBetween(S,f,base,day);const i=(MIXES.indexOf(m0)+((n%3)+3)%3)%3;return {ver:h.ver,mix:MIXES[i],from:h.from,set:!!ms&&ms.date===day,auto:ms&&ms.date===day?ms.auto:null}}
-/* manual Mix change (ledger t:'mixset'): latest per farm-day wins; rotation continues from it */
-function mixSetOf(S,f,from,day){let best=null;for(const x of S.ledger){if(x.t!=='mixset'||x.void||x.farm!==f||x.date<from||x.date>day||!MIXES.includes(x.mix))continue;if(!best||x.date>best.date||(x.date===best.date&&(x.at||'')>(best.at||'')))best=x}return best}
-/* what to actually put in each tank today, given stock before spraying (st) */
-function resolveDay(S,f,day,st,opts={}){const pl=planOn(S,f,day);if(!pl)return null;const r=recipeOf(S,pl.ver);const t=opts.tanks??tanksOf(S,f);const lines=[];
-  for(const it of (r&&r.mixes[pl.mix])||[]){const P0=S.products.find(x=>x.id===it.pid);const tracked=P0&&P0.track!=='No'&&packBase(P0);
-    if(it.cond&&!(opts.extras||[]).includes(it.pid)){lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond,off:true});continue}
-    const chain=[{pid:it.pid,dose:Number(it.dose)},...(it.alts||[]).map(a=>({pid:a.pid,dose:Number(a.dose)||Number(it.dose)}))];
-    let pick=null,nocount=false;if(!tracked)pick=chain[0];else{for(const c of chain){const need=c.dose*t;if((st[c.pid]||0)>=need-1e-6){pick=c;break}}
-      if(!pick)pick=chain.find(c=>(st[c.pid]||0)>0)||null;
-      if(!pick&&st[chain[0].pid]===undefined){pick=chain[0];nocount=true}}
-    lines.push({slot:it.pid,use:pick?pick.pid:it.pid,dose:pick?pick.dose:Number(it.dose),cond:it.cond||'',sub:!!pick&&pick.pid!==it.pid,none:!pick,nocount,left:pick?st[pick.pid]:st[it.pid],partial:!!pick&&!nocount&&tracked&&(st[pick.pid]||0)<pick.dose*t-1e-6,untracked:!tracked})}
-  return {...pl,tanks:t,lines}}
-function recipeOf(S,ver){return S.recipe.find(r=>r.id===ver)||null}
-function itemsOn(S,f,day){const p=planOn(S,f,day);if(!p)return [];const r=recipeOf(S,p.ver);return (r&&r.mixes&&r.mixes[p.mix]||[])}
-function tanksOf(S,f){const c=cfg(S);return Number(c.tanks&&c.tanks[f])||0}
-function cfg(S){return S.cfg.find(x=>x.id==='main')||{tanks:{},safety:7,cycle:14,start:'2026-11-21'}}
-
-/* all pids a farm's current+future recipe could touch (primary + alts) */
-function pidsUsed(S,f,ver){const r=recipeOf(S,ver);const set=new Set();if(!r)return set;
-  for(const m of MIXES)for(const it of (r.mixes[m]||[])){set.add(it.pid);for(const a of it.alts||[])set.add(a.pid)}return set}
-
-/* one farm-day of spraying: mutates st (pid->base qty|undefined). returns shortages [{pid,amt(base of primary),slot}] */
-function sprayDay(S,f,day,st){const rec=recOn(S,f,day);
-  if(rec&&rec.t==='skip'&&!rec.makeup)return {short:[],used:{},skip:true};
-  if(rec&&rec.t==='spray'){const used={};for(const it of rec.items||[]){const q=Number(it.qty);if(!(q>0))continue;if(st[it.pid]!=null||q){st[it.pid]=(st[it.pid]||0)-q;used[it.pid]=(used[it.pid]||0)+q}}return {short:[],used,rec:true}}
-  const items=itemsOn(S,f,day);const t=tanksOf(S,f);const short=[];const used={};
-  for(const it of items){if(it.cond)continue;const P0=S.products.find(x=>x.id===it.pid);if(!P0||P0.track==='No'||!packBase(P0))continue;const dose=Number(it.dose)||0;if(!dose||!t)continue;let need=dose*t;
-    const chain=[{pid:it.pid,dose},...(it.alts||[]).map(a=>({pid:a.pid,dose:Number(a.dose)||dose}))];
-    for(const c of chain){if(need<=1e-9)break;const have=st[c.pid];if(!(have>0))continue;const want=need*c.dose/dose;const take=Math.min(have,want);st[c.pid]=have-take;used[c.pid]=(used[c.pid]||0)+take;need-=take*dose/c.dose}
-    if(need>1e-6)short.push({pid:it.pid,amt:need,slot:it.pid})}
-  return {short,used}}
-
-
-/* ---- drip additives (DripGo): cfg doc 'drip' = {start, items:{pid:{AD1,AD2,AD3}}, week:{0..6:[[slot1 pids],[slot2 pids]]}, slots:[..]}; ledger 'dripskip' {farm,date,pid} = not dripped */
-function dripCfg(S){return S.cfg.find(x=>x.id==='drip')||null}
-function dripOn(S,f,day){const c=dripCfg(S);if(!c||day<(c.start||'9999'))return [];const wd=new Date(day+'T00:00:00Z').getUTCDay();const slots=(c.week&&c.week[wd])||[];const out=[];
-  slots.forEach((L,si)=>{for(const pid of L||[]){const q=Number(c.items?.[pid]?.[f]);if(q>0)out.push({slot:si,pid,qty:q})}});return out}
-function dripSkipped(S,f,day,pid){return S.ledger.some(x=>x.t==='dripskip'&&!x.void&&x.farm===f&&x.date===day&&x.pid===pid)}
-function dripDay(S,f,day,st){const used={},short=[];for(const it of dripOn(S,f,day)){if(dripSkipped(S,f,day,it.pid))continue;const p=S.products.find(x=>x.id===it.pid);if(!p||p.track==='No'||!packBase(p))continue;
-    const have=st[it.pid];if(!(have>0)){short.push({pid:it.pid,amt:it.qty,slot:it.pid});continue}const take=Math.min(have,it.qty);st[it.pid]=have-take;used[it.pid]=take;if(it.qty-take>1e-6)short.push({pid:it.pid,amt:it.qty-take,slot:it.pid})}
-  return {used,short}}
-/* spray + drip for one farm-day */
-function dayUse(S,f,day,st){const a=sprayDay(S,f,day,st);const b=dripDay(S,f,day,st);const used={...(a.used||{})};for(const k in b.used)used[k]=(used[k]||0)+b.used[k];return {...a,used,short:[...(a.short||[]),...b.short]}}
-/* ledger entries (from cfg.start) sorted */
-function ledger(S){const st=cfg(S).start||'2026-11-21';return S.ledger.filter(x=>!x.void&&x.date>=st).sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:(a.at||'')<(b.at||'')?-1:1)}
-
-/* stock of every farm at END of `upto` day. Order per day: spraying first, then that day's records (counts = end-of-day). */
-function stockAt(S,upto,opts={}){const c=cfg(S);const start=c.start||'2026-11-21';const L=ledger(S).filter(x=>x.date<=upto);
-  const st={AD1:{},AD2:{},AD3:{}};const counted={AD1:{},AD2:{},AD3:{}};let li=0;
-  for(let d=start;d<=upto;d=addDays(d,1)){
-    const doSpray=(part)=>{for(const f of FARMS){if(d===start&&!recOn(S,f,d))continue;if(d===upto&&opts.last){if(opts.last==='none')continue;if(opts.last==='recorded'&&!recOn(S,f,d))continue}if(d===start)sprayDay(S,f,d,st[f]);else if(part==='drip')dripDay(S,f,d,st[f]);else if(part==='spray')sprayDay(S,f,d,st[f]);else dayUse(S,f,d,st[f])}};
-    /* start day: counts were taken before spraying, so records first, then that day's recorded spray */
-    /* counts flagged pre (counted before that day's spray): records up to the last pre-count go first, then spray, then the rest */
-    let preEnd=-1;for(let k=li;k<L.length&&L[k].date===d;k++)if(L[k].pre)preEnd=k;
-    const rec=x=>{let qv=x.qty;if(qv==null&&x.packs!=null){const pb=packAt(S.products.find(p=>p.id===x.pid),x.farm);if(pb)qv=Number(x.packs)*pb}if(qv==null)return;const q=Number(qv);if(!Number.isFinite(q))return;
-      if(x.t==='count'){st[x.farm][x.pid]=q;counted[x.farm][x.pid]=x.date}
-      else if(x.t==='dist'){st[x.farm][x.pid]=(st[x.farm][x.pid]||0)+q}
-      else if(x.t==='move'){st[x.from][x.pid]=(st[x.from][x.pid]||0)-q;st[x.to][x.pid]=(st[x.to][x.pid]||0)+q}};
-    /* pre-count day: drip (late morning) happens before the count, the evening spray after it */
-    if(d>start){if(preEnd>=0){doSpray('drip');while(li<=preEnd)rec(L[li++]);doSpray('spray')}else doSpray()}
-    while(li<L.length&&L[li].date===d)rec(L[li++]);
-    if(d===start)doSpray()}
-  return {st,counted}}
-
-/* pool (received, not yet distributed) per pid */
-function pool(S){const p={};for(const x of ledger(S)){if(x.t==='recv')p[x.pid]=(p[x.pid]||0)+Number(x.qty||0);if(x.t==='dist')p[x.pid]=(p[x.pid]||0)-Number(x.qty||0)}
-  for(const k in p)if(Math.abs(p[k])<1e-6)delete p[k];return p}
-
-/* forward projection from today: per farm, per pid, days until runs out; per slot, first short day */
-function project(S,days=60){const t=todayStr();const {st}=stockAt(S,t,{last:'recorded'});const out={};
-  for(const f of FARMS){const s={...st[f]};const runOut={};const slotShort={};
-    for(let i=0;i<=days;i++){const d=addDays(t,i);if(i===0&&recOn(S,f,d))continue;const before={...s};const r=dayUse(S,f,d,s);
-      for(const k in r.used)if(!(s[k]>1e-9)&&before[k]>1e-9&&runOut[k]==null)runOut[k]=i;
-      for(const sh of r.short)if(slotShort[sh.pid]==null)slotShort[sh.pid]=i}
-    out[f]={stock:st[f],runOut,slotShort}}
-  return out}
-
-function supplierOf(S,p){const id=p&&Array.isArray(p.shops)?p.shops[0]:null;return S.suppliers.find(s=>s.id===id)||null}
-function leadOf(S,p){const s=supplierOf(S,p);const n=Number(s&&s.leadDays);return Number.isFinite(n)&&n>0?n:3}
-
-/* purchase plan: H = cycle + safety days. returns {moves, buys:[{pid,packs,alloc,shortBase}], perFarm} */
-/* ordered-not-received POs, in base units of the slot they were bought for (it.for = original pid when a substitute was ordered) */
-function onOrder(S){const o={};const ratio=(orig,alt)=>{for(const r of S.recipe||[])for(const m of MIXES)for(const it of (r.mixes&&r.mixes[m])||[]){const ch=[{pid:it.pid,dose:Number(it.dose)},...(it.alts||[]).map(a=>({pid:a.pid,dose:Number(a.dose)||Number(it.dose)}))];const a=ch.find(c=>c.pid===orig),b=ch.find(c=>c.pid===alt);if(a&&b&&a.dose&&b.dose)return b.dose/a.dose}return 1};
-  for(const po of S.po||[]){if(po.status==='cancelled')continue;for(const it of po.items||[]){if(it.cancelled)continue;const p=S.products.find(x=>x.id===it.pid);const pb=packBase(p);const owe=Number(it.packs||0)-Number(it.recvPacks||0);if(!pb||!(owe>1e-6))continue;const k=it.for||it.pid;const q=owe*pb/(it.for?ratio(it.for,it.pid):1);o[k]=(o[k]||0)+q}}
-  return o}
-function buyPlan(S){const c=cfg(S);const H=(Number(c.cycle)||14)+(Number(c.safety)||7);const t=todayStr();const {st}=stockAt(S,t,{last:'recorded'});
-  const P=pool(S);const res={};const end={};
-  for(const f of FARMS){const s={...st[f]};const sh={};for(let i=0;i<H;i++){const d0=addDays(t,i);if(i===0&&recOn(S,f,d0))continue;const r=dayUse(S,f,d0,s);for(const x of r.short)sh[x.pid]=(sh[x.pid]||0)+x.amt}res[f]=sh;end[f]=s}
-  /* moves: cover a farm's short from another farm's leftover (same pid or an alt of the slot) */
-  const moves=[];const slotAlts={};for(const r of S.recipe)for(const m of MIXES)for(const it of (r.mixes&&r.mixes[m])||[])slotAlts[it.pid]=[{pid:it.pid,dose:Number(it.dose)},...(it.alts||[]).map(a=>({pid:a.pid,dose:Number(a.dose)}))];
-  for(const f of FARMS)for(const pid in res[f]){let need=res[f][pid];const chain=slotAlts[pid]||[{pid,dose:1}];const pd=chain[0].dose||1;
-    for(const g of FARMS){if(g===f||need<=1e-6)continue;for(const c of chain){const left=end[g][c.pid];const gUses=res[g][c.pid]>0;if(!(left>1e-6)||gUses)continue;
-      const p=S.products.find(x=>x.id===c.pid);const pb=packAt(p,f);const want=need*(c.dose||pd)/pd;let give=Math.min(left,want);const loose=p&&p.unit==='g';if(pb&&!loose){give=Math.floor(give/pb+1e-9)*pb;if(give<=0&&left>=pb)give=pb}else if(pb){give=Math.round(give/50)*50}if(give<=0)continue;give=Math.min(give,left);
-      end[g][c.pid]-=give;need-=give*pd/(c.dose||pd);moves.push({pid:c.pid,from:g,to:f,qty:give,forPid:pid})}}
-    res[f][pid]=Math.max(0,need)}
-  /* pool counts against shortage first */
-  const buys=[];const covered=[];const oo=onOrder(S);const pids=new Set();for(const f of FARMS)for(const k in res[f])if(res[f][k]>1e-6)pids.add(k);
-  for(const pid of pids){const p=S.products.find(x=>x.id===pid);const pb=packBase(p);let tot=FARMS.reduce((a,f)=>a+(res[f][pid]||0),0);const fromPool=Math.min(tot,Math.max(0,P[pid]||0));tot-=fromPool;const fromOrder=Math.min(tot,Math.max(0,oo[pid]||0));tot-=fromOrder;
-    const packs=pb?Math.ceil(tot/pb-1e-9):null;const alloc={};
-    if(packs){const base=FARMS.reduce((a,f)=>a+(res[f][pid]||0),0)||1;const q={};let sum=0;for(const f of FARMS){q[f]=packs*(res[f][pid]||0)/base;alloc[f]=Math.floor(q[f]);sum+=alloc[f]}
-      FARMS.slice().sort((a,b)=>(q[b]-alloc[b])-(q[a]-alloc[a])).slice(0,packs-sum).forEach(f=>alloc[f]++)}
-    const hm=homeOf(S,pid);if(hm&&packs){for(const f of FARMS)alloc[f]=0;alloc[hm]=packs}
-    if(tot<=1e-6&&fromOrder>0){covered.push({pid,fromPool,fromOrder});continue}
-    buys.push({pid,packs,alloc,shortBase:tot,fromPool,fromOrder,noPack:!pb})}
-  buys.sort((a,b)=>{const pa=S.products.find(x=>x.id===a.pid),pb2=S.products.find(x=>x.id===b.pid);return (pa?.name||'').localeCompare(pb2?.name||'')});
-  return {H,moves,buys,covered,short:res}}
-if(typeof module!=='undefined')module.exports={imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};
-</script><script>/* StoreGo v17 UI. Needs engine.js loaded first. */
+<script src="cropcare_engine.js?v=1"></script><script>/* StoreGo v18 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
-const APP_VERSION=17;
+const APP_VERSION=18;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan','audit'];
@@ -238,9 +103,8 @@ function plan(){return {pr:project(S,60),t:today()}}
 function useRate(f,pid){const t=today();let u=0;for(let i=0;i<3;i++)for(const it of itemsOn(S,f,addDays(t,i)))if(it.pid===pid&&!it.cond)u+=Number(it.dose)*tanksOf(S,f);return u/3}
 function usesSoon(f,pid){return useRate(f,pid)>0}
 function lastRawCount(f,pid){return S.ledger.filter(x=>x.t==='count'&&!x.void&&x.farm===f&&x.pid===pid&&x.packs!=null).sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:((a.at||'')<(b.at||'')?1:-1))[0]||null}
-function farmDays(pr,f,pid){const x=pr[f];const st=x.stock[pid];if(st==null){const rc=lastRawCount(f,pid);return rc?{cls:'amber',txt:'包装待补',raw:rc}:{cls:'',txt:'没点'}}const r=x.runOut[pid];
-  const p=P(pid);const lead=leadOf(S,p),safe=Number(cfg(S).safety)||7;
-  if(!(st>1e-9))return {cls:'red',txt:'没有'};if(r==null)return usesSoon(f,pid)?{cls:'green',txt:'撑 60 天以上'}:{cls:'',txt:'没在用'};return {cls:r<=lead?'red':r<=safe?'amber':'green',txt:`撑 ${r} 天`}}
+function farmDays(pr,f,pid){const x=pr[f];const st=x.stock[pid];if(st==null){const rc=lastRawCount(f,pid);return rc?{cls:'amber',txt:'包装待补',raw:rc}:{cls:'',txt:'没点'}}const di=daysInfo(S,pr,f,pid);const sub=di.hasSub&&di.eff!==di.own?`（连替代 ${daysTxt(di.eff)}）`:'';
+  if(!(st>1e-9))return {cls:di.hasSub&&di.level==='green'?'amber':di.hasSub?di.level:'red',txt:'没有'+sub};if(di.own==null)return di.uses||usesSoon(f,pid)?{cls:'green',txt:'撑 60 天以上'}:{cls:'',txt:'没在用'};return {cls:di.level,txt:`撑 ${di.own} 天${sub}`}}
 function sheet(html){const had=!!$('#modal').innerHTML;if(!had){sheet.y=scrollY;document.body.style.top=`-${sheet.y}px`;document.body.classList.add('lock')}$('#modal').innerHTML=`<div class="modal" data-act="close-bg"><div class="sheet">${html}</div></div>`}
 function closeSheet(){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';document.body.classList.remove('lock');document.body.style.top='';scrollTo(0,sheet.y||0)}
 function supName(id){const s=SUP(id);return s?s.name:'未指定供应商'}
@@ -248,14 +112,14 @@ function waLink(phone,text){let d=String(phone||'').split(/[,/]/)[0].replace(/\D
 
 /* ---------------- TODAY ---------------- */
 function vToday(){const {pr,t}=plan();const c=cfg(S);let red=[],amber=[];
-  for(const f of FARMS)for(const pid in pr[f].slotShort){const d=pr[f].slotShort[pid];const p=P(pid);const lead=leadOf(S,p);
-    const row={f,p,d,lead,sup:supName(p?.shops?.[0])};if(d<=lead)red.push(row);else if(d<=(Number(c.safety)||7))amber.push(row)}
+  for(const f of FARMS)for(const pid in pr[f].slotShort){const di=daysInfo(S,pr,f,pid);if(!di||di.eff==null)continue;const d=di.eff;const p=P(pid);const lead=di.lead;
+    const row={f,p,d,own:di.own,lead,sup:supName(p?.shops?.[0])};if(di.level==='red')red.push(row);else if(di.level==='amber')amber.push(row)}
   const mixOf=(f,pid)=>{const pl=planOn(S,f,t);const r=pl&&S.recipe.find(x=>x.id===pl.ver);if(!r)return [];return MIXES.filter(m=>(r.mixes[m]||[]).some(it=>it.pid===pid||(it.alts||[]).some(x=>x.pid===pid)))};
-  const grp=L=>{const m={};for(const r of L){const k=r.p?.id||r.f;(m[k]=m[k]||{...r,fs:[],mx:new Set()}).fs.push([r.f,r.d]);mixOf(r.f,k).forEach(x=>m[k].mx.add(x));m[k].d=Math.min(m[k].d,r.d)}return Object.values(m).sort((a,b)=>a.d-b.d)};
+  const grp=L=>{const m={};for(const r of L){const k=r.p?.id||r.f;(m[k]=m[k]||{...r,fs:[],mx:new Set()}).fs.push([r.f,r.d,r.own]);mixOf(r.f,k).forEach(x=>m[k].mx.add(x));m[k].d=Math.min(m[k].d,r.d)}return Object.values(m).sort((a,b)=>a.d-b.d)};
   red=grp(red);amber=grp(amber);
   const BP=buyPlan(S);BP.moves=[...poolMoves(BP,pr),...BP.moves];const mvHint=r=>{const L=BP.moves.filter(m=>m.forPid===r.p?.id&&r.fs.some(([f])=>f===m.to));return L.length?`<div class="tiny" style="color:var(--green);font-weight:750">${L.map(m=>`可从 ${m.from} 调 ${qtyText(P(m.pid),m.qty)}${m.pid!==m.forPid?' '+h(P(m.pid)?.name):''} 给 ${m.to}`).join(' · ')}</div>`:''};
   const altHint=r=>{const out=[];const seen=new Set();for(const [f] of r.fs){const pl=planOn(S,f,t);const rc=pl&&S.recipe.find(x=>x.id===pl.ver);if(!rc)continue;for(const m of MIXES)for(const it of rc.mixes[m]||[]){if(it.pid!==r.p?.id)continue;for(const al of it.alts||[]){const k=f+al.pid;if(seen.has(k))continue;seen.add(k);const ap=P(al.pid);const q=pr[f].stock[al.pid];out.push(`${f} 替代用 ${h(ap?.name||al.pid)}：剩 ${q>0?qtyText(ap,q)+'（'+amtTxt(q,unitOf(ap))+'）':'0'}`)}}}return out.length?`<div class="tiny" style="color:var(--blue);font-weight:750">${out.join('<br>')}</div>`:''};
-  const alert=(L,cls)=>L.map(r=>`<div><div class="grow"><b>${h(r.p?.name||r.pid)}</b> ${[...r.mx].sort().map(x=>`<span class="mixtag" style="font-size:11px">Mix ${x}</span>`).join(' ')}<div class="tiny">${r.fs.map(([f,d])=>`${f} ${d===0?'今天就':d===1?'明天':d+' 天后'}不够`).join(' · ')}</div><div class="tiny">${h(r.sup)} 要 ${r.lead} 天到</div>${altHint(r)}${mvHint(r)}</div><span class="badge ${cls}">${r.d===0?'今天':r.d+' 天'}</span></div>`).join('');
+  const alert=(L,cls)=>L.map(r=>`<div><div class="grow"><b>${h(r.p?.name||r.pid)}</b> ${[...r.mx].sort().map(x=>`<span class="mixtag" style="font-size:11px">Mix ${x}</span>`).join(' ')}<div class="tiny">${r.fs.map(([f,d,o])=>`${f} 撑 ${daysTxt(o??d)}${o!=null&&o!==d?`（连替代 ${daysTxt(d)}）`:''}`).join(' · ')}</div><div class="tiny">${h(r.sup)} 要 ${r.lead} 天到</div>${altHint(r)}${mvHint(r)}</div><span class="badge ${cls}">${r.d===0?'今天':r.d+' 天'}</span></div>`).join('');
   /* today's mix */
   const {st}=stockAt(S,t,{last:'none'});
   const mix=FARMS.map(f=>{const pl=planOn(S,f,t);if(!pl)return `<div><b>${f}</b><span class="tiny">还没设定配方</span></div>`;const s={...st[f]};const r=sprayDay(S,f,t,s);
@@ -311,7 +175,7 @@ async function histVoid(lid,pid){const x=S.ledger.find(v=>v.id===lid);if(!x)retu
 function sheetDrug(id){const p=P(id);const {pr}=plan();const sup=SUP(p.shops?.[0]);
   const last=f=>{const L=S.ledger.filter(x=>x.t==='count'&&x.farm===f&&x.pid===id).sort((a,b)=>a.date<b.date?1:-1);return L[0]};
   sheet(`<div class="row top">${pic(p)}<div class="grow"><h2>${h(p.name)}</h2><div class="tiny">${h(p.target||'')}</div><div style="margin-top:4px">${kindBadge(p.kind)} <span class="badge grey">${h(packLabel(p))}</span></div></div></div>
-  ${p.ai?`<p class="tiny">有效成分：${h(p.ai)} ${p.group?'· '+h(p.group):''}</p>`:''}<p class="tiny">供应商：${h(sup?.name||'未指定')} · ${leadOf(S,p)} 天到</p>${p.home&&p.sub?`<p class="tiny" style="color:var(--blue);font-weight:700">${h(p.home)} 放${h(packWord(p))}（${h(packLabel(p))}）；别的园用 ${h(p.sub.size)} ${h(p.sub.unit)} ${h(p.sub.word||'小桶')}去 ${h(p.home)} 装。装了按「调货」记几${h(p.sub.word||'小桶')}。</p>${(()=>{const tot=FARMS.reduce((a,f)=>a+(pr[f].stock[id]||0),0);const rate=FARMS.reduce((a,f)=>a+useRate(f,id),0);return rate>0?`<p class="tiny"><b>三园加起来还有 ${fmt(tot/1000)} L，照现在用量还能撑约 ${Math.floor(tot/rate)} 天</b>（${h(p.home)} ${h(packWord(p))}用完就要买新的）</p>`:''})()}`:''}
+  ${p.ai?`<p class="tiny">有效成分：${h(p.ai)} ${p.group?'· '+h(p.group):''}</p>`:''}<p class="tiny">供应商：${h(sup?.name||'未指定')} · ${leadOf(S,p)} 天到</p>${p.home&&p.sub?`<p class="tiny" style="color:var(--blue);font-weight:700">${h(p.home)} 放${h(packWord(p))}（${h(packLabel(p))}）；别的园用 ${h(p.sub.size)} ${h(p.sub.unit)} ${h(p.sub.word||'小桶')}去 ${h(p.home)} 装。装了按「调货」记几${h(p.sub.word||'小桶')}。</p>${(()=>{const tot=FARMS.reduce((a,f)=>a+(pr[f].stock[id]||0),0);const ds=FARMS.map(f=>[f,daysInfo(S,pr,f,id)]).filter(([f,d])=>d&&d.uses);const first=ds.sort((a,b)=>(a[1].own??999)-(b[1].own??999))[0];return first?`<p class="tiny"><b>三园加起来还有 ${fmt(tot/1000)} L，最早不够的是 ${first[0]}：撑 ${daysTxt(first[1].own)}</b>（${h(p.home)} ${h(packWord(p))}用完就要买新的）</p>`:''})()}`:''}
   <table class="t" style="margin-top:8px"><tr><th>园</th><th class="n">现在</th><th>还能撑</th><th>上次点算</th></tr>${(pool(S)[id]||0)>0?`<tr><td>仓库</td><td class="n">${qtyText(p,pool(S)[id])}</td><td><span class="f" style="background:var(--sky);color:var(--blue)">待分货</span></td><td>—</td></tr>`:''}${FARMS.map(f=>{const st=pr[f].stock[id];const d=farmDays(pr,f,id);const lc=last(f);return `<tr><td>${f}</td><td class="n">${st==null?'—':qtyText(p,st)}</td><td><span class="f ${d.cls}">${d.txt}</span></td><td>${lc?dd(lc.date)+' · '+fmt(lc.packs)+' '+packWordAt(p,f):'—'}</td></tr>`}).join('')}</table>
   ${subsBlock(id,pr)}
   ${histBlock(id)}
@@ -338,14 +202,18 @@ async function saveMove(){const m=sheetMove.state;const p=P(m.id);const n=Number
 /* ---------------- BUY ---------------- */
 function poTotal(po){return (po.items||[]).filter(it=>!it.cancelled).reduce((a,it)=>a+(Number(it.price)||0)*(Number(it.recvPacks??it.packs)||0),0)}
 function orderText(sup,lines){return `老板你好，Azura Delta 要订：\n${lines.map((l,i)=>`${i+1}. ${l.name}（${l.pack}）× ${l.packs} ${l.word}`).join('\n')}\n请回覆几时可以送到，谢谢。`}
-function poolMoves(r,pr){const P0=pool(S);const out=[];for(const pid in P0){let left=P0[pid];if(!(left>0))continue;const p=P(pid);const pb=packBase(p)||1;
-    const fs=FARMS.map(f=>({f,need:(r.short[f]||{})[pid]||0,d:pr[f].slotShort[pid]??999})).filter(x=>x.need>0).sort((x,y)=>x.d-y.d);
-    for(const x of fs){if(!(left>0))break;let give=Math.min(left,Math.ceil(x.need/pb)*pb);if(give<=0)continue;left-=give;out.push({pid,from:'仓库',to:x.f,qty:give,forPid:pid,pool:true})}}return out}
+function poolMoves(r,pr){const P0=pool(S);const out=[];for(const pid in P0){const tot=P0[pid];if(!(tot>0))continue;const p=P(pid);const pb=packBase(p)||1;const packs=Math.floor(tot/pb+1e-9);if(!packs)continue;
+    /* warehouse goes first to the farm that runs short first; same day → bigger shortage; not enough for all → share by shortage */
+    const fs=FARMS.map(f=>({f,need:(r.short[f]||{})[pid]||0,d:(pr[f]?daysInfo(S,pr,f,pid)?.eff:null)??999})).filter(x=>x.need>0).sort((a,b)=>a.d-b.d||b.need-a.need);if(!fs.length)continue;
+    const want=fs.map(x=>Math.ceil(x.need/pb-1e-9));const tw=want.reduce((a,b)=>a+b,0);let give;
+    if(packs>=tw)give=want;else{const tn=fs.reduce((a,x)=>a+x.need,0);const q=fs.map(x=>packs*x.need/tn);give=q.map(v=>Math.floor(v));let rest=packs-give.reduce((a,b)=>a+b,0);
+      const ord=fs.map((x,i)=>i).sort((i,j)=>((q[j]-give[j])-(q[i]-give[i]))||(fs[i].d-fs[j].d));for(const i of ord){if(rest<=0)break;if(give[i]<want[i]){give[i]++;rest--}}}
+    fs.forEach((x,i)=>{if(give[i]>0)out.push({pid,from:'仓库',to:x.f,qty:give[i]*pb,forPid:pid,pool:true})})}return out}
 const mvKey=m=>[m.pid,m.from,m.to,m.forPid||m.pid].join('|');
-const mvDays=(m,pr)=>{const x=pr[m.to];if(!x)return null;const a=x.slotShort?.[m.forPid],b=x.runOut?.[m.forPid];return a==null?b:b==null?a:Math.min(a,b)};
+const mvDays=(m,pr)=>{const di=pr[m.to]?daysInfo(S,pr,m.to,m.forPid):null;return di?di.eff:null};
 function splitMoves(r,pr){const SAFE=Number(cfg(S).safety)||7;const all=[...poolMoves(r,pr),...r.moves.filter(m=>!m.pool)].filter(m=>{const pb=packAt(P(m.pid),m.to)||packBase(P(m.pid));return !(pb&&m.qty<pb*0.1)});
-  const now=[],later=[];for(const m of all){const d=mvDays(m,pr);if(m.pool||(d!=null&&d<=SAFE))now.push(m);else later.push({...m,d})}return {now,later,SAFE}}
-function movesCard(r,pr,today){const {now}=splitMoves(r,pr);r.moves=now;if(!now.length)return '';const urg=m=>{const d=pr[m.to]?.slotShort?.[m.forPid];return d!=null&&d<=leadOf(S,P(m.forPid))};
+  const now=[],later=[];for(const m of all){const d=mvDays(m,pr);if(d!=null&&d<=SAFE)now.push(m);else later.push({...m,d})}return {now,later,SAFE}}
+function movesCard(r,pr,today){const {now}=splitMoves(r,pr);r.moves=now;if(!now.length)return '';const urg=m=>{const di=pr[m.to]?daysInfo(S,pr,m.to,m.forPid):null;return !!di&&di.level==='red'};
   const L=now.map((m,i)=>({m,i,u:urg(m)})).sort((x,y)=>y.u-x.u);
   return `<div class="card amber"><h2>先调货：别园或仓库</h2><p class="tiny">7 天内会用完，或仓库有货等分。叫工人调好之后，按「调好了，记下来」，两园的库存才会跟着变。</p><div class="list" style="margin-top:6px">${L.map(({m,i,u})=>{const p=P(m.pid);return `<div><div class="grow"><b>${h(p.name)}</b> ${u?'<span class="badge red">急</span>':''}<div class="tiny">${m.from} → ${m.to} · ${qtyText(p,m.qty)}${m.forPid!==m.pid?' · 顶 '+h(P(m.forPid)?.name||''):''}</div></div><button class="btn s sm neededit" data-act="move-done" data-k="${h(mvKey(m))}">调好了，记下来</button></div>`}).join('')}</div></div>`}
 function laterCard(r,pr){const {later,SAFE}=splitMoves(r,pr);if(!later.length)return '';
@@ -383,12 +251,14 @@ async function swapSave(pid){const st=sheetSwap.st;const sel=$('#swother')?.valu
 
 function buyPlanView(){const r=buyPlan(S);const {pr}=plan();const c=cfg(S);
   if(!draft||draft.key!==JSON.stringify(r.buys.map(b=>[b.pid,b.packs]))){draft={key:JSON.stringify(r.buys.map(b=>[b.pid,b.packs])),lines:{}};for(const b of r.buys){const to=OVR[b.pid]?.to;let n=b.packs||0,al={...b.alloc};if(to&&to!==b.pid&&n){const m=swapPacks(b,to);const a2={};let sum=0;for(const f of FARMS){a2[f]=Math.floor(m*(al[f]||0)/n);sum+=a2[f]}FARMS.slice().sort((x,y)=>(al[y]||0)-(al[x]||0)).slice(0,m-sum).forEach(f=>a2[f]++);n=m;al=a2}draft.lines[b.pid]={packs:n,alloc:al}}}
-  const urgent=pid=>FARMS.some(f=>{const d=pr[f].slotShort[pid];return d!=null&&d<=leadOf(S,P(pid))});
+  const urgent=pid=>FARMS.some(f=>daysInfo(S,pr,f,pid)?.level==='red');const H=(Number(c.cycle)||14)+(Number(c.safety)||7);
+  const why=b=>{const p=P(b.pid);const X=(b.shortBase||0)+(b.fromPool||0)+(b.fromOrder||0);const now=FARMS.map(f=>{const di=daysInfo(S,pr,f,b.pid);return di&&di.uses?`${f} 撑 ${daysTxt(di.own)}`:null}).filter(Boolean).join(' · ');
+    return `<div class="tiny" style="color:var(--blue)">算法：${H} 天内三园不够 ${qtyText(p,X)}${b.fromPool>0||b.fromOrder>0?`${b.fromPool>0?' − 仓库 '+qtyText(p,b.fromPool):''}${b.fromOrder>0?' − 已订 '+qtyText(p,b.fromOrder):''} = ${qtyText(p,b.shortBase||0)}`:''} → 买 ${fmt(b.packs||0)} ${packWord(p)}${now?'<br>现在：'+now:''}</div>`};
 
   const groups={};for(const b of r.buys){const sid=effSup(b);(groups[sid]=groups[sid]||[]).push(b)}
   const gh=Object.entries(groups).map(([sid,L])=>{const sup=SUP(sid);return `<div class="card"><div class="row"><h2 class="grow">${h(sup?.name||'未指定供应商')}</h2><span class="tiny">${sup?(Number(sup.leadDays)||3)+' 天到':''}</span></div><div class="list" style="margin-top:6px">${L.map(b=>{const p=P(effPid(b));const orig=P(b.pid);const sw=effPid(b)!==b.pid;const d=draft.lines[b.pid];
     return `<div><div class="grow"><b>${h(p.name)}</b> ${urgent(b.pid)?'<span class="badge red">急</span>':''} <button class="btn sm neededit" style="padding:2px 10px;min-height:0" data-act="swap" data-id="${h(b.pid)}">换</button>${sw?`<div class="tiny" style="color:var(--amber);font-weight:750">顶替 ${h(orig?.name)}</div>`:''}${OVR[b.pid]?.sup?`<div class="tiny" style="color:var(--amber);font-weight:750">这次改跟 ${h(SUP(OVR[b.pid].sup)?.name||'未指定')} 买</div>`:''}<div class="tiny">${h(packLabel(p))}${b.fromPool>0?' · 先用待分货 '+qtyText(p,b.fromPool):''}${b.fromOrder>0?' · 已订 '+ordTxt(b.pid)+'（等收货）':''}${(sw?!packBase(p):b.noPack)?' · 包装待补，算不出瓶数':''}</div>
-    <div class="tiny">分园：${FARMS.map(f=>`${f} <b>${d.alloc[f]||0}</b>`).join(' · ')}</div></div><div class="stepper neededit"><button data-act="qty" data-id="${h(b.pid)}" data-d="-1">−</button><b style="min-width:26px;text-align:center">${d.packs}</b><button data-act="qty" data-id="${h(b.pid)}" data-d="1">＋</button></div></div>`}).join('')}</div>
+    <div class="tiny">分园：${FARMS.map(f=>`${f} <b>${d.alloc[f]||0}</b>`).join(' · ')}</div>${why(b)}</div><div class="stepper neededit"><button data-act="qty" data-id="${h(b.pid)}" data-d="-1">−</button><b style="min-width:26px;text-align:center">${d.packs}</b><button data-act="qty" data-id="${h(b.pid)}" data-d="1">＋</button></div></div>`}).join('')}</div>
     <button class="btn p full neededit" style="margin-top:8px" data-act="make-po" data-sup="${h(sid)}">下单给 ${h(sup?.name||'这家')} →</button></div>`}).join('');
   return `<p class="tiny">买 ${r.H} 天份（${c.cycle||14} 天用＋${c.safety||7} 天安全）− 现在库存 · 下次采购 ${dd(c.nextBuy)}</p>
   ${movesCard(r,pr,false)}
