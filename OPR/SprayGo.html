@@ -469,13 +469,14 @@ function dxSolution(x,record){
  ${record?`<button class="btn p full neededit" data-dx="sol-edit" data-id="${h(record.id)}">记录措施 / 用药核对 / 复查</button>`:'<button class="btn p full neededit" data-dx="rec" data-id="'+h(x.id)+'">先记录现场发现，再安排解决方案</button>'}
  </div>`;}
 function sheetSol(id){
+ if(!ME.edit)throw Error('此账号没有记录处理方案的权限');
  const f=S.finding.find(v=>v.id===id&&!v.void);if(!f)return toast('⚠ 找不到发现记录');
  const x=DXP(f.issue),sol=f.solution||{},stage=sol.stage||'待处理';
  const opts=['待处理','已执行现场措施','待药物核对','已处理待复查','复查完成'];
  const label=ME.owner&&f.status==='已确认'&&x&&!DX_NO_AUTO_DRUG.has(x.id)&&!x.status;
  const candidates=label?dxCandidates(x):[];
  sheet(`<h2>解决方案 · ${h(f.farm)} · ${h(f.loc||'未填位置')}</h2><p class="tiny">发现：${h(x?.t||f.issueText||'待确认')} · ${h(f.status)}。不会自动改变喷药配方、剂量、库存或工资。</p>
- ${x?dxSolution(x,null):'<p class="tiny">尚未选择问题；先确认诊断。</p>'}
+ ${x?`<div class="card green"><b>当前建议：</b>${h(DX_SOL[x.id]?.[1]||x.a)}</div>`:'<p class="tiny">尚未选择问题；先确认诊断。</p>'}
  <label class="l">处理进度</label><select id="sol-stage" class="txt">${opts.map(o=>`<option value="${o}" ${o===stage?'selected':''}>${o}</option>`).join('')}</select>
  <label class="l">现场处理／复查记录</label><textarea id="sol-note" class="txt" placeholder="例如：已清理受蛀果 5 个，复查 10 株；未喷药。">${h(sol.note||'')}</textarea>
  <label class="l">下次复查日期</label><input type="date" class="txt" id="sol-date" value="${h(sol.recheckDate||'')}">
@@ -487,6 +488,7 @@ function sheetSol(id){
  <div class="row" style="margin-top:14px"><button class="btn p grow" data-dx="sol-save" data-id="${h(f.id)}">保存处理进度</button><button class="btn" data-act="close">取消</button></div>`);
 }
 async function saveSol(id){
+ if(!ME.edit)throw Error('此账号没有保存处理方案的权限');
  const f=S.finding.find(v=>v.id===id&&!v.void);if(!f)throw Error('记录已不存在');
  const stage=$('#sol-stage').value,note=$('#sol-note').value.trim(),recheckDate=$('#sol-date').value;
  const prev=f.solution||{};let approval={};
@@ -494,10 +496,11 @@ async function saveSol(id){
  if(p&&p.value){
    if(!ME.owner||f.status!=='已确认'||DX_NO_AUTO_DRUG.has(f.issue))throw Error('尚未满足 Owner 审批条件');
    const regNo=$('#sol-reg').value.trim(),phi=$('#sol-phi').value,verified=$('#sol-verify').checked;
-   if(!regNo||phi===''||!(Number(phi)>=0)||!Number.isInteger(Number(phi))||!verified)throw Error('请核对并填写登记号、PHI，勾选实际标签核验');
+   const unchanged=p.value===prev.productId&&regNo===prev.regNo&&Number(phi)===Number(prev.phiDays)&&!!prev.approvedBy;
+   if(!unchanged&&(!regNo||phi===''||!(Number(phi)>=0)||!Number.isInteger(Number(phi))||!verified))throw Error('请核对并填写登记号、PHI，勾选实际标签核验');
    if(!dxCandidates(DXP(f.issue)).some(x=>x.id===p.value))throw Error('候选药品已变化，请重新核查');
-   approval={productId:p.value,regNo,phiDays:Number(phi),approvedBy:ME.name,approvedAt:nowIso(),approvalNote:'由 Owner 声明确认标签，未自动创建喷药计划'};
- }else if(prev.productId){approval={productId:prev.productId,regNo:prev.regNo,phiDays:prev.phiDays,approvedBy:prev.approvedBy,approvedAt:prev.approvedAt,approvalNote:prev.approvalNote}}
+   approval=unchanged?{productId:prev.productId,regNo:prev.regNo,phiDays:prev.phiDays,approvedBy:prev.approvedBy,approvedAt:prev.approvedAt,approvalNote:prev.approvalNote}:{productId:p.value,regNo,phiDays:Number(phi),approvedBy:ME.name,approvedAt:nowIso(),approvalNote:'由 Owner 声明确认标签，未自动创建喷药计划'};
+ }else if(!p&&prev.productId&&f.status==='已确认'){approval={productId:prev.productId,regNo:prev.regNo,phiDays:prev.phiDays,approvedBy:prev.approvedBy,approvedAt:prev.approvedAt,approvalNote:prev.approvalNote}}
  if(stage==='复查完成'&&!note)throw Error('复查完成必须填写观察结果');
  await put('finding',{...f,solution:{...approval,stage,note,recheckDate,updatedAt:nowIso(),updatedBy:ME.name}});
  closeSheet();sub.dx='log';tab='dict';toast('处理方案进度已保存（未自动开药）');render();
@@ -563,7 +566,7 @@ document.addEventListener('click',async e=>{const zm=e.target.closest('[data-dxz
   try{switch(act){case 'open':sheetDx(a.dataset.id);break;case 'case':await sheetCase(Number(a.dataset.n));break;case 'rec':sheetRec(a.dataset.id||'');break;case 'rsave':await recSave(a);break;
     case 'zbig':document.getElementById('dxz').classList.toggle('big');break;case 'zclose':{const z=document.getElementById('dxz');z.hidden=true;z.innerHTML='';break}
     case 'sol-edit':sheetSol(a.dataset.id);break;case 'sol-save':await saveSol(a.dataset.id);break;case 'fphoto':await fPhoto(a.dataset.id);break;
-    case 'fconf':case 'funconf':{const x=S.finding.find(v=>v.id===a.dataset.id);await put('finding',{...x,status:act==='fconf'?'已确认':'待确认',confBy:ME.name,confAt:nowIso()});toast('已改');render();break}
+    case 'fconf':case 'funconf':{const x=S.finding.find(v=>v.id===a.dataset.id);await put('finding',{...x,status:act==='fconf'?'已确认':'待确认',solution:act==='funconf'&&x.solution?{...x.solution,productId:null,approvedBy:null,approvedAt:null,approvalNote:'诊断改回待确认，已撤回原药物审批'}:x.solution,confBy:ME.name,confAt:nowIso()});toast('已改');render();break}
     case 'fdel':{const x=S.finding.find(v=>v.id===a.dataset.id);if(!confirm('撤回这条发现记录？'))return;await put('finding',{...x,void:true,voidBy:ME.name,voidAt:nowIso()});toast('已撤回');render();break}}}
   catch(x){console.error(x);toast('⚠ '+(x.message||x))}});
 
