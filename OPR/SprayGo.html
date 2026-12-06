@@ -396,7 +396,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .tagai{position:absolute;left:6px;top:6px;background:rgba(0,0,0,.62);color:#fff;font-size:10.5px;font-weight:800;border-radius:6px;padding:2px 6px}.tagreal{background:#7c2d12}.phw{position:relative;flex:1;min-width:0}
 .dxz{position:fixed;inset:0;background:#000;z-index:99;display:flex;flex-direction:column}.dxz[hidden]{display:none}.dxz .zi{flex:1;overflow:auto;display:flex;align-items:center;justify-content:center;touch-action:pinch-zoom}.dxz img{max-width:none;width:100%;height:auto}.dxz.big img{width:220%}.dxz .zb{display:flex;gap:8px;padding:10px;background:#111;justify-content:space-between;align-items:center;color:#fff;font-size:13px}
 .cs{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}@media(min-width:760px){.cs{grid-template-columns:repeat(4,1fr)}}.cs .it{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;cursor:pointer}.cs .it .im{aspect-ratio:9/12;background:#e5e7eb;position:relative}.cs .it img{width:100%;height:100%;object-fit:cover}.cs .it .n{position:absolute;left:6px;top:6px;background:#111;color:#fff;border-radius:6px;font-weight:900;padding:1px 7px;font-size:12px}.cs .it .tx{padding:6px 8px;font-size:12.5px;line-height:1.35}
-.fr{display:flex;gap:10px;align-items:flex-start}.fr .th{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#eee;flex:none}
+.dxsolution{background:#fff;border:1px solid #cddfd0;border-radius:14px;padding:12px;margin:8px 0}.dxsolution h3{font-size:18px;margin:2px 0 10px;color:#176448}.dx-step{border:1px solid #e2ebe4;border-radius:11px;padding:11px 12px;margin:9px 0;background:#fcfefc}.dx-step>b{display:block;color:#176448;margin-bottom:4px}.dx-step .tiny{line-height:1.5}.dx-med{border-top:1px solid #e9eee9;padding:8px 2px;margin-top:7px}.dxsolution .btn{white-space:normal;text-align:center}.fr{display:flex;gap:10px;align-items:flex-start}.fr .th{width:64px;height:64px;border-radius:8px;object-fit:cover;background:#eee;flex:none}
 </style>`);
 let DXC=null;/* case thumbs cache {n:dataURL} */const DXF={};/* full images cache */
 async function dxThumbs(){if(DXC)return DXC;DXC={};if(MOCK){for(const c of CASES)DXC[c.n]=(MOCK.dximg||{})['t'+c.n]||'';return DXC}
@@ -407,7 +407,7 @@ function dxCard(x){const [pc,pl]=PRI[x.pri]||PRI['橙'];return `<article class="
   <div class="row wrapf" style="gap:6px"><span class="badge ${pc}">${pl}</span><span class="badge grey">${h(x.ty)}</span>${x.status?`<span class="badge amber">${h(x.status)}</span>`:''}${x.cases.length?`<span class="badge blue">实拍案例 ${x.cases.length}</span>`:''}</div>
   <h3>${h(x.t)}</h3>
   <div class="f"><b>先看哪里</b>${h(x.look)}</div><div class="f"><b>关键特征</b>${h(x.key)}</div><div class="f"><b>第一眼判断</b>${h(x.judge)}</div><div class="f"><b>怎么确认</b>${h(x.confirm)}</div>
-  <div class="dxdo"><b>怎么做</b>${h(x.a)}</div>
+  <div class="dxdo"><b>怎么做</b>${h(x.a)}</div><div class="tiny"><b>解决方案：</b>现场措施、用药核对、复查追踪</div>
   <button class="btn s" data-dx="open" data-id="${x.id}">打开整张卡 · 用药参考 · 记录</button></div></article>`}
 function dxFilter(L){const q=(sub.dxq||'').trim();return q?L.filter(x=>[x.t,x.ty,x.look,x.key,x.judge,x.confirm,x.a].join(' ').includes(q)):L}
 function vDx(){const s=sub.dx||'home';const back=`<button class="btn sm" data-sub="dx" data-v="home">← 发现问题</button>`;
@@ -422,7 +422,7 @@ function vDx(){const s=sub.dx||'home';const back=`<button class="btn sm" data-su
       <button data-sub="dx" data-v="cases" class="wide"><b>⑤ 📸 真实巡园案例</b><span class="tiny">21 张园里实拍 · 每张有初判和要补查的</span></button>
       <button data-sub="dx" data-v="log" class="wide"><b>📝 发现记录</b><span class="tiny">${nF?nF+' 条待确认':'还没有待确认的'}</span></button>
     </div>${(sub.dxq||'').trim()?`<h2 style="margin-top:14px">搜「${h(sub.dxq)}」</h2><div class="dxgrid">${dxFilter(DX).map(dxCard).join('')||'<div class="empty">找不到</div>'}</div>`:''}`}
-  if(s==='guide')return `${back}<h1 style="margin-top:8px">日常观察标准</h1><div class="card"><b>每天必拍 6 张</b><div class="tiny" style="margin-top:4px">整株 · 嫩叶正面 · 叶背 · 花 · 幼果／果 · 茎与节位。同一株多拍几张；看不清楚就标「待确认」，不要猜。</div></div>
+  if(s==='guide')return `${back}<h1 style="margin-top:8px">日常观察标准 · 巡园 SOP</h1><div class="card"><b>每天必拍 6 张</b><div class="tiny" style="margin-top:4px">整株 · 嫩叶正面 · 叶背 · 花 · 幼果／果 · 茎与节位。同一株多拍几张；看不清楚就标「待确认」，不要猜。</div></div>
     <div class="card"><b>先分 3 大类</b><div class="tiny" style="margin-top:4px">看得到虫或虫粪 → 虫害；斑点、霉、烂 → 病害；整批一样、喷药后出现、茸毛反光 → 容易混淆。</div></div>
     <div class="card"><b>这些马上报</b><div class="tiny" style="margin-top:4px">茎部受损、整株突然萎、叶片花叶黄化、嫩叶卷曲、果实异常、叶背可疑虫或卵。</div></div>
     <div class="card" style="padding:6px"><div class="phw"><img src="${DX_IMG}guide.jpg" style="width:100%;border-radius:10px;cursor:zoom-in" data-dxzoom="${DX_IMG}guide.jpg" data-cap="日常观察标准 · 示意图"><span class="tagai">示意图</span></div></div>`;
@@ -434,8 +434,8 @@ function vDx(){const s=sub.dx||'home';const back=`<button class="btn sm" data-su
   return back}
 function dxLog(){const L=(S.finding||[]).filter(x=>!x.void).sort((a,b)=>(a.at||'')<(b.at||'')?1:-1).slice(0,60);if(!L.length)return '<div class="empty" style="margin-top:10px">还没有记录</div>';
   return `<div class="list" style="margin-top:10px">${L.map(x=>{const p=DXP(x.issue);return `<div class="fr"><div class="grow"><b>${h(x.farm)} · ${h(x.loc||'')}</b> <span class="badge ${x.status==='已确认'?'green':'amber'}">${h(x.status)}</span>${x.sev?` <span class="badge grey">${h(x.sev)}</span>`:''}
-    <div class="tiny">疑似：${h(p?.t||x.issueText||'未选')}${x.hit?` · ${h(x.hit)}`:''}</div><div class="tiny">拍：${h((x.shotAt||'').replace('T',' ').slice(5,16))} · ${h(x.by)} 记</div>${x.note?`<div class="tiny">${h(x.note)}</div>`:''}
-    <div class="row wrapf" style="gap:6px;margin-top:4px">${(x.photos||[]).length?`<button class="btn sm" data-dx="fphoto" data-id="${h(x.id)}">看照片 ${x.photos.length}</button>`:''}${x.status!=='已确认'?`<button class="btn sm s neededit" data-dx="fconf" data-id="${h(x.id)}">改成已确认</button>`:`<button class="btn sm neededit" data-dx="funconf" data-id="${h(x.id)}">改回待确认</button>`}${p?`<button class="btn sm" data-dx="open" data-id="${p.id}">看卡</button>`:''}<button class="btn sm w neededit" data-dx="fdel" data-id="${h(x.id)}">撤回</button></div></div></div>`}).join('')}</div>`}
+    <div class="tiny">疑似：${h(p?.t||x.issueText||'未选')}${x.hit?` · ${h(x.hit)}`:''}</div><div class="tiny">拍：${h((x.shotAt||'').replace('T',' ').slice(5,16))} · ${h(x.by)} 记</div>${x.note?`<div class="tiny">${h(x.note)}</div>`:''}${x.solution?`<div class="tiny"><b>处理：</b>${h(x.solution.stage||'待处理')}${x.solution.recheckDate?' · 复查 '+h(x.solution.recheckDate):''}${x.solution.productId?' · Owner 已核验候选药':''}</div>`:''}
+    <div class="row wrapf" style="gap:6px;margin-top:4px">${(x.photos||[]).length?`<button class="btn sm" data-dx="fphoto" data-id="${h(x.id)}">看照片 ${x.photos.length}</button>`:''}${x.status!=='已确认'?`<button class="btn sm s neededit" data-dx="fconf" data-id="${h(x.id)}">改成已确认</button>`:`<button class="btn sm neededit" data-dx="funconf" data-id="${h(x.id)}">改回待确认</button>`}${p?`<button class="btn sm" data-dx="open" data-id="${p.id}">看卡</button><button class="btn sm s neededit" data-dx="sol-edit" data-id="${h(x.id)}">解决方案</button>`:''}<button class="btn sm w neededit" data-dx="fdel" data-id="${h(x.id)}">撤回</button></div></div></div>`}).join('')}</div>`}
 /* 用药参考：只列你仓库里「杀什么」写到这个问题的药；不是处方 */
 function dxDrugs(x){if(!x.kw.length)return '<p class="tiny">这个不是靠喷药解决的问题，先查原因。</p>';const stock=before(todayStr());
   const L=S.products.filter(p=>p.active!==false&&x.kw.some(k=>String(p.target||'').includes(k))&&!String(p.target||'').includes('不放进喷药桶')).map(p=>{const pb=packBase(p);const tot=FARMS.reduce((a,f)=>a+(stock[f][p.id]>0?stock[f][p.id]:0),0);return {p,pb,tot,g:grpOf(p)}}).sort((a,b)=>((b.tot>0)-(a.tot>0))||a.g.localeCompare(b.g));
@@ -502,7 +502,7 @@ function sheetDx(id){const x=DXP(id);if(!x)return;const [pc,pl]=PRI[x.pri]||PRI[
   <label class="l">先看哪里</label><div>${h(x.look)}</div><label class="l">关键特征</label><div>${h(x.key)}</div><label class="l">第一眼判断</label><div>${h(x.judge)}</div><label class="l">怎么确认</label><div>${h(x.confirm)}</div>
   <label class="l" style="font-size:16px;color:var(--green)">怎么做</label>
   <div class="dxdo" style="margin:4px 0"><b>A · 立即措施</b>${h(x.a)}</div><div class="dxdo" style="margin:4px 0;background:#365f91"><b>B · 进一步确认</b>${h(x.b)}</div>
-  <div style="margin-top:4px"><b style="font-size:13px">C · 用药参考</b>${dxDrugs(x)}</div>
+  <div style="margin-top:10px">${dxSolution(x,null)}</div>
   <div class="row" style="margin-top:12px"><button class="btn p grow neededit" data-dx="rec" data-id="${x.id}">记录发现（带入这个问题）</button><button class="btn" data-act="close">关</button></div>`)}
 async function sheetCase(n){const c=CASES.find(v=>v.n===n);const x=DXP(c.to);
   sheet(`<div class="row wrapf" style="gap:6px"><span class="badge" style="background:#7c2d12;color:#fff">真实巡园图 ${n}</span><span class="badge amber">初判，未确诊</span></div><h2 style="margin:6px 0">${h(c.t)}</h2>
@@ -554,7 +554,7 @@ document.addEventListener('click',async e=>{const zm=e.target.closest('[data-dxz
   const a=e.target.closest('[data-dx]');if(!a)return;const act=a.dataset.dx;
   try{switch(act){case 'open':sheetDx(a.dataset.id);break;case 'case':await sheetCase(Number(a.dataset.n));break;case 'rec':sheetRec(a.dataset.id||'');break;case 'rsave':await recSave(a);break;
     case 'zbig':document.getElementById('dxz').classList.toggle('big');break;case 'zclose':{const z=document.getElementById('dxz');z.hidden=true;z.innerHTML='';break}
-    case 'fphoto':await fPhoto(a.dataset.id);break;
+    case 'sol-edit':sheetSol(a.dataset.id);break;case 'sol-save':await saveSol(a.dataset.id);break;case 'fphoto':await fPhoto(a.dataset.id);break;
     case 'fconf':case 'funconf':{const x=S.finding.find(v=>v.id===a.dataset.id);await put('finding',{...x,status:act==='fconf'?'已确认':'待确认',confBy:ME.name,confAt:nowIso()});toast('已改');render();break}
     case 'fdel':{const x=S.finding.find(v=>v.id===a.dataset.id);if(!confirm('撤回这条发现记录？'))return;await put('finding',{...x,void:true,voidBy:ME.name,voidAt:nowIso()});toast('已撤回');render();break}}}
   catch(x){console.error(x);toast('⚠ '+(x.message||x))}});
