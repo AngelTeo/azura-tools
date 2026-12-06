@@ -387,7 +387,7 @@ const CASES=[
 const DXP=id=>DX.find(x=>x.id===id);
 const PRI={红:['red','先处理'],橙:['amber','要复查'],绿:['green','先观察']};
 document.head.insertAdjacentHTML('beforeend',`<style>
-.dxhome{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dxhome button{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 10px;text-align:left;font:inherit;cursor:pointer}.dxhome b{display:block;font-size:17px}.dxhome .tiny{margin-top:2px}.dxhome .wide{grid-column:1/-1}
+.dx-sop{background:#fff;border:1px solid var(--line);border-radius:14px;display:flex;gap:12px;padding:11px;margin:8px 0}.dx-sop-thumb{flex:none;width:104px;height:142px;border-radius:10px;overflow:hidden;background:#eff4ef}.dx-sop-thumb img{width:100%;height:100%;object-fit:contain}.dx-sop h2{font-size:17px;margin:2px 0 6px}.dx-catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:14px}.dx-tile{display:flex;flex-direction:column;align-items:stretch;gap:5px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:7px 7px 10px;text-align:left;cursor:pointer;overflow:hidden}.dx-tile-photo{height:132px;background:#f3f8f4;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--muted);font-size:12px;overflow:hidden}.dx-tile-photo img{width:100%;height:100%;object-fit:contain}.dx-tile-title{font-size:15px;font-weight:900;line-height:1.3}.dx-tile .badge{align-self:flex-start}@media(min-width:620px){.dx-catalog{grid-template-columns:repeat(3,minmax(0,1fr))}.dx-tile-photo{height:160px}}.dxhome{display:grid;grid-template-columns:1fr 1fr;gap:10px}.dxhome button{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 10px;text-align:left;font:inherit;cursor:pointer}.dxhome b{display:block;font-size:17px}.dxhome .tiny{margin-top:2px}.dxhome .wide{grid-column:1/-1}
 .dxgrid{display:grid;grid-template-columns:1fr;gap:12px}@media(min-width:760px){.dxgrid{grid-template-columns:1fr 1fr}}
 .dxc{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;display:flex;flex-direction:column}
 .dxc .ph{display:flex;gap:2px;background:#eef2ee;aspect-ratio:2.4/1}.dxc .ph img{flex:1;min-width:0;width:100%;height:100%;object-fit:cover;cursor:zoom-in}.dxc .ph .none{flex:1;display:flex;align-items:center;justify-content:center;color:var(--muted);font-weight:800;font-size:13px}
@@ -410,23 +410,31 @@ function dxCard(x){const [pc,pl]=PRI[x.pri]||PRI['橙'];return `<article class="
   <div class="dxdo"><b>怎么做</b>${h(x.a)}</div><div class="tiny"><b>解决方案：</b>现场措施、用药核对、复查追踪</div>
   <button class="btn s" data-dx="open" data-id="${x.id}">打开整张卡 · 用药参考 · 记录</button></div></article>`}
 function dxFilter(L){const q=(sub.dxq||'').trim();return q?L.filter(x=>[x.t,x.ty,x.look,x.key,x.judge,x.confirm,x.a].join(' ').includes(q)):L}
+
+/* 目录按图2：只显示图／名称／类别，具体判断与处理在下一页。 */
+function dxCatalogTile(x){const f=x.img?.[0]?.[0];return `<button type="button" class="dx-tile" data-dx="open" data-id="${h(x.id)}"><span class="dx-tile-photo">${f?`<img src="${DX_IMG}${f}.jpg" alt="${h(x.t)} · 模拟辨认图" loading="lazy">`:'<span>暂无已核实照片</span>'}</span><span class="dx-tile-title">${h(x.t)}</span><span class="badge ${x.ty==='虫害'?'amber':x.ty==='病害'?'green':'blue'}">${h(x.ty==='容易混淆'?'症状鉴别':x.ty)}</span></button>`}
+
 function vDx(){const s=sub.dx||'home';const back=`<button class="btn sm" data-sub="dx" data-v="home">← 发现问题</button>`;
   const search=`<input class="in" id="dxq" placeholder="搜：花、叶背、卷、虫粪、白点…" value="${h(sub.dxq||'')}" style="width:100%;margin:8px 0">`;
   if(s==='home'){const nF=(S.finding||[]).filter(x=>!x.void&&x.status!=='已确认').length;
-    return `<div class="eyebrow">SCOUT</div><h1>📷 发现问题</h1><p class="tiny">看工人照片 → 找相似的卡 → 看清楚是什么 → 看怎么做 → 记下来。图鉴是「示意图」，真实巡园图是园里拍的，两样都只是帮你判断，不是确诊。</p>
-    ${search}<div class="dxhome">
-      <button data-sub="dx" data-v="guide"><b>① 日常观察标准</b><span class="tiny">每天拍哪 6 个位置</span></button>
-      <button data-sub="dx" data-v="虫害"><b>② 🐛 虫害</b><span class="tiny">${DX.filter(x=>x.ty==='虫害').length} 张卡</span></button>
-      <button data-sub="dx" data-v="病害"><b>③ 🍂 病害</b><span class="tiny">${DX.filter(x=>x.ty==='病害').length} 张卡</span></button>
-      <button data-sub="dx" data-v="容易混淆"><b>④ 🔍 容易混淆</b><span class="tiny">${DX.filter(x=>x.ty==='容易混淆').length} 张卡</span></button>
-      <button data-sub="dx" data-v="cases" class="wide"><b>⑤ 📸 真实巡园案例</b><span class="tiny">21 张园里实拍 · 每张有初判和要补查的</span></button>
-      <button data-sub="dx" data-v="log" class="wide"><b>📝 发现记录</b><span class="tiny">${nF?nF+' 条待确认':'还没有待确认的'}</span></button>
-    </div>${(sub.dxq||'').trim()?`<h2 style="margin-top:14px">搜「${h(sub.dxq)}」</h2><div class="dxgrid">${dxFilter(DX).map(dxCard).join('')||'<div class="empty">找不到</div>'}</div>`:''}`}
-  if(s==='guide')return `${back}<h1 style="margin-top:8px">日常观察标准 · 巡园 SOP</h1><div class="card"><b>每天必拍 6 张</b><div class="tiny" style="margin-top:4px">整株 · 嫩叶正面 · 叶背 · 花 · 幼果／果 · 茎与节位。同一株多拍几张；看不清楚就标「待确认」，不要猜。</div></div>
+     return `<div class="eyebrow">AZURA DELTA · SPRAYGO</div><h1>📷 发现问题 · 看图判断</h1>
+     <div class="dx-sop"><div class="dx-sop-thumb"><img src="${DX_IMG}guide.jpg" alt="工人巡园SOP六张照片" loading="lazy"></div>
+     <div class="grow"><h2>① 工人早上巡园 SOP</h2><div class="tiny">整株 · 嫩叶正面 · 叶背 · 花 · 果 · 茎与节位。异常立即拍照报告。</div>
+     <button class="btn p" style="margin-top:9px" data-sub="dx" data-v="guide">打开完整巡园 SOP</button></div></div>
+     <div class="row wrapf" style="justify-content:space-between;margin-top:16px"><h2>② 看图判断 · 问题目录</h2><button class="btn sm" data-sub="dx" data-v="log">📝 现场记录${nF?'（'+nF+' 待确认）':''}</button></div>
+     ${search}
+     <div class="row wrapf" style="gap:6px;margin:5px 0 12px">
+       <button class="btn sm s" data-sub="dx" data-v="虫害">🐛 虫害</button>
+       <button class="btn sm s" data-sub="dx" data-v="病害">🍂 病害</button>
+       <button class="btn sm s" data-sub="dx" data-v="容易混淆">🔍 容易混淆</button>
+       <button class="btn sm" data-sub="dx" data-v="cases">📸 真实巡园案例</button></div>
+     <div class="dx-catalog">${dxFilter(DX).map(dxCatalogTile).join('')||'<div class="empty">找不到相似问题</div>'}</div>
+     <div class="card green"><b>③ 点问题进入详细教学卡 → ④ 处理与药物应用 → ⑤ 记录结果及复查</b><p class="tiny">模拟图用来训练判断；真正下药前必须核对长茄登记标签、PHI 和 Owner 审批。</p></div>`}
+   if(s==='guide')return `${back}<h1 style="margin-top:8px">日常观察标准 · 巡园 SOP</h1><div class="card"><b>每天必拍 6 张</b><div class="tiny" style="margin-top:4px">整株 · 嫩叶正面 · 叶背 · 花 · 幼果／果 · 茎与节位。同一株多拍几张；看不清楚就标「待确认」，不要猜。</div></div>
     <div class="card"><b>先分 3 大类</b><div class="tiny" style="margin-top:4px">看得到虫或虫粪 → 虫害；斑点、霉、烂 → 病害；整批一样、喷药后出现、茸毛反光 → 容易混淆。</div></div>
     <div class="card"><b>这些马上报</b><div class="tiny" style="margin-top:4px">茎部受损、整株突然萎、叶片花叶黄化、嫩叶卷曲、果实异常、叶背可疑虫或卵。</div></div>
     <div class="card" style="padding:6px"><div class="phw"><img src="${DX_IMG}guide.jpg" style="width:100%;border-radius:10px;cursor:zoom-in" data-dxzoom="${DX_IMG}guide.jpg" data-cap="日常观察标准 · 示意图"><span class="tagai">示意图</span></div></div>`;
-  if(['虫害','病害','容易混淆'].includes(s)){const L=dxFilter(DX.filter(x=>x.ty===s));return `${back}<h1 style="margin-top:8px">${s}</h1>${search}<div class="dxgrid">${L.map(dxCard).join('')||'<div class="empty">找不到</div>'}</div>`}
+  if(['虫害','病害','容易混淆'].includes(s)){const L=dxFilter(DX.filter(x=>x.ty===s));return `${back}<h1 style="margin-top:8px">${s} · 问题目录</h1>${search}<div class="dx-catalog">${L.map(dxCatalogTile).join('')||'<div class="empty">找不到</div>'}</div>`}
   if(s==='cases'){if(DXC&&!Object.values(DXC).some(Boolean))return `${back}<h1 style="margin-top:8px">真实巡园案例</h1><div class="card amber"><b>巡园原图还没上传</b><div class="tiny" style="margin-top:4px">照片不放在公开网页，只存进资料库，要登入才看得到。请在电脑选 P 槽这个资料夹里的 21 张图（case_01.jpg … case_21.jpg）上传一次：<br>P:\\Teo\\azura-delta\\Claude outputs\\23112026\\SprayGo_巡园案例原图\\</div><input type="file" id="dximp" accept="image/jpeg,image/*" multiple class="neededit" style="margin-top:8px"><div id="dximpst" class="tiny"></div></div>`;
     if(!DXC){dxThumbs().then(()=>render(true)).catch(x=>{toast('⚠ 读不到巡园照片：'+(x.message||x));});return `${back}<h1 style="margin-top:8px">真实巡园案例</h1><p class="tiny">读取照片中…</p>`}
     return `${back}<h1 style="margin-top:8px">真实巡园案例</h1><p class="tiny">园里实拍（绿圈是工人画的）。下面写的是<b>初判</b>，不是确诊。点开看大图、判断依据和要补查的。</p><div class="cs">${CASES.map(c=>`<div class="it" data-dx="case" data-n="${c.n}"><div class="im">${DXC[c.n]?`<img src="${DXC[c.n]}" alt="案例 ${c.n}">`:''}<span class="n">${c.n}</span></div><div class="tx"><b>${h(c.t)}</b><div class="tiny">初判：${h(c.g)}</div></div></div>`).join('')}</div>`}
