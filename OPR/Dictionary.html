@@ -489,7 +489,7 @@ function fbSopView(){
    const checks=x.check.map(item=>`<div class="fb-sop-check">✓ ${esc(item)}</div>`).join('');
    return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP 目录</button>
    <div class="fb-sop-detail"><div class="fb-sop-emoji">${x.icon}</div><h2>${esc(x.title)}</h2><p class="hint">${esc(x.en)}</p>
-   <div class="fb-sop-meta"><span><b>谁负责：</b>${esc(x.role)}</span><span><b>什么时候：</b>${esc(x.freq)}</span><span class="${x.status.includes('待')?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span></div>
+   <div class="fb-sop-meta"><span><b>谁负责：</b>${esc(x.role)}</span><span><b>什么时候：</b>${esc(x.freq)}</span><span class="${/待|核对|核验|未确认/.test(x.status)?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span></div>
    <h3>怎样做</h3>${details}
    <h3>完成前检查</h3>${checks}
    <div class="fb-caution"><b>注意：</b>${esc(x.warning)}</div>
@@ -498,12 +498,12 @@ function fbSopView(){
    </div>`;
  }
  const filters=[['all','全部'],['已确认','已确定流程'],['待核实','需核实']];
- const list=FB_SOPS.filter(x=>FB_SOP_FILTER==='all'||(FB_SOP_FILTER==='已确认'?!x.status.includes('待'):x.status.includes('待')));
+ const list=FB_SOPS.filter(x=>FB_SOP_FILTER==='all'||(FB_SOP_FILTER==='已确认'?!/待|核对|核验|未确认/.test(x.status):/待|核对|核验|未确认/.test(x.status)));
  return `<p class="hint" style="margin:0 0 12px">按每日工作找 SOP，不需要先从 192 个旧词条中寻找。工人操作之前先由工头核对版本；下面的待核实卡不能当作正式技术参数。</p>
  <div class="fb-sop-bar">${filters.map(([k,t])=>`<button class="${FB_SOP_FILTER===k?'active':''}" onclick="fbSopSet('${k}')">${t}</button>`).join('')}</div>
  <div class="fb-sop-catalog">${list.map(x=>`<button class="fb-sop-tile" onclick="fbSopOpen('${x.id}')">
  <span class="fb-sop-emoji">${x.icon}</span><span class="fb-sop-title">${esc(x.title)}</span><span class="fb-sop-en">${esc(x.en)}</span>
- <span class="fb-sop-info">${esc(x.freq)}</span><span class="${x.status.includes('待')?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span>
+ <span class="fb-sop-info">${esc(x.freq)}</span><span class="${/待|核对|核验|未确认/.test(x.status)?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span>
  </button>`).join('')}</div>
  <div class="fb-caution">这些卡片是 Work SOP 第一版。已确认的是工作和记录原则；需要具体分钟、剂量、修枝图、收成标准的地方，仍待现场核对。尚未开放工人直接登录 FarmBook。</div>`;
 }
