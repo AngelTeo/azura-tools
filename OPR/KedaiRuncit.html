@@ -237,7 +237,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 }
 }
 
-</style></head><body>
+.wp-box{padding:13px;border-radius:14px;background:#fff;border:1px solid var(--line);margin:10px 0}.wp-box h3{margin:0 0 9px}.wp-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.wp-workers{display:flex;gap:5px;flex-wrap:wrap}.wp-workers label{display:flex;align-items:center;gap:6px;border:1px solid var(--line);border-radius:8px;padding:6px;font-size:12px}.wp-box input:not([type=checkbox]),.wp-box select,.wp-box textarea{width:100%;border:1px solid var(--line);border-radius:9px;min-height:42px;padding:8px;background:#fff}.wp-box textarea{height:70px}.wp-box label.wp-l{display:block;font-size:12px;font-weight:800;margin:8px 0 3px}.wp-mini{font-size:12px;color:var(--mut)}.wp-actions{display:flex;gap:8px}.wp-actions button{flex:1;min-height:48px}</style></head><body>
 <header class="top"><div class="topin" id="hdr"><span class="brand">🛍️ Kedai Runcit</span></div></header>
 <nav id="modetabs" class="modetabs" hidden></nav>
 <main class="shell"><div id="app"></div></main>
@@ -646,6 +646,61 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     }
   }
 
+
+  /* Tomorrow's Work Plan — device draft + WhatsApp sharing only.
+     Do not write into procurement or salary tables; no cloud submission is claimed. */
+  const WP_GROUPS=[
+    ['leaf','摘叶／绑绳／除草','အရွက်ဖြတ် / ကြိုးချည် / ပေါင်းရှင်း','Leaves / tie / weed'],
+    ['harvest','采果','ခရမ်းသီး ခူးဆွတ်','Harvest'],
+    ['sort','整理／分级','သီးခွဲ / စီ','Sort / grade']
+  ];
+  let WP=null;
+  const wpName=(zh,my,en)=>LANG==='my'?my:LANG==='zh'?zh:en;
+  const wpDate=()=>addD(klToday(),1);
+  const wpKey=()=>['kedai_wp_draft_v1',FARM,wpDate()].join('|');
+  function wpInit(){
+    return {farm:FARM,date:wpDate(),drip:'',groups:Object.fromEntries(WP_GROUPS.map(g=>[g[0],{ids:[],area:'',task:''}])),support:'',risk:''};
+  }
+  function wpOpen(){
+    if(D?.status!=='ACTIVE')return;
+    try{const p=JSON.parse(localStorage.getItem(wpKey())||'null');WP=p&&p.farm===FARM&&p.date===wpDate()?p:wpInit()}catch(e){WP=wpInit()}
+    ui={view:'workplan'};render();scrollTo(0,0);
+  }
+  function wpCapture(){
+    if(!WP||!$('#wp-form'))return;
+    WP.drip=$('#wp-drip').value;
+    WP.support=$('#wp-support').value.trim();
+    WP.risk=$('#wp-risk').value.trim();
+    for(const g of WP_GROUPS){
+      const node=document.querySelector('[data-wp="'+g[0]+'"]');
+      if(!node)continue;
+      WP.groups[g[0]]={ids:[...node.querySelectorAll('input[type=checkbox]:checked')].map(i=>i.value),area:node.querySelector('[name=area]').value.trim(),task:node.querySelector('[name=task]').value.trim()};
+    }
+  }
+  function wpStore(){wpCapture();try{const v=JSON.stringify(WP);localStorage.setItem(wpKey(),v);if(localStorage.getItem(wpKey())!==v)throw Error('storage');return true}catch(e){toast(wpName('手机草稿未能保存','မသိမ်းနိုင်ပါ','Draft not saved'));return false}}
+  function wpSave(){if(wpStore())toast(wpName('已存手机草稿，尚未上报','ဖုန်းမှာသိမ်းပြီး၊ မပို့ရသေး','Saved locally, not yet sent'))}
+  function wpPerson(id){return (D.workers||[]).find(w=>String(w.id)===String(id))?.name||id||'—'}
+  function wpMessage(){
+    const groups=WP_GROUPS.map((g,i)=>{const d=WP.groups[g[0]]||{};return (i+1)+'. '+wpName(g[1],g[2],g[3])+'\n'+wpName('人员','လူ','Workers')+': '+((d.ids||[]).map(wpPerson).join('、')||'—')+'\n'+wpName('区域','နေရာ','Area')+': '+(d.area||'—')+'\n'+wpName('工作','အလုပ်','Task')+': '+(d.task||'—')}).join('\n\n');
+    return '*AZURA DELTA · '+wpName('明日工作安排','မနက်ဖြန် အလုပ်အစီအစဉ်','Tomorrow Work Plan')+'*\n'+WP.farm+' · '+WP.date+'\n\n💧 BAJA / AIR: '+wpPerson(WP.drip)+'\n'+wpName('按正式 Drip SOP','Drip SOP အတိုင်း','Follow Drip SOP')+'\n\n'+groups+'\n\n🔧 '+wpName('支援','ကူညီ','Support')+': '+(WP.support||'—')+'\n⚠ '+wpName('问题','ပြဿနာ','Issues')+': '+(WP.risk||'—')+'\n\n'+wpName('工头拟定，等待管理确认','အတည်ပြုရန် စောင့်','Leader proposed, pending management confirmation');
+  }
+  function wpSend(){
+    if(!wpStore())return;
+    if(!WP.drip||WP_GROUPS.some(g=>!WP.groups[g[0]]?.task?.trim()))return toast(wpName('先选水肥负责人并填写每组任务','တာဝန်ခံနှင့် အလုပ်များ ဖြည့်ပါ','Select Drip operator and group tasks'));
+    window.open('https://wa.me/?text='+encodeURIComponent(wpMessage()),'_blank','noopener');
+  }
+  function wpPage(){
+    const workers=D.workers||[];
+    const options='<option value="">—</option>'+workers.map(w=>'<option value="'+esc(w.id)+'" '+(String(WP.drip)===String(w.id)?'selected':'')+'>'+esc(w.name||w.id)+'</option>').join('');
+    const blocks=WP_GROUPS.map(g=>{const v=WP.groups[g[0]]||{ids:[],area:'',task:''};return '<section class="wp-box" data-wp="'+g[0]+'"><h3>'+wpName(g[1],g[2],g[3])+'</h3><div class="wp-workers">'+workers.map(w=>'<label><input type="checkbox" value="'+esc(w.id)+'" '+((v.ids||[]).map(String).includes(String(w.id))?'checked':'')+'>'+esc(w.name||w.id)+'</label>').join('')+'</div><label class="wp-l">'+wpName('区域／行','နေရာ','Area / row')+'</label><input name="area" maxlength="100" value="'+esc(v.area||'')+'"><label class="wp-l">'+wpName('任务','အလုပ်','Task')+'</label><textarea name="task" maxlength="400">'+esc(v.task||'')+'</textarea></section>'}).join('');
+    return '<div class="hero"><div><h1>📋 '+wpName('明日工作安排','မနက်ဖြန် အလုပ်အစီအစဉ်','Tomorrow Work Plan')+'</h1><div class="sub">'+esc(FARM)+' · '+esc(WP.date)+'</div></div></div>'+
+    '<div class="note warn">'+wpName('每天晚上填好。只存手机不等于上报，必须用 WhatsApp 真正发送给管理层。','ညတိုင်း ဖြည့်ပါ။ WhatsApp ဖြင့် ပို့ရပါမယ်။','Fill every night. Local save is not a submission; send through WhatsApp.')+'</div>'+
+    '<div id="wp-form"><section class="wp-box"><h3>💧 BAJA / AIR · Drip SOP</h3><label class="wp-l">'+wpName('水肥负责人','ရေ/မြေဩဇာ တာဝန်ခံ','Drip operator')+'</label><select id="wp-drip">'+options+'</select><div class="wp-mini">'+wpName('按正式 Drip 时间表，不在这里重新设水肥分钟','Drip အချိန်ဇယားအတိုင်း','Do not change Drip timings here')+'</div></section>'+blocks+
+    '<section class="wp-box"><label class="wp-l">'+wpName('其他任务／跨组支援','အခြား / ကူညီ','Other / support')+'</label><textarea id="wp-support" maxlength="400">'+esc(WP.support||'')+'</textarea><label class="wp-l">'+wpName('需要管理层协助','အကူအညီလို','Management issues')+'</label><textarea id="wp-risk" maxlength="400">'+esc(WP.risk||'')+'</textarea></section></div>'+
+    '<div class="wp-actions"><button class="btn" onclick="Leader.wpSave()">'+wpName('存草稿','သိမ်း','Save draft')+'</button><button class="btn primary" onclick="Leader.wpSend()">📤 WhatsApp</button></div><button class="btn block" onclick="Leader.wpBack()">'+t('home')+'</button>';
+  }
+  function wpBack(){wpStore();ui={view:'home'};render();scrollTo(0,0)}
+
   /* ---------- home ---------- */
   function harvestToday(){
     const key = String(FARM||'').replace(/\s+/g,'') + '|' + klToday();
@@ -676,6 +731,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
       ${farms.length > 1 ? `<div class="farmswitch">${farms.map(f => `<button class="${f===FARM?'on':''}" onclick="Leader.pickFarm('${f}')">${esc(f)}</button>`).join('')}</div>` : ''}
       ${cardBtn('👷', `${t('att')} · ${dm(klToday())}`, A.done ? `✓ ${t('attDone')} · ${AICO.work} ${A.work} · ${AICO.half} ${A.half} · ${AICO.off} ${A.off}` : t('attTodo'), 'Leader.startAtt()', A.done ? 'done' : 'todo')}
       ${cardBtn('🍆', `${t('harv')} · ${dm(klToday())}`, !H ? t('harvTodo') : H.bakulDone ? '✓ ' + t('harvDone')(H.n) : t('harvSent')(H.n), 'Leader.openHarvest()', H && H.bakulDone ? 'done' : 'todo')}
+      ${cardBtn('📋',wpName('明日工作安排 · 晚上必报','မနက်ဖြန် အလုပ်အစီအစဉ် · ညတိုင်း','Tomorrow Work Plan · Nightly'),wpName('分组、区域、水肥负责人和任务','အဖွဲ့/နေရာ/တာဝန်ခံ','Groups, area, Drip operator, tasks'),'Leader.wpOpen()','todo')}
       ${deliveryRetryBanner()}<div class="tiles4">${[...TILES].sort((a,b)=>a.order-b.order).map(tile).join('')}</div><button class="btn block" style="margin:8px 0" onclick="Leader.openReceipts('HISTORY')">📒 ${specLabel('Delivery history / report a problem','交货历史／报告异常','ပစ္စည်းမှတ်တမ်း / ပြဿနာတင်ပြရန်')}</button>
       ${L.length ? '' : `<div class="empty">${t('empty')}</div>`}
       ${sec(t('carry'),carry)}${sec(t('cur'),cur)}${[...new Set(food.map(l=>l.round))].sort().map(d=>`<div class="sectionhead">🥬 ${esc(ct('FOOD','title'))} · ${esc(d||'—')}</div>${food.filter(l=>l.round===d).map(row).join('')}`).join('')}${sec(t('bought'), bought)}${sec(t('nobuy'), nob)}`;
@@ -1190,12 +1246,12 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     if(D.status === 'PENDING') return $('#app').innerHTML = codeScreen(false);
     if(D.status === 'REVOKED') return $('#app').innerHTML = codeScreen(true);
     if(D.status === 'PIN') return $('#app').innerHTML = pinScreen();
-    $('#app').innerHTML = ui.view === 'add' ? addPage() : ui.view === 'food' ? foodPage() : ui.view === 'att' ? attPage() : ui.view === 'done' ? donePage() : ui.view==='receipts'?receiptPage():home();
+    $('#app').innerHTML = ui.view === 'add' ? addPage() : ui.view === 'food' ? foodPage() : ui.view === 'att' ? attPage() : ui.view === 'done' ? donePage() : ui.view==='receipts'?receiptPage():ui.view==='workplan'?wpPage():home();
     drawBottom();hydrateReferencePreviews({farm:FARM,manager:MGR,device_key:deviceKey()});
   }
   function goHome(){if(LeaderBusy||PhotoBusy)return;if(ui.view==='add'&&!saveCart())return;ui={view:'home'};SH=null;render();scrollTo(0,0);}
   return {start,startManager,setLang,refreshLeader,openReceipts,receiveOne,receivePart,receiveFoodAll,deliveryNote,editQty,saveDeliveryForm,retryDelivery,recoverDelivery,recoverBatch,shCancel,photoOnly,photoStart,farmQty,personalReview,personalSubmit,foodPhoto,foodBack,pickPhotos,removePhoto,photoName,seePhotos,bW, bAdd, bOpen, bDel, openSheet, openVariantGroup, openOther, shW, shNew, shQty, shSet, shOk, specSelect, shSpecWorker, shTopPhone, shDel, pinKey, pickFarm, cancel, openTile, openHarvest, setOther, commitAdd, fstep, sameLast, commitFood,
-          startAtt, markAll, mark, why, saveAtt, showCard, shareCard, topWa, home: goHome, _state: () => ({D, ui, FARM, attDraft, MGR, LANG})};
+          startAtt, markAll, mark, why, saveAtt, showCard, shareCard, topWa, wpOpen, wpSave, wpSend, wpBack, home: goHome, _state: () => ({D, ui, FARM, attDraft, MGR, LANG})};
 })();
 
 
