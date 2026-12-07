@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FarmBook v1 · Azura Delta 农场标准手册</title>
+<title>FarmBook v2 · Azura Delta 农场标准手册</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
@@ -242,12 +242,28 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 .fg2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fl{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}#mBody input,#mBody select,#mBody textarea{width:100%}
 @media (max-width:820px){.dx>*{min-width:0}.nav{flex-wrap:wrap;height:auto;row-gap:4px}.saved,.btn-nav{display:none}.ov-top{grid-template-columns:1fr 1fr}.dx{grid-template-columns:1fr}.dx-side{position:static;max-height:none;display:flex;overflow-x:auto;gap:4px;padding:6px}.dx-g{display:none}.dx-t{white-space:nowrap;flex:0 0 auto}.dx-t small,.dx-t em{display:none}.fg2{grid-template-columns:1fr}.nav-search{order:9;max-width:none;flex-basis:100%;margin:6px 0}}
 @media print{.nav,.no-print,.ov,.dx-side{display:none!important}.dx{display:block}body{background:#fff}.dx-e{break-inside:avoid}}
+
+.fb-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.fb-tile,.fb-link{border:1px solid #d7e5da;background:white;border-radius:15px;padding:14px;text-align:left;color:#234b33;font:inherit;cursor:pointer}
+.fb-tile{min-height:136px;display:flex;flex-direction:column;gap:7px}
+.fb-tile b{font-size:17px}.fb-tile .emo{font-size:26px}.fb-tile small{font-size:12px;color:#627a68}
+.fb-title{padding:14px;background:#eef7ee;border-radius:14px;margin:0 0 12px}
+.fb-title h1{margin:0 0 5px;font-size:24px;color:#26533a}.fb-title p{margin:0;font-size:13px;color:#617765}
+.fb-quick{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.fb-link b{font-size:15px}.fb-link small{display:block;color:#728275;margin-top:5px}
+.fb-snap{background:#fff;border:1px solid #dce7dd;border-radius:12px;padding:13px;margin:10px 0}
+.fb-snap h3{font-size:16px;color:#246448;margin:0 0 6px}.fb-snap p{margin:5px 0;white-space:pre-line}
+.fb-caution{background:#fff5e7;border-left:4px solid #d59727;padding:11px;font-size:12px;border-radius:7px;margin:10px 0}
+.fb-legacy{margin:15px 0;border:1px solid #dae5d9;border-radius:12px;background:white}
+.fb-legacy>summary{cursor:pointer;padding:13px;font-weight:700}.fb-legacy>div{padding:0 10px 10px}
+.fb-back{font:inherit;background:none;border:0;color:#2d6d4b;padding:8px 0;cursor:pointer}
+@media(max-width:460px){.fb-tile{padding:12px;min-height:125px}.fb-quick{grid-template-columns:1fr 1fr}}
 </style>
 </head>
 <body>
 <div id="gate">
   <div class="card">
-    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">FarmBook <span class="ver">v1</span></div>
+    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">FarmBook <span class="ver">v2</span></div>
     <div class="hint" style="margin-bottom:14px">Azura Delta · Operations</div>
     <div id="gateMsg"><div class="alert alert-info"><span>ℹ</span><div>Checking your sign-in…</div></div></div>
     <a class="btn btn-pri" id="gateHome" href="../index.html" style="width:100%;justify-content:center;text-decoration:none;display:none">← Back to Home</a>
@@ -257,7 +273,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 <div id="app" style="display:none">
   <nav class="nav">
     <button class="nav-home" title="Back to Home" onclick="location.href='../index.html'">←</button>
-    <div class="nav-logo">📖 FarmBook <span class="ver">v1</span></div>
+    <div class="nav-logo">📖 FarmBook <span class="ver">v2</span></div>
     <div class="nav-search no-print"><input id="q" type="search" placeholder="Search 搜寻（中文 / English / Melayu）" oninput="onSearch()"></div>
     <div class="nav-r">
       <span class="saved" id="savedAt">Loaded --:--</span>
@@ -290,7 +306,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
    Entries live in owner_data.dict_entry and are read / saved only through dict_owner_* (OWNER hard-coded in the database).
    Every save is a new version; nothing is deleted. This page has no entry text, no harvest numbers and no money in it.
    ══════════════════════════════════════════════════════════════ */
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const SYS = 'Dictionary';
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
@@ -318,6 +334,7 @@ const TABS = [
 ];
 const ST = {ours:{l:'Ours · 已确认', c:'st-ours'}, standard:{l:'Standard · 标准资料（待确认）', c:'st-std'}, placeholder:{l:'To fill · 待填', c:'st-ph'}, void:{l:'Removed · 已移除', c:'st-void'}};
 let sb = null, ME = null, LOADED = false, loadedAt = null, E = [], BENCH = null, CYC = [], TAB = 'overview', FIL = '', SHOWVOID = false, DIRTY = false;
+let FB_HUB='', FB_FORMULA='ab';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -376,7 +393,7 @@ function renderSide(){
 }
 function go(k){
   if(DIRTY && !confirmLeave()) return;
-  TAB = k; FIL = ''; $('q').value = ''; history.replaceState(null, '', '#' + k); render(); window.scrollTo(0, 0);
+  FB_HUB=''; TAB = k; FIL = ''; $('q').value = ''; history.replaceState(null, '', '#' + k); render(); window.scrollTo(0, 0);
 }
 function onSearch(){ renderMain(); }
 function confirmLeave(){ return window.__noConfirm || window.confirm('Leave without saving? Your changes will be lost.'); }
@@ -389,6 +406,7 @@ function renderMain(){
     m.innerHTML = `<h1 class="pt">Search · 搜寻 “${esc(q)}” <span class="hint">${hits.length} found</span></h1>` + (hits.length ? hits.map(e => card(e, true)).join('') : '<div class="card empty">Nothing found. Try another word, or Chinese / English / Malay.</div>');
     return;
   }
+  if(FB_HUB)return renderFarmHub();
   if(TAB === 'overview') return renderOverview();
   const t = tabOf(TAB), c = counts(TAB);
   let xs = live().filter(e => TAB === 'all' || e.tab === TAB);
@@ -416,6 +434,49 @@ function card(e, showTab){
   </div>`;
 }
 function srcName(u){ try{ return new URL(u).hostname.replace(/^www\./, ''); }catch(e){ return u; } }
+
+/* FarmBook v2 view-only hubs. Existing Dictionary records remain in owner_data.dict_entry. */
+function fbGo(h){FB_HUB=h;TAB='overview';history.replaceState(null,'','#'+(h||'overview'));render();window.scrollTo(0,0)}
+function fbFormula(k){FB_FORMULA=k;fbGo('formula')}
+const FB_FORMS=[
+ {id:'ab',name:'AB 肥 · 四份母液',sub:'A1 / A2 / B1 / B2'},
+ {id:'jwa',name:'JWA · 200 L 制作',sub:'原料、静置和电动搅拌'},
+ {id:'drip',name:'Drip · 滴灌 SOP',sub:'链接当前 DripGo，不复制未核对时间'},
+ {id:'spray',name:'喷药 Formula · Pending',sub:'另一研究尚未完成'}
+];
+function fbHome(){
+ const c=counts('all');
+ return `<div class="fb-title"><h1>FarmBook · 农场标准手册</h1><p>从工作任务进入知识，不必先看统计和长列表。</p></div>
+ <div class="fb-tiles">
+ <button class="fb-tile" onclick="fbGo('formula')"><span class="emo">🧪</span><b>Formula · 配方</b><small>AB 肥、JWA、Drip、喷药配方</small></button>
+ <button class="fb-tile" onclick="fbGo('sop')"><span class="emo">📋</span><b>Work SOP · 工作标准</b><small>工人日常工作、工头巡园、采收、安全</small></button>
+ <button class="fb-tile" onclick="fbGo('diagnosis')"><span class="emo">🔍</span><b>Crop Diagnosis · 病虫诊断</b><small>巡园 SOP、图片目录、详细教学卡</small></button>
+ <button class="fb-tile" onclick="fbGo('solutions')"><span class="emo">🛠️</span><b>Solutions · 解决方案</b><small>现场处理、药品、审批和复查</small></button></div>
+ <div class="fb-snap"><b>原有知识资料</b><p class="hint">${c.n} 条词条 · ${c.ours} 已确认 · ${c.std} 标准待确认 · ${c.ph} 待填。所有资料及历史版本照旧保留。</p>
+ <div class="fb-quick">${[['nursery','育苗'],['transplant','定植'],['harvest','采收'],['nutrition','养分施肥'],['water','水肥灌溉'],['pests','虫害'],['diseases','病害'],['all','所有词条']].map(([k,t])=>`<button class="fb-link" onclick="go('${k}')"><b>${t}</b><small>${counts(k).n} 条</small></button>`).join('')}</div></div>
+ <details class="fb-legacy"><summary>📊 查看旧版种植周期、分类统计及完整分类清单</summary><div id="fb-old-overview"></div></details>`;
+}
+function renderFarmHub(){
+ const m=$('main'); const back=`<button class="fb-back" onclick="fbGo('')">← 返回 FarmBook</button>`;
+ let b='';
+ if(FB_HUB==='formula'){
+ b=`<div class="fb-quick">${FB_FORMS.map(x=>`<button class="fb-link" onclick="fbFormula('${x.id}')"><b>${x.name}</b><small>${x.sub}</small></button>`).join('')}</div>`;
+ if(FB_FORMULA==='ab')b+=`<div class="fb-caution">配方快照：取自 Owner 已提供资料，尚未与现行 FarmBook／FertiGo 云端版本核对。未签核前不能作为新生效配方或代替正式配制指令。</div>
+ <div class="fb-snap"><h3>A1 · 25.000 kg</h3><p>CALCINIT 25 kg</p></div>
+ <div class="fb-snap"><h3>A2 · 25.450 kg</h3><p>CALCINIT 15 kg\nKRISTA K PLUS 10 kg\nEDTA Fe 13% 300 g\nRexolin APN 150 g</p></div>
+ <div class="fb-snap"><h3>B1 · 30.000 kg</h3><p>KRISTA K PLUS 10 kg\nKRISTA MKP 20 kg</p></div>
+ <div class="fb-snap"><h3>B2 · 25.337 kg</h3><p>KRISTA MgS 25 kg\nEDTA Cu 12 g\nFERTIBOR 90 g\nZn-EDTA 80 g\nMn-EDTA 150 g\n钼酸钠 5 g</p></div><div class="fb-snap"><b>原料合计 105.787 kg</b></div>`;
+ if(FB_FORMULA==='jwa')b+=`<div class="fb-caution">JWA 制作资料快照；是否可与某种药混用及其喷药用途仍须以核准标签和现场要求核对。</div>
+ <div class="fb-snap"><h3>JWA · 成品 200 L</h3><p>1. UNID 6.5 kg + 棕榈油 36 kg + 水 5 L。\n2. 使用手持式电动搅拌机充分混合。\n3. 静置 2–3 天。\n4. 之后分次加水搅拌，直到成品总量达到 200 L。\n5. 已提供的现场使用标准：每 200 L 喷药桶加 JWA 2 L（实际混用须再核对）。</p></div>`;
+ if(FB_FORMULA==='drip')b+=`<div class="fb-snap"><h3>Drip · 现行标准</h3><p>人工控制开关，按生长阶段及天气执行水肥灌溉。为避免出现两套冲突时间表，本页暂不复制未经逐格核对的时刻。</p><p><a href="DripGo.html">打开 DripGo · 正式滴灌系统</a></p><p><button class="fb-link" onclick="go('water')">查看已有「浇水灌溉」词条</button></p></div>`;
+ if(FB_FORMULA==='spray')b+=`<div class="fb-caution">PENDING · 喷药配方正在另一项深度研究中；本页不植入猜测的 Mix A/B/C 配方。</div><div class="fb-snap"><a href="SprayGo.html">查看正式 SprayGo 喷药安排及现行配方</a></div>`;
+ }else if(FB_HUB==='sop')b=`<p class="hint">先整理已经在用的 SOP，再逐项确认照片、缅文及操作细节。</p><div class="fb-quick">${[['water','水肥操作'],['pruning','修枝整枝'],['harvest','采收'],['grading','分级'],['chemicals','喷药安全'],['records','巡园报告'],['nursery','育苗'],['end','收尾换季']].map(([k,n])=>`<button class="fb-link" onclick="go('${k}')"><b>${n}</b><small>打开现有词条</small></button>`).join('')}</div><div class="fb-caution">工人每日每小时任务、巡园拍照、缅甸语和工头职责尚需继续核对与整理，不标为全部完成。</div>`;
+ else if(FB_HUB==='diagnosis')b=`<div class="fb-snap"><h3>巡园 SOP → 图片目录 → 详细教学卡</h3><p>保留原有现场照片与 AI 模拟图区分；不把疑似症状自动当作确诊。</p><p><a href="SprayGo.html">打开 SprayGo 发现问题</a></p><button class="fb-link" onclick="go('pests')">虫害词条</button> <button class="fb-link" onclick="go('diseases')">病害词条</button></div>`;
+ else if(FB_HUB==='solutions')b=`<div class="fb-snap"><h3>解决问题，不只是发现问题</h3><p>立即现场措施 → 核实病因 → 有条件地筛选药物 → 核对登记标签与 PHI → AT 审批 → 处理记录 → 复查。</p><p><a href="SprayGo.html">打开 SprayGo 现场处理</a></p><button class="fb-link" onclick="go('chemicals')">农药安全词条</button></div><div class="fb-caution">用药不能仅根据图片或库存资料决定；不会自动改变 SprayGo 的配方或库存。</div>`;
+ const names={formula:'🧪 Formula · 配方',sop:'📋 Work SOP · 工作标准',diagnosis:'🔍 Crop Diagnosis · 病虫诊断',solutions:'🛠️ Solutions · 解决方案'};
+ m.innerHTML=back+`<h1 class="pt">${names[FB_HUB]}</h1>`+b;
+}
+
 function renderOverview(){
   const all = counts('all'), b = BENCH && BENCH.data;
   const nd = (() => { const xs = CYC.filter(c => c.sowing_date && c.transplant_date && !c.sowing_is_estimate && !c.transplant_is_estimate).map(c => dnum(c.transplant_date) - dnum(c.sowing_date)); return xs.length ? Math.round(xs.reduce((a, x) => a + x, 0) / xs.length) : null; })();
@@ -428,7 +489,8 @@ function renderOverview(){
       <div class="hint">Days from sowing. Nursery from real cycles; first harvest, peak and season length from benchmark v${BENCH.version}.</div></div>`;
   }
   const rows = TABS.filter(t => t.k !== 'overview' && t.k !== 'all').map(t => { const c = counts(t.k); return `<tr class="click" onclick="go('${t.k}')"><td><b>${esc(t.t)}</b> ${esc(t.zh)}</td><td class="num">${c.n}</td><td class="num">${c.ours}</td><td class="num">${c.std}</td><td class="num">${c.ph ? `<b style="color:var(--warn)">${c.ph}</b>` : 0}</td><td><div class="bar"><i style="width:${c.n ? c.ours / c.n * 100 : 0}%"></i></div></td></tr>`; }).join('');
-  $('main').innerHTML = `<h1 class="pt">FarmBook · Azura Delta 农场标准手册</h1>
+  $('main').innerHTML = fbHome();
+  const oldOverview = `<h1 class="pt">FarmBook · Azura Delta 农场标准手册</h1>
     <div class="ov-top">
       <div class="stat"><small>Entries 词条</small><b>${all.n}</b></div>
       <div class="stat"><small>Ours 已确认</small><b style="color:var(--ok)">${all.ours}</b></div>
@@ -442,6 +504,7 @@ function renderOverview(){
       <li><span class="st st-std">Standard · 标准资料</span> 灰色字：一般标准资料（MARDI、DOA 等），有注明来源，<b>还没有在我们园区证实</b>。</li>
       <li><span class="st st-ph">To fill · 待填</span> 还没有资料，等你或 Leader 补。</li>
       <li>按 <b>Edit</b> 修改；每次存都是新的一版，旧的留着（按「versions」看）。确认了就把状态改成 Ours。</li></ul></div>`;
+  const old=$('fb-old-overview');if(old)old.innerHTML=oldOverview;
 }
 /* ---------- edit ---------- */
 function editEntry(key){
