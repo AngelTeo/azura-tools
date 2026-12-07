@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Dictionary v1</title>
+<title>FarmBook v1 · Azura Delta 农场标准手册</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
@@ -247,7 +247,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 <body>
 <div id="gate">
   <div class="card">
-    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">Dictionary <span class="ver">v1</span></div>
+    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">FarmBook <span class="ver">v1</span></div>
     <div class="hint" style="margin-bottom:14px">Azura Delta · Operations</div>
     <div id="gateMsg"><div class="alert alert-info"><span>ℹ</span><div>Checking your sign-in…</div></div></div>
     <a class="btn btn-pri" id="gateHome" href="../index.html" style="width:100%;justify-content:center;text-decoration:none;display:none">← Back to Home</a>
@@ -257,7 +257,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 <div id="app" style="display:none">
   <nav class="nav">
     <button class="nav-home" title="Back to Home" onclick="location.href='../index.html'">←</button>
-    <div class="nav-logo">📖 Dictionary <span class="ver">v1</span></div>
+    <div class="nav-logo">📖 FarmBook <span class="ver">v1</span></div>
     <div class="nav-search no-print"><input id="q" type="search" placeholder="Search 搜寻（中文 / English / Melayu）" oninput="onSearch()"></div>
     <div class="nav-r">
       <span class="saved" id="savedAt">Loaded --:--</span>
@@ -324,9 +324,9 @@ const pad = n => String(n).padStart(2, '0');
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
 const dnum = s => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5; };
 function toast(t){ const e = $('toast'); e.textContent = t; e.classList.add('show'); clearTimeout(toast._t); toast._t = setTimeout(() => e.classList.remove('show'), 2200); }
-const nice = e => { const m = (e && (e.message || String(e))) || ''; if(/Failed to fetch|NetworkError/i.test(m)) return 'No connection.'; if(/Not allowed/i.test(m)) return 'Dictionary is not ready yet.'; if(/entry_key_check/.test(m)) return 'Entry code can only use a–z, 0–9 and _'; return m; };
+const nice = e => { const m = (e && (e.message || String(e))) || ''; if(/Failed to fetch|NetworkError/i.test(m)) return 'No connection.'; if(/Not allowed/i.test(m)) return 'FarmBook is not ready yet.'; if(/entry_key_check/.test(m)) return 'Entry code can only use a–z, 0–9 and _'; return m; };
 const GATE_MSG = {
-  no_login:  'You are not signed in. Go back to the Home page, sign in, then open Dictionary.',
+  no_login:  'You are not signed in. Go back to the Home page, sign in, then open FarmBook.',
   no_access: 'Dictionary is not ready yet. Please check back later.',
   offline:   'Cannot reach the cloud — check your connection and refresh.'
 };
@@ -428,7 +428,7 @@ function renderOverview(){
       <div class="hint">Days from sowing. Nursery from real cycles; first harvest, peak and season length from benchmark v${BENCH.version}.</div></div>`;
   }
   const rows = TABS.filter(t => t.k !== 'overview' && t.k !== 'all').map(t => { const c = counts(t.k); return `<tr class="click" onclick="go('${t.k}')"><td><b>${esc(t.t)}</b> ${esc(t.zh)}</td><td class="num">${c.n}</td><td class="num">${c.ours}</td><td class="num">${c.std}</td><td class="num">${c.ph ? `<b style="color:var(--warn)">${c.ph}</b>` : 0}</td><td><div class="bar"><i style="width:${c.n ? c.ours / c.n * 100 : 0}%"></i></div></td></tr>`; }).join('');
-  $('main').innerHTML = `<h1 class="pt">Eggplant Dictionary · 长茄种植字典</h1>
+  $('main').innerHTML = `<h1 class="pt">FarmBook · Azura Delta 农场标准手册</h1>
     <div class="ov-top">
       <div class="stat"><small>Entries 词条</small><b>${all.n}</b></div>
       <div class="stat"><small>Ours 已确认</small><b style="color:var(--ok)">${all.ours}</b></div>
