@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>DripGo v2</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>DripGo v3</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -53,11 +53,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo" style="background:#1f5f7a">💧</div><div class="brand">DripGo<small>AZURA DELTA · v2</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo" style="background:#1f5f7a">💧</div><div class="brand">DripGo<small>AZURA DELTA · v3</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
-<script src="cropcare_engine.js?v=1"></script><script>/* DripGo v2 UI. Needs engine.js. Shares data with StoreGo v16 / SprayGo v13 (store_doc sg16_*). */
+<script src="cropcare_engine.js?v=2"></script><script>/* DripGo v3 UI. Needs engine.js. Shares data with StoreGo v16 / SprayGo v13 (store_doc sg16_*). */
 (()=>{'use strict';
-const APP_VERSION=2;
+const APP_VERSION=3;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',COLS=['products','suppliers','ledger','cfg','recipe','farmplan'];
 const S={};COLS.forEach(c=>S[c]=[]);S.old_sprays=[];
