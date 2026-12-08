@@ -29,25 +29,27 @@ function skipsBetween(S,f,from,day){let n=0;const m=recIdx(S);for(const key in m
 function planOn(S,f,day){const fp=S.farmplan.find(x=>x.id===f);if(!fp||!Array.isArray(fp.hist))return null;
   const h=fp.hist.filter(x=>x.from<=day).sort((a,b)=>a.from<b.from?-1:1).at(-1);if(!h)return null;
   const ms=mixSetOf(S,f,h.from,day);const base=ms?ms.date:h.from,m0=ms?ms.mix:h.mix0;
-  const n=diffDays(base,day)-skipsBetween(S,f,base,day);const i=(MIXES.indexOf(m0)+((n%3)+3)%3)%3;return {ver:h.ver,mix:MIXES[i],from:h.from,set:!!ms&&ms.date===day,auto:ms&&ms.date===day?ms.auto:null}}
+  const n=diffDays(base,day)-skipsBetween(S,f,base,day);const i=(MIXES.indexOf(m0)+((n%3)+3)%3)%3;const k=MIXES.indexOf(m0)+n;return {ver:h.ver,mix:MIXES[i],from:h.from,round:Math.floor(k/3),set:!!ms&&ms.date===day,auto:ms&&ms.date===day?ms.auto:null}}
+/* v3: item.every=N → only every N-th round of that mix (round counted from the plan/mix-set start; item.phase picks which); item.temp → leftover stock only: when gone the line disappears, never short, never bought */
+function activeOn(pl,it){const e=Number(it.every)||1;if(e<=1||!pl)return true;return (((pl.round||0)%e)+e)%e===(Number(it.phase)||0)}
 /* manual Mix change (ledger t:'mixset'): latest per farm-day wins; rotation continues from it */
 function mixSetOf(S,f,from,day){let best=null;for(const x of S.ledger){if(x.t!=='mixset'||x.void||x.farm!==f||x.date<from||x.date>day||!MIXES.includes(x.mix))continue;if(!best||x.date>best.date||(x.date===best.date&&(x.at||'')>(best.at||'')))best=x}return best}
 /* what to actually put in each tank today, given stock before spraying (st) */
 function resolveDay(S,f,day,st,opts={}){const pl=planOn(S,f,day);if(!pl)return null;const r=recipeOf(S,pl.ver);const t=opts.tanks??tanksOf(S,f);const lines=[];
-  for(const it of (r&&r.mixes[pl.mix])||[]){const P0=S.products.find(x=>x.id===it.pid);const tracked=P0&&P0.track!=='No'&&packBase(P0);
+  for(const it of ((r&&r.mixes[pl.mix])||[]).filter(x=>activeOn(pl,x))){const P0=S.products.find(x=>x.id===it.pid);const tracked=P0&&P0.track!=='No'&&packBase(P0);
     if(it.cond&&!(opts.extras||[]).includes(it.pid)){lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond,off:true});continue}
     const chain=chainOf(it);const main=chain.find(c=>c.pid===it.pid&&!c.old);
     if(!tracked){lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond||'',sub:false,none:false,nocount:false,left:st[it.pid],partial:false,untracked:true});continue}
     /* v2: use in chain order (old stock first); split the day by tanks (quarter tanks) when one product can't cover it */
     let rem=t;const segs=[];
     for(const c of chain){if(rem<=1e-9)break;const have=st[c.pid]||0;if(have<=1e-9)continue;let tk=Math.min(have/c.dose,rem);if(tk<rem-1e-9){tk=Math.floor(tk*4+1e-9)/4;if(tk<=0)continue}segs.push({c,tk});rem-=tk}
-    if(!segs.length){const nocount=st[it.pid]===undefined;lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond||'',sub:false,none:!nocount,nocount,left:st[it.pid],partial:false,untracked:false});continue}
-    const short=rem>1e-6;
-    if(segs.length===1){const c=segs[0].c;lines.push({slot:it.pid,use:c.pid,dose:c.dose,cond:it.cond||'',sub:c.pid!==it.pid&&!c.old,old:!!c.old,none:false,nocount:false,left:st[c.pid],partial:short,untracked:false});continue}
-    segs.forEach((x,k)=>lines.push({slot:it.pid,use:x.c.pid,dose:x.c.dose,cond:it.cond||'',sub:x.c.pid!==it.pid&&!x.c.old,old:!!x.c.old,none:false,nocount:false,left:st[x.c.pid],partial:short&&k===segs.length-1,untracked:false,tk:x.tk,seg:k,segN:segs.length}))}
+    if(!segs.length&&it.temp)continue;if(!segs.length){const nocount=st[it.pid]===undefined;lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond||'',sub:false,none:!nocount,nocount,left:st[it.pid],partial:false,untracked:false});continue}
+    const short=rem>1e-6&&!it.temp;
+    if(segs.length===1){const c=segs[0].c;lines.push({slot:it.pid,use:c.pid,dose:c.dose,cond:it.cond||'',sub:c.pid!==it.pid&&!c.old,old:!!c.old,temp:!!it.temp,none:false,nocount:false,left:st[c.pid],partial:short,untracked:false});continue}
+    segs.forEach((x,k)=>lines.push({slot:it.pid,use:x.c.pid,dose:x.c.dose,cond:it.cond||'',sub:x.c.pid!==it.pid&&!x.c.old,old:!!x.c.old,temp:!!it.temp,none:false,nocount:false,left:st[x.c.pid],partial:short&&k===segs.length-1,untracked:false,tk:x.tk,seg:k,segN:segs.length}))}
   return {...pl,tanks:t,lines}}
 function recipeOf(S,ver){return S.recipe.find(r=>r.id===ver)||null}
-function itemsOn(S,f,day){const p=planOn(S,f,day);if(!p)return [];const r=recipeOf(S,p.ver);return (r&&r.mixes&&r.mixes[p.mix]||[])}
+function itemsOn(S,f,day){const p=planOn(S,f,day);if(!p)return [];const r=recipeOf(S,p.ver);return (r&&r.mixes&&r.mixes[p.mix]||[]).filter(it=>activeOn(p,it))}
 function tanksOf(S,f){const c=cfg(S);return Number(c.tanks&&c.tanks[f])||0}
 function cfg(S){return S.cfg.find(x=>x.id==='main')||{tanks:{},safety:7,cycle:14,start:'2026-11-21'}}
 
@@ -62,8 +64,8 @@ function sprayDay(S,f,day,st){const rec=recOn(S,f,day);
   const items=itemsOn(S,f,day);const t=tanksOf(S,f);const short=[];const used={};const lack=[];
   for(const it of items){if(it.cond)continue;const P0=S.products.find(x=>x.id===it.pid);if(!P0||P0.track==='No'||!packBase(P0))continue;const dose=Number(it.dose)||0;if(!dose||!t)continue;let need=dose*t;
     const chain=chainOf(it);
-    for(const c of chain){if(need<=1e-9)break;const have=st[c.pid];const want=need*c.dose/dose;if(!(have>0)){lack.push(c.pid);continue}const take=Math.min(have,want);if(want-take>1e-6)lack.push(c.pid);st[c.pid]=have-take;used[c.pid]=(used[c.pid]||0)+take;need-=take*dose/c.dose}
-    if(need>1e-6)short.push({pid:it.pid,amt:need,slot:it.pid})}
+    for(const c of chain){if(need<=1e-9)break;const have=st[c.pid];const want=need*c.dose/dose;if(!(have>0)){if(!it.temp)lack.push(c.pid);continue}const take=Math.min(have,want);if(want-take>1e-6&&!it.temp)lack.push(c.pid);st[c.pid]=have-take;used[c.pid]=(used[c.pid]||0)+take;need-=take*dose/c.dose}
+    if(need>1e-6&&!it.temp)short.push({pid:it.pid,amt:need,slot:it.pid})}
   return {short,used,lack}}
 
 
@@ -155,4 +157,4 @@ function buyPlan(S){const c=cfg(S);const H=(Number(c.cycle)||14)+(Number(c.safet
     buys.push({pid,packs,alloc,shortBase:tot,fromPool,fromOrder,noPack:!pb})}
   buys.sort((a,b)=>{const pa=S.products.find(x=>x.id===a.pid),pb2=S.products.find(x=>x.id===b.pid);return (pa?.name||'').localeCompare(pb2?.name||'')});
   return {H,moves,buys,covered,short:res}}
-if(typeof module!=='undefined')module.exports={chainOf,imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};
+if(typeof module!=='undefined')module.exports={activeOn,chainOf,imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};

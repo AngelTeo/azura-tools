@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SprayGo v17</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>SprayGo v18</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -53,11 +53,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v17</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v18</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
-<script src="cropcare_engine.js?v=2"></script><script>/* SprayGo v17 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
+<script src="cropcare_engine.js?v=3"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
-const APP_VERSION=17;
+const APP_VERSION=18;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',COLS=['products','suppliers','ledger','cfg','recipe','farmplan','finding'];
 const S={};COLS.forEach(c=>S[c]=[]);S.old_sprays=[];
@@ -125,7 +125,7 @@ function relDay(d){const t=todayStr();return d===t?'今天':d===addDays(t,1)?'�
 /* one row per drug, same data for WhatsApp card (my=true, with Burmese) and the screen (my=false) */
 function cardRows(f,d,r,L,my){const stF=before(d)[f]||{};return L.map(l=>{const p=P(l.use);const pb=packBase(p);let cls='ok';if(l.none)cls='no';else if(l.nocount)cls='ask';
     const M=(zh,mm)=>my?`${zh} ｜ ${mm}`:zh;
-    let sub=null;if(l.none)sub=M('没有就先不放，等老板通知','မရှိရင် မထည့်ပါနဲ့ · သူဌေးကို စောင့်ပါ');else if(l.tk!=null){const w=l.seg===0?['前','ရှေ့']:l.seg===l.segN-1?['后','နောက်']:['接着','ပြီးရင်'];sub=M(`${w[0]} ${fmt(l.tk)} 桶用这个${l.old?'（旧货，用完为止）':''}`,`${w[1]} ${myD(fmt(l.tk))} ပုံး`)}else if(l.old)sub=M('先用完旧货','အဟောင်း အရင်ကုန်အောင်သုံး');else if(l.sub){const n=P(l.slot)?.name||'';sub=M(`代替 ${n}（${f} 没有 ${n}）`,`${n} အစား`)}else if(l.extra)sub=M('病害加','ရောဂါအတွက် ထပ်ထည့်');
+    let sub=null;if(l.none)sub=M('没有就先不放，等老板通知','မရှိရင် မထည့်ပါနဲ့ · သူဌေးကို စောင့်ပါ');else if(l.tk!=null){const w=l.seg===0?['前','ရှေ့']:l.seg===l.segN-1?['后','နောက်']:['接着','ပြီးရင်'];sub=M(`${w[0]} ${fmt(l.tk)} 桶用这个${l.old?'（旧货，用完为止）':''}`,`${w[1]} ${myD(fmt(l.tk))} ပုံး`)}else if(l.temp)sub=M('剩货，用完就停','ကျန်တာ ကုန်ရင် ရပ်');else if(l.old)sub=M('先用完旧货','အဟောင်း အရင်ကုန်အောင်သုံး');else if(l.sub){const n=P(l.slot)?.name||'';sub=M(`代替 ${n}（${f} 没有 ${n}）`,`${n} အစား`)}else if(l.extra)sub=M('病害加','ရောဂါအတွက် ထပ်ထည့်');
     let st=null;if(!l.untracked&&pb&&!l.rec){const v=l.left!=null?l.left:stF[l.use];if(l.nocount||v==null)st=M('没报','မသိရ');else if(l.none||v<=0)st=M('剩 0','ကျန် ၀');else if(p.sub){const n=fmt(v/1000);const cov=Math.floor(v/l.dose+1e-9);st=M(`剩 ${n} L${cov<2*r.tanks?` · 约 ${cov} 桶`:''}`,`ကျန် ${myD(n)} L`)}else{const n=fmt(v/pb);const cov=Math.floor(v/l.dose+1e-9);st=M(`剩 ${n} ${packWord(p)}${cov<2*r.tanks?` · 约 ${cov} 桶`:''}`,`ကျန် ${myD(n)} ${myPack(p)}`)}}
     if(l.partial&&!l.none&&st)st+=my?'':' · 不够';
     return {l,p,cls,sub,st}})}
@@ -243,7 +243,7 @@ function recipeView(){const v=sub.rv||(planOn(S,'AD1',todayStr())?.ver)||'v3';co
   const using=FARMS.filter(f=>planOn(S,f,todayStr())?.ver===v);
   const seg=S.recipe.slice().sort((a,b)=>a.id.localeCompare(b.id,undefined,{numeric:true})).map(x=>`<button class="${x.id===v?'on':''}" data-sub="rv" data-v="${h(x.id)}">${h(x.name)}</button>`).join('');
   if(!r)return `<div class="seg">${seg}</div>`;
-  return `<div class="seg" style="margin-top:8px">${seg}</div><p class="tiny">${using.length?`<b>${using.join('、')} 现在用这版</b>`:'现在没有园用这版'}${r.note?' · '+h(r.note):''}</p>${MIXES.map(m=>`<div class="card"><div class="row"><span class="mixtag" style="background:${MIXC[m]}">${m}</span><h2 class="grow">Mix ${m}</h2></div><table class="t" style="margin-top:6px">${(r.mixes[m]||[]).map((it,i)=>{const p=P(it.pid);return `<tr><td><b>${h(p?.name||it.pid)}</b>${p?.target?`<div class="tiny" style="color:#a63638">${h(p.target)}</div>`:''}${it.cond?` <span class="badge amber">${h(it.cond)}</span>`:''}${(it.pre||[]).length?`<div class="tiny" style="color:#9a4f1c">先用完旧货：${it.pre.map(a=>h(P(a.pid)?.name||a.pid)+' '+fmt(a.dose)).join(' → ')}</div>`:''}${(it.alts||[]).length?`<div class="tiny">没货用：${it.alts.map(a=>h(P(a.pid)?.name||a.pid)+' '+fmt(a.dose)).join(' / ')}</div>`:''}</td><td class="n">${fmt(it.dose)} ${unitOf(p)}</td><td class="n owneronly"><button class="btn sm" data-act="rec-edit" data-v="${h(v)}" data-m="${m}" data-i="${i}">改</button></td></tr>`}).join('')}</table>
+  return `<div class="seg" style="margin-top:8px">${seg}</div><p class="tiny">${using.length?`<b>${using.join('、')} 现在用这版</b>`:'现在没有园用这版'}${r.note?' · '+h(r.note):''}</p>${MIXES.map(m=>`<div class="card"><div class="row"><span class="mixtag" style="background:${MIXC[m]}">${m}</span><h2 class="grow">Mix ${m}</h2></div><table class="t" style="margin-top:6px">${(r.mixes[m]||[]).map((it,i)=>{const p=P(it.pid);return `<tr><td><b>${h(p?.name||it.pid)}</b>${p?.target?`<div class="tiny" style="color:#a63638">${h(p.target)}</div>`:''}${it.cond?` <span class="badge amber">${h(it.cond)}</span>`:''}${it.temp||Number(it.every)>1?` <span class="badge amber">${[Number(it.every)>1?'隔一轮放':'',it.temp?'剩货用完就停':''].filter(Boolean).join(' · ')}</span>`:''}${(it.pre||[]).length?`<div class="tiny" style="color:#9a4f1c">先用完旧货：${it.pre.map(a=>h(P(a.pid)?.name||a.pid)+' '+fmt(a.dose)).join(' → ')}</div>`:''}${(it.alts||[]).length?`<div class="tiny">没货用：${it.alts.map(a=>h(P(a.pid)?.name||a.pid)+' '+fmt(a.dose)).join(' / ')}</div>`:''}</td><td class="n">${fmt(it.dose)} ${unitOf(p)}</td><td class="n owneronly"><button class="btn sm" data-act="rec-edit" data-v="${h(v)}" data-m="${m}" data-i="${i}">改</button></td></tr>`}).join('')}</table>
    <button class="btn sm owneronly" style="margin-top:6px" data-act="rec-edit" data-v="${h(v)}" data-m="${m}" data-i="-1">＋ 加一样</button></div>`).join('')}
   <button class="btn full owneronly" data-act="rec-copy" data-v="${h(v)}">复制成新版本</button><p class="tiny">每桶 200 L 放的量。大改建议先复制成新版本，确认好再到「换版本」让园开始用。</p>`}
 function sheetRecEdit(v,m,i){const r=S.recipe.find(x=>x.id===v);const it=i>=0?r.mixes[m][i]:{pid:'',dose:'',alts:[]};const opts=sel=>S.products.filter(p=>p.active!==false).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${h(p.id)}" ${p.id===sel?'selected':''}>${h(p.name)}</option>`).join('');
@@ -270,7 +270,7 @@ async function setAct(act,a){const id=a.dataset.id;
     case 'rec-save':case 'rec-del':{if(!ME.owner){toast('⚠ 只有 Owner 能改配方');return true}const r=JSON.parse(JSON.stringify(S.recipe.find(x=>x.id===a.dataset.v)));const m=a.dataset.m,i=Number(a.dataset.i);let what;
       if(act==='rec-del'){what=`${r.name} Mix ${m} 拿掉 ${P(r.mixes[m][i].pid)?.name}`;r.mixes[m].splice(i,1)}else{const it={pid:$('#re-p').value,dose:Number($('#re-d').value)};if(!it.pid||!(it.dose>0)){toast('⚠ 选药、填用量');return true}
         const c=$('#re-c').value.trim();if(c)it.cond=c;const alts=[0,1].map(k=>({pid:$('#re-a'+k).value,dose:Number($('#re-ad'+k).value)})).filter(x=>x.pid&&x.dose>0);if(alts.length)it.alts=alts;
-        if(i>=0&&r.mixes[m][i].pre)it.pre=r.mixes[m][i].pre;/* v2 engine: keep old-stock list */
+        if(i>=0){const o=r.mixes[m][i];for(const k of ['pre','temp','every','phase','note'])if(o[k]!=null)it[k]=o[k]}/* keep old-stock list + v3 flags */
         if(i>=0)r.mixes[m][i]=it;else r.mixes[m].push(it);what=`${r.name} Mix ${m} ${i>=0?'改':'加'} ${P(it.pid)?.name} ${it.dose}`}
       await put('recipe',r);await audit(what,'recipe',r.id);closeSheet();toast('已存：'+what);render();return true}
     case 'rec-copy':{if(!ME.owner)return true;const src=S.recipe.find(x=>x.id===a.dataset.v);const n=Math.max(...S.recipe.map(x=>Number(String(x.id).replace(/\D/g,''))||0))+1;
