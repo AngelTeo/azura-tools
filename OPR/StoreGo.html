@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>StoreGo v18</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>StoreGo v19</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,11 +54,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v18</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v19</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
 <script src="cropcare_engine.js?v=1"></script><script>/* StoreGo v18 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
-const APP_VERSION=18;
+const APP_VERSION=19;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan','audit'];
@@ -307,7 +307,7 @@ function poList(st){const L=(st==='ordered'?S.po.filter(x=>owedOf(x).length):S.p
 function sheetRecv(id){const po=S.po.find(x=>x.id===id);const L=po.items.map((it,i)=>({it,i})).filter(x=>owe(x.it)>0);
   sheet(`<h2>收货 · #${po.no} ${h(SUP(po.sup)?.name||'')}</h2><p class="tiny">填<b>这次</b>实际送来几瓶／包和单价。没送来的填 0，会留在「等收货」等下次送；确定不要了，再按「剩下的不要了」。一定要拍单据。</p>
   <table class="t"><tr><th>药</th><th class="n">这次到了</th><th class="n">单价 RM</th></tr>${L.map(({it,i})=>{const p=P(it.pid);const last=lastPrice(it.pid);return `<tr><td>${h(p?.name)}<div class="tiny">订 ${fmt(it.packs)}${Number(it.recvPacks)>0?' · 已到 '+fmt(it.recvPacks)+' · 还欠 '+fmt(owe(it)):''} · ${h(packLabel(p))}${last?' · 上次 '+money(last):''}</div></td><td class="n"><input class="num" inputmode="decimal" data-rq="${i}" value="${fmt(owe(it))}"></td><td class="n"><input class="num" inputmode="decimal" data-rp="${i}" value="${it.price??''}"></td></tr>`}).join('')}</table>
-  <label class="l">单据照片（必拍）</label><input type="file" accept="image/*" capture="environment" id="rphoto">
+  <label class="l">单据照片（必附 · 拍照或从图库选）</label><input type="file" accept="image/*" id="rphoto">
   <div class="row" style="margin-top:14px"><button class="btn p grow" data-act="recv-save" data-id="${h(id)}">收货，进待分货</button><button class="btn" data-act="close">取消</button></div>`)}
 function lastPrice(pid){const L=S.po.flatMap(po=>(po.items||[]).filter(it=>it.pid===pid&&Number(it.price)>0).map(it=>({p:Number(it.price),at:po.recvAt||''}))).sort((a,b)=>a.at<b.at?1:-1);return L[0]?.p||null}
 async function shrink(file){const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)});const k=Math.min(1,1600/Math.max(img.width,img.height));
