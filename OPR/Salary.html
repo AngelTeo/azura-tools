@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v100</title>
+<title>Salary v101</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 100;
+const APP_VERSION = 101;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4120,49 +4120,56 @@ async function cfSaveAll(){
   for(const w of ws){ cfDownload(await cfBlob(w, mk), cfFileName(w, mk)); if(CAN_EDIT && !cfState(w.id, mk)) ((S.confirm ??= {})[mk] ??= {})[w.id] = {st:'SENT', sent:TODAY_KL, note:'', at:TODAY_KL, by:MY_NAME}; await new Promise(r => setTimeout(r, 350)); }
   if(CAN_EDIT) saveAll(); toast(ws.length + ' cards saved'); renderConfirm();
 }
+// v101 (Owner 2026-12-10): 卡片改成中缅双语，老板也看得懂
 async function cfBlob(w, mk){
   try{ await document.fonts.load('700 30px "Noto Sans Myanmar"'); await document.fonts.load('400 26px "Noto Sans Myanmar"'); }catch(e){}
-  const d = cfData(w, mk), ph = await cfPhotos(mk), pics = await Promise.all(d.items.map(it => ph[it.pid] ? cfImg(ph[it.pid]) : null)), [y, m] = mk.split('-').map(Number), MYF = '"Noto Sans Myanmar","Myanmar Text","Padauk",sans-serif', ENF = '"DM Sans",Arial,sans-serif';
-  const W = 1080, P = 64, rowH = 66;
-  const H = 420 + Math.max(1, d.items.length) * rowH + 90 + (d.loan ? 4 * rowH + 120 : 90) + 330;
+  const d = cfData(w, mk), ph = await cfPhotos(mk), pics = await Promise.all(d.items.map(it => ph[it.pid] ? cfImg(ph[it.pid]) : null)), [y, m] = mk.split('-').map(Number);
+  const MYF = '"Noto Sans Myanmar","Myanmar Text","Padauk",sans-serif', ENF = '"DM Sans",Arial,sans-serif', ZHF = '"Noto Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei","Noto Sans Myanmar","Myanmar Text",sans-serif';
+  const W = 1080, P = 64, rowH = 66, GREY = '#8a857b', INK = '#1a1916', GREEN = '#2d5a3d';
+  const H = 520 + Math.max(1, d.items.length) * rowH + 120 + (d.loan ? 4 * rowH + 130 : 100) + 420;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  const right = (txt, x, yv) => { g.fillText(txt, x - g.measureText(txt).width, yv); };
+  // 缅文后面接一段灰色中文（老板看得懂）
+  const pair = (my, zh, x, yv, myFont, zhSize) => { g.font = myFont; g.fillText(my, x, yv); const wd = g.measureText(my).width; if(zh){ const f = g.fillStyle; g.fillStyle = GREY; g.font = '400 ' + (zhSize || 24) + 'px ' + ZHF; g.fillText(zh, x + wd + 16, yv); g.fillStyle = f; } };
   g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#2d5a3d'; g.fillRect(0, 0, W, 150);
+  g.fillStyle = GREEN; g.fillRect(0, 0, W, 150);
   g.fillStyle = '#ffffff'; g.font = '700 40px ' + ENF; g.fillText('Azura Delta', P, 70);
-  g.font = '400 28px ' + ENF; g.fillText(MONTHS[m-1] + ' ' + y + ' · Salary check', P, 118);
+  g.font = '400 28px ' + ZHF; g.fillText(y + ' 年 ' + m + ' 月 · 工资核对 Salary check', P, 118);
   let yy = 215;
-  g.fillStyle = '#1a1916'; g.font = '700 40px ' + MYF; g.fillText(MY_MONTHS[m-1] + 'လ လစာ မထုတ်ခင် စစ်ပေးပါ', P, yy); yy += 62;
-  g.font = '700 46px ' + ENF; g.fillText(w.name, P, yy); yy += 70;
+  g.fillStyle = INK; g.font = '700 40px ' + MYF; g.fillText(MY_MONTHS[m-1] + 'လ လစာ မထုတ်ခင် စစ်ပေးပါ', P, yy); yy += 46;
+  g.fillStyle = GREY; g.font = '400 26px ' + ZHF; g.fillText(m + ' 月工资出之前，请核对下面的扣款', P, yy); yy += 64;
+  g.fillStyle = INK; g.font = '700 46px ' + ENF; g.fillText(w.name, P, yy); yy += 70;
   const line = () => { g.strokeStyle = '#e2ddd3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, yy); g.lineTo(W - P, yy); g.stroke(); };
-  const right = (txt, x, yv) => { const tw = g.measureText(txt).width; g.fillText(txt, x - tw, yv); };
-  // 个人扣款
-  g.fillStyle = '#2d5a3d'; g.font = '700 32px ' + MYF; g.fillText('၁။ ကိုယ်တိုင်ဝယ်ထားသော ပစ္စည်းများ', P, yy); g.font = '400 24px ' + ENF; g.fillStyle = '#888'; right('Personal items', W - P, yy); yy += 20; line(); yy += 46;
-  g.fillStyle = '#1a1916';
-  if(!d.items.length){ g.font = '400 30px ' + MYF; g.fillText('ဒီလ ဝယ်ထားတာ မရှိပါ', P, yy); yy += rowH; }
+  // ① 自己买的东西
+  g.fillStyle = GREEN; pair('၁။ ကိုယ်တိုင်ဝယ်ထားသော ပစ္စည်းများ', '', P, yy, '700 32px ' + MYF); g.fillStyle = GREEN; g.font = '700 26px ' + ZHF; right('① 自己买的东西', W - P, yy); yy += 20; line(); yy += 50;
+  g.fillStyle = INK;
+  if(!d.items.length){ pair('ဒီလ ဝယ်ထားတာ မရှိပါ', '本月没有买东西', P, yy, '400 30px ' + MYF, 26); yy += rowH; }
   d.items.forEach((it, i) => { g.font = '400 28px ' + ENF; g.fillStyle = '#666'; g.fillText(it.date ? it.date.slice(8,10) + '/' + it.date.slice(5,7) : '--', P, yy);
     const im = pics[i], bx = P + 104, by = yy - 40, bs = 52;
     if(im){ g.save(); g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.clip(); g.fillStyle = '#f4f1ea'; g.fillRect(bx, by, bs, bs);
       const sc = Math.max(bs / im.naturalWidth, bs / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc; g.drawImage(im, bx + (bs - iw) / 2, by + (bs - ih) / 2, iw, ih); g.restore();
       g.strokeStyle = '#e2ddd3'; g.lineWidth = 1.5; g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.stroke(); }
     else { g.font = '32px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.fillText(cfIcon(it.what), bx + 8, yy + 2); }
-    g.font = '400 28px ' + ENF;
-    g.fillStyle = '#1a1916'; let what = it.what + (it.gift ? ' (free)' : ''); while(g.measureText(what).width > 540 && what.length > 4) what = what.slice(0, -2); if(what !== it.what + (it.gift ? ' (free)' : '')) what += '…';
+    g.font = '400 28px ' + ENF; g.fillStyle = INK; const full = it.what + (it.gift ? ' (free)' : ''); let what = full; while(g.measureText(what).width > 540 && what.length > 4) what = what.slice(0, -2); if(what !== full) what += '…';
     g.fillText(what, P + 176, yy); g.font = '700 28px ' + ENF; right('RM ' + it.amt.toFixed(2), W - P, yy); yy += rowH; });
-  yy -= 18; line(); yy += 48; g.font = '700 30px ' + MYF; g.fillText('စုစုပေါင်း', P, yy); g.font = '700 32px ' + ENF; right('RM ' + d.total.toFixed(2), W - P, yy); yy += 80;
-  // 借款
-  g.fillStyle = '#2d5a3d'; g.font = '700 32px ' + MYF; g.fillText('၂။ ချေးငွေ', P, yy); g.font = '400 24px ' + ENF; g.fillStyle = '#888'; right('Loan', W - P, yy); yy += 20; line(); yy += 46;
-  g.fillStyle = '#1a1916';
-  if(!d.loan){ g.font = '400 30px ' + MYF; g.fillText('ချေးငွေ မရှိပါ', P, yy); yy += rowH; }
-  else [['ချေးထားသည့် စုစုပေါင်း', d.loan.loaned, false], ['ယခင်လများတွင် ပြန်ဆပ်ပြီး', d.loan.paidBefore, false], ['ဒီလ ဖြတ်မည်', d.loan.thisMonth, true], ['ဖြတ်ပြီးနောက် ကျန်ငွေ', d.loan.after, true]].forEach(r => {
-    g.font = (r[2] ? '700 ' : '400 ') + '29px ' + MYF; g.fillText(r[0], P, yy); g.font = (r[2] ? '700 ' : '400 ') + '29px ' + ENF; right('RM ' + Number(r[1]).toFixed(2), W - P, yy); yy += rowH; });
+  yy -= 18; line(); yy += 50; g.fillStyle = INK; pair('စုစုပေါင်း', '合计', P, yy, '700 30px ' + MYF, 26); g.fillStyle = INK; g.font = '700 32px ' + ENF; right('RM ' + d.total.toFixed(2), W - P, yy); yy += 84;
+  // ② 借款
+  g.fillStyle = GREEN; pair('၂။ ချေးငွေ', '', P, yy, '700 32px ' + MYF); g.fillStyle = GREEN; g.font = '700 26px ' + ZHF; right('② 借款', W - P, yy); yy += 20; line(); yy += 50;
+  g.fillStyle = INK;
+  if(!d.loan){ pair('ချေးငွေ မရှိပါ', '没有借款', P, yy, '400 30px ' + MYF, 26); yy += rowH; }
+  else [['ချေးထားသည့် စုစုပေါင်း', '借款总额', d.loan.loaned, false], ['ယခင်လများတွင် ပြန်ဆပ်ပြီး', '之前已还', d.loan.paidBefore, false], ['ဒီလ ဖြတ်မည်', '本月扣', d.loan.thisMonth, true], ['ဖြတ်ပြီးနောက် ကျန်ငွေ', '扣完还欠', d.loan.after, true]].forEach(r => {
+    g.fillStyle = INK; pair(r[0], r[1], P, yy, (r[3] ? '700 ' : '400 ') + '29px ' + MYF, 24); g.fillStyle = INK; g.font = (r[3] ? '700 ' : '400 ') + '29px ' + ENF; right('RM ' + Number(r[2]).toFixed(2), W - P, yy); yy += rowH; });
   yy += 30;
   // 请回复
-  g.fillStyle = '#f4f1ea'; g.fillRect(P - 20, yy, W - 2*P + 40, 250); yy += 60;
-  g.fillStyle = '#1a1916'; g.font = '700 30px ' + MYF; g.fillText('မှန်ရင် «မှန်ပါတယ်» လို့ ပြန်ပို့ပေးပါ။', P, yy); yy += 56;
-  g.font = '400 28px ' + MYF; g.fillText('မှားနေရင် ဘယ်တစ်ခု မှားလဲ ရေးပြီး ပြန်ပို့ပေးပါ။', P, yy); yy += 56;
-  if(CF_DUE){ const dd = CF_DUE; g.font = '700 28px ' + MYF; g.fillStyle = '#b3261e'; g.fillText(dd.slice(8,10) + '/' + dd.slice(5,7) + ' ရက်နေ့ မတိုင်ခင် ပြန်ပို့ပေးပါ။', P, yy); }
-  yy += 70;
-  g.fillStyle = '#888'; g.font = '400 24px ' + ENF; g.fillText('Food is shared by everyone and is not on this card. · Boss Angel', P, yy);
+  const boxTop = yy; g.fillStyle = '#f4f1ea'; g.fillRect(P - 20, boxTop, W - 2*P + 40, CF_DUE ? 330 : 250); yy += 58;
+  g.fillStyle = INK; g.font = '700 30px ' + MYF; g.fillText('မှန်ရင် «မှန်ပါတယ်» လို့ ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('对的话，回「မှန်ပါတယ်」（意思是：对）', P, yy); yy += 56;
+  g.fillStyle = INK; g.font = '400 28px ' + MYF; g.fillText('မှားနေရင် ဘယ်တစ်ခု မှားလဲ ရေးပြီး ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('不对的话，写出哪一笔不对再回', P, yy); yy += 56;
+  if(CF_DUE){ const dd = CF_DUE.slice(8,10) + '/' + CF_DUE.slice(5,7); g.fillStyle = '#b3261e'; g.font = '700 28px ' + MYF; g.fillText(dd + ' ရက်နေ့ မတိုင်ခင် ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
+    g.font = '400 24px ' + ZHF; g.fillText('请在 ' + dd + ' 之前回复', P, yy); yy += 56; }
+  yy += 50;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('伙食是大家平分的，不在这张卡上 · Boss Angel', P, yy);
   const hh = Math.min(H, yy + 40), k = 720 / W, out = document.createElement('canvas'); out.width = 720; out.height = Math.round(hh * k);
   const og = out.getContext('2d'); og.fillStyle = '#ffffff'; og.fillRect(0, 0, out.width, out.height); og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, W, hh, 0, 0, out.width, out.height);
   return await new Promise(r => out.toBlob(r, 'image/jpeg', 0.88));
