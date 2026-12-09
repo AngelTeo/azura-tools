@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>FarmBook v1 · Azura Delta 农场标准手册</title>
+<title>FarmBook v2 · Azura Delta 农场标准手册</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
@@ -242,12 +242,66 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 .fg2{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.fl{display:block;font-size:12px;color:var(--mut);margin:8px 0 3px}#mBody input,#mBody select,#mBody textarea{width:100%}
 @media (max-width:820px){.dx>*{min-width:0}.nav{flex-wrap:wrap;height:auto;row-gap:4px}.saved,.btn-nav{display:none}.ov-top{grid-template-columns:1fr 1fr}.dx{grid-template-columns:1fr}.dx-side{position:static;max-height:none;display:flex;overflow-x:auto;gap:4px;padding:6px}.dx-g{display:none}.dx-t{white-space:nowrap;flex:0 0 auto}.dx-t small,.dx-t em{display:none}.fg2{grid-template-columns:1fr}.nav-search{order:9;max-width:none;flex-basis:100%;margin:6px 0}}
 @media print{.nav,.no-print,.ov,.dx-side{display:none!important}.dx{display:block}body{background:#fff}.dx-e{break-inside:avoid}}
+
+.fb-tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.fb-tile,.fb-link{border:1px solid #d7e5da;background:white;border-radius:15px;padding:14px;text-align:left;color:#234b33;font:inherit;cursor:pointer}
+.fb-tile{min-height:136px;display:flex;flex-direction:column;gap:7px}
+.fb-tile b{font-size:17px}.fb-tile .emo{font-size:26px}.fb-tile small{font-size:12px;color:#627a68}
+.fb-title{padding:14px;background:#eef7ee;border-radius:14px;margin:0 0 12px}
+.fb-title h1{margin:0 0 5px;font-size:24px;color:#26533a}.fb-title p{margin:0;font-size:13px;color:#617765}
+.fb-quick{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
+.fb-link b{font-size:15px}.fb-link small{display:block;color:#728275;margin-top:5px}
+.fb-snap{background:#fff;border:1px solid #dce7dd;border-radius:12px;padding:13px;margin:10px 0}
+.fb-snap h3{font-size:16px;color:#246448;margin:0 0 6px}.fb-snap p{margin:5px 0;white-space:pre-line}
+.fb-caution{background:#fff5e7;border-left:4px solid #d59727;padding:11px;font-size:12px;border-radius:7px;margin:10px 0}
+.fb-legacy{margin:15px 0;border:1px solid #dae5d9;border-radius:12px;background:white}
+.fb-legacy>summary{cursor:pointer;padding:13px;font-weight:700}.fb-legacy>div{padding:0 10px 10px}
+.fb-back{font:inherit;background:none;border:0;color:#2d6d4b;padding:8px 0;cursor:pointer}
+@media(max-width:460px){.fb-tile{padding:12px;min-height:125px}.fb-quick{grid-template-columns:1fr 1fr}}
+
+.fb-sop-bar{display:flex;gap:7px;flex-wrap:wrap;margin:10px 0 14px}
+.fb-sop-bar button{border:1px solid #d3e2d7;background:white;border-radius:20px;padding:8px 12px;font:inherit;cursor:pointer;font-weight:700;color:#326348}
+.fb-sop-bar button.active{background:#2d6846;color:white}
+.fb-sop-catalog{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.fb-sop-tile{background:#fff;border:1px solid #dce6dc;border-radius:15px;padding:14px 11px;text-align:left;display:flex;flex-direction:column;gap:6px;cursor:pointer;font:inherit;color:#273b2b;min-height:176px}
+.fb-sop-emoji{font-size:27px}.fb-sop-title{font-size:17px;font-weight:900;line-height:1.3}.fb-sop-en{font-size:12px;color:#708172}
+.fb-sop-info{font-size:12px;color:#58725e;margin-top:auto}.fb-sop-approved,.fb-sop-pending{align-self:flex-start;border-radius:14px;padding:4px 8px;font-size:11px;font-weight:800}
+.fb-sop-approved{background:#eaf5ea;color:#226342}.fb-sop-pending{background:#fff0d8;color:#875b0e}
+.fb-sop-detail{background:white;border:1px solid #dbe5db;border-radius:17px;padding:17px 14px}
+.fb-sop-detail h2{margin:1px 0 2px;font-size:23px}.fb-sop-detail h3{margin:17px 0 10px;font-size:17px}
+.fb-sop-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;font-size:12px;color:#607561;margin:13px 0}
+.fb-sop-meta>span{border-radius:10px;background:#f2f6f2;padding:7px 9px}
+.fb-sop-meta .fb-sop-pending{background:#fff1d9}.fb-sop-meta .fb-sop-approved{background:#eaf5ea}
+.fb-sop-step{display:flex;align-items:flex-start;gap:11px;padding:12px 3px;border-bottom:1px solid #e8eee8;font-size:15px;line-height:1.55}
+.fb-sop-index{width:29px;height:29px;background:#216844;color:white;border-radius:50%;flex:none;text-align:center;line-height:29px;font-weight:900}
+.fb-sop-check{padding:7px 10px;background:#f0f7f0;border-radius:9px;margin:6px 0;color:#265c3d;font-size:14px}
+.fb-sop-foot{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center;padding-top:11px;font-size:12px}
+.fb-sop-foot a{border:1px solid #bcd9c6;border-radius:8px;padding:8px 11px;color:#196342;text-decoration:none;font-weight:700}
+@media(max-width:440px){.fb-sop-tile{min-height:165px}.fb-sop-title{font-size:16px}}
+
+.fb-selector{margin:10px 0}.fb-selector>b{display:block;font-size:13px;color:#456a50;margin-bottom:5px}
+.fb-tsummary{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0}
+.fb-tsummary>span{border-radius:11px;background:#eaf5ee;color:#285b3c;padding:10px 12px;font-size:13px}
+.fb-timetable{border:1px solid #d5e4d8;border-radius:13px;overflow:hidden;background:#fff}
+.fb-thead,.fb-tline{display:grid;grid-template-columns:84px minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.fb-thead{background:#2f6445;color:white;font-size:12px;font-weight:800}
+.fb-thead span{padding:10px 7px}
+.fb-tline{border-top:1px solid #e8efea;min-height:44px}
+.fb-tline>div{padding:7px 6px;display:flex;flex-direction:column;justify-content:center;min-width:0}
+.fb-tclock{font-size:12px;font-weight:800;color:#294d35;white-space:nowrap}
+.fb-twater{background:#edf6ff;color:#205b88}
+.fb-tfert{background:#eef7ec;color:#286437}
+.fb-tline strong{font-size:14px}.fb-tiny{font-size:10px;line-height:1.3;color:#607c6a}
+.fb-off{color:#b9c2bc;font-size:12px}.fb-tidle{opacity:.8}
+@media(max-width:430px){.fb-thead,.fb-tline{grid-template-columns:77px minmax(0,1fr) minmax(0,1fr)}.fb-thead span{padding:9px 5px;font-size:11px}.fb-tline strong{font-size:13px}.fb-tline>div{padding:7px 5px}}
+
+.fb-day-table{border:1px solid #d9e5d9;border-radius:12px;overflow:hidden;margin:12px 0}.fb-day-row{display:grid;grid-template-columns:96px 69px minmax(0,1fr);border-top:1px solid #e7eee7;min-height:54px;background:white}.fb-day-row:first-child{border-top:0}.fb-day-row>div{padding:9px 6px;display:flex;flex-direction:column;justify-content:center;font-size:12px}.fb-day-time{font-weight:850;color:#315c3f}.fb-day-status{color:#357253;font-weight:750}.fb-day-row strong{font-size:13px}.fb-day-note{color:#708173;font-size:11px;margin-top:3px}.fb-day-flex .fb-day-status{color:#90601f}.fb-day-flex{background:#fffdf6}@media(max-width:450px){.fb-day-row{grid-template-columns:79px 56px minmax(0,1fr)}.fb-day-row>div{padding:8px 4px;font-size:11px}.fb-day-row strong{font-size:12px}}
 </style>
 </head>
 <body>
 <div id="gate">
   <div class="card">
-    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">FarmBook <span class="ver">v1</span></div>
+    <div style="font-size:18px;font-weight:700;color:var(--layer);margin-bottom:4px">FarmBook <span class="ver">v2</span></div>
     <div class="hint" style="margin-bottom:14px">Azura Delta · Operations</div>
     <div id="gateMsg"><div class="alert alert-info"><span>ℹ</span><div>Checking your sign-in…</div></div></div>
     <a class="btn btn-pri" id="gateHome" href="../index.html" style="width:100%;justify-content:center;text-decoration:none;display:none">← Back to Home</a>
@@ -257,7 +311,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 <div id="app" style="display:none">
   <nav class="nav">
     <button class="nav-home" title="Back to Home" onclick="location.href='../index.html'">←</button>
-    <div class="nav-logo">📖 FarmBook <span class="ver">v1</span></div>
+    <div class="nav-logo">📖 FarmBook <span class="ver">v2</span></div>
     <div class="nav-search no-print"><input id="q" type="search" placeholder="Search 搜寻（中文 / English / Melayu）" oninput="onSearch()"></div>
     <div class="nav-r">
       <span class="saved" id="savedAt">Loaded --:--</span>
@@ -290,7 +344,7 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
    Entries live in owner_data.dict_entry and are read / saved only through dict_owner_* (OWNER hard-coded in the database).
    Every save is a new version; nothing is deleted. This page has no entry text, no harvest numbers and no money in it.
    ══════════════════════════════════════════════════════════════ */
-const APP_VERSION = 1;
+const APP_VERSION = 2;
 const SYS = 'Dictionary';
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
@@ -318,6 +372,7 @@ const TABS = [
 ];
 const ST = {ours:{l:'Ours · 已确认', c:'st-ours'}, standard:{l:'Standard · 标准资料（待确认）', c:'st-std'}, placeholder:{l:'To fill · 待填', c:'st-ph'}, void:{l:'Removed · 已移除', c:'st-void'}};
 let sb = null, ME = null, LOADED = false, loadedAt = null, E = [], BENCH = null, CYC = [], TAB = 'overview', FIL = '', SHOWVOID = false, DIRTY = false;
+let FB_HUB='', FB_FORMULA='ab';
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -376,7 +431,7 @@ function renderSide(){
 }
 function go(k){
   if(DIRTY && !confirmLeave()) return;
-  TAB = k; FIL = ''; $('q').value = ''; history.replaceState(null, '', '#' + k); render(); window.scrollTo(0, 0);
+  FB_HUB=''; TAB = k; FIL = ''; $('q').value = ''; history.replaceState(null, '', '#' + k); render(); window.scrollTo(0, 0);
 }
 function onSearch(){ renderMain(); }
 function confirmLeave(){ return window.__noConfirm || window.confirm('Leave without saving? Your changes will be lost.'); }
@@ -389,6 +444,7 @@ function renderMain(){
     m.innerHTML = `<h1 class="pt">Search · 搜寻 “${esc(q)}” <span class="hint">${hits.length} found</span></h1>` + (hits.length ? hits.map(e => card(e, true)).join('') : '<div class="card empty">Nothing found. Try another word, or Chinese / English / Malay.</div>');
     return;
   }
+  if(FB_HUB)return renderFarmHub();
   if(TAB === 'overview') return renderOverview();
   const t = tabOf(TAB), c = counts(TAB);
   let xs = live().filter(e => TAB === 'all' || e.tab === TAB);
@@ -416,6 +472,141 @@ function card(e, showTab){
   </div>`;
 }
 function srcName(u){ try{ return new URL(u).hostname.replace(/^www\./, ''); }catch(e){ return u; } }
+
+/* FarmBook v2 view-only hubs. Existing Dictionary records remain in owner_data.dict_entry. */
+function fbGo(h){FB_HUB=h;TAB='overview';history.replaceState(null,'','#'+(h||'overview'));render();window.scrollTo(0,0)}
+function fbFormula(k){FB_FORMULA=k;fbGo('formula')}
+const FB_FORMS=[
+ {id:'ab',name:'AB 肥 · 四份母液',sub:'A1 / A2 / B1 / B2'},
+ {id:'jwa',name:'JWA · 200 L 制作',sub:'原料、静置和电动搅拌'},
+ {id:'drip',name:'Drip · 滴灌 SOP',sub:'链接当前 DripGo，不复制未核对时间'},
+ {id:'spray',name:'喷药 Formula · Pending',sub:'另一研究尚未完成'}
+];
+function fbHome(){
+ const c=counts('all');
+ return `<div class="fb-title"><h1>FarmBook · 农场标准手册</h1><p>从工作任务进入知识，不必先看统计和长列表。</p></div>
+ <div class="fb-tiles">
+ <button class="fb-tile" onclick="fbGo('formula')"><span class="emo">🧪</span><b>Formula · 配方</b><small>AB 肥、JWA、Drip、喷药配方</small></button>
+ <button class="fb-tile" onclick="fbGo('sop')"><span class="emo">📋</span><b>Work SOP · 工作标准</b><small>工人日常工作、工头巡园、采收、安全</small></button>
+ <button class="fb-tile" onclick="fbGo('diagnosis')"><span class="emo">🔍</span><b>Crop Diagnosis · 病虫诊断</b><small>巡园 SOP、图片目录、详细教学卡</small></button>
+ <button class="fb-tile" onclick="fbGo('solutions')"><span class="emo">🛠️</span><b>Solutions · 解决方案</b><small>现场处理、药品、审批和复查</small></button></div>
+ <div class="fb-snap"><b>原有知识资料</b><p class="hint">${c.n} 条词条 · ${c.ours} 已确认 · ${c.std} 标准待确认 · ${c.ph} 待填。所有资料及历史版本照旧保留。</p>
+ <div class="fb-quick">${[['nursery','育苗'],['transplant','定植'],['harvest','采收'],['nutrition','养分施肥'],['water','水肥灌溉'],['pests','虫害'],['diseases','病害'],['all','所有词条']].map(([k,t])=>`<button class="fb-link" onclick="go('${k}')"><b>${t}</b><small>${counts(k).n} 条</small></button>`).join('')}</div></div>
+ <details class="fb-legacy"><summary>📊 查看旧版种植周期、分类统计及完整分类清单</summary><div id="fb-old-overview"></div></details>`;
+}
+
+const FB_SOPS=[{"id":"timeline","icon":"🕒","title":"每日水肥时间表","en":"Daily water & fertiliser timetable","role":"工头／顾水肥人员","freq":"每天 6 AM–7 PM","status":"已确认时间与分钟","ref":"2026-12-06 Owner 最终确认时间／FertiGo 实际记录","link":"FertiGo.html","steps":[],"check":[],"warning":"本时间表是工作参考，不自动开启灌溉，也不替代现场实际记录。11 AM/12 PM DRIP 具体添加品项按 DripGo 每周安排。"},{"id":"workerday","icon":"👷","title":"工人全天工作安排","en":"Worker Daily Schedule","role":"全部田间工人／工头负责分组","freq":"每天 6:50 AM 开始","status":"按 Owner 2026-12-09 提供的安排","ref":"Owner 已确定的工作时段","link":"","steps":["6:50–7:00 AM：全体接受任务及准备。","7:00–9:00 AM：全体巡园检查，拍照报告异常。","9:00 AM 起按当天任务分两组：DAUN TALI RUMPUT、POTONG SUSUN BUAH。","12:00–2:00 PM：全体休息；负责 AIR/BAJA 的人员仍需依既定时间工作，同时安排下午田间任务。","2:00–4:30 PM：两组继续当天下午田间工作。","4:30 PM：园区收尾，全体回主区。","5:00 PM：开始核实收成数量及分级。","7:00 PM：喷药，依 SprayGo 当日已批准指令执行。"],"check":["每天早上已巡园","上午及下午分组已明确","收成果量与分级已核实","喷药按照已批准安排"],"warning":"5:00 PM 采收分级的结束时间未确认，不能假设为全体一直工作到 7 PM；7:00 PM 喷药仅由指定合格人员按获批喷药指令执行。"},{"id":"scout","icon":"📷","title":"早上巡园拍照","en":"Morning crop inspection","role":"工人 → 工头","freq":"每天早上","status":"已确认框架","ref":"SprayGo · 发现问题","link":"SprayGo.html","steps":["按顺序检查整株、嫩叶正面、叶背、花、果实、茎与节位六个位置。","发现异常时，先拍整株或整体位置，再拍可疑部位近照；不要只拍到一个模糊小点。","记录 AD1／AD2／AD3、区或行、异常位置；立即交工头复查。","工头查看照片，找同区是否还有相同症状；不能确定时保持待确认。"],"check":["照片有整株与局部","能看出园区与位置","异常已交工头"],"warning":"严重萎蔫、果腐、茎部异常及新发花叶卷叶应优先报告；照片只是观察证据，不自动确诊。"},{"id":"water","icon":"💧","title":"每天滴灌／走水","en":"Watering & EC","role":"工头执行／检查","freq":"按当前园区时刻表","status":"时间表待核实","ref":"FertiGo + DripGo","link":"FertiGo.html","steps":["按当前园区批准的时间与区块顺序，由工头手动开启和关闭开关。","核对当天是水、肥还是仅走水；不可把系统时间当成自动注肥或自动 EC 控制。","记录对应时间、分钟数、实际 EC 和异常。原始 EC、加肥前及加肥后 EC 必须分清。","发现水管、过滤器、阀门异常或水肥未完成，立即停止擅自调整并报告。"],"check":["水／肥类型与实际时间一致","EC 与实际记录一致","异常已留记录"],"warning":"完整每小时作业格子、幼苗阶段、热／雨天气分钟数尚未在本页逐项核对；正式操作以负责人批准的当前班表为准。"},{"id":"fert","icon":"🧪","title":"AB 肥母液配制","en":"AB stock solution","role":"指定配肥人员／工头复核","freq":"需要重新配制时","status":"配方核对中","ref":"FarmBook · Formula","link":"","steps":["先核对目前获批准的配方版本及 A1／A2／B1／B2 分组。","按正式配方称量原料，逐项核对名称、重量及对应母液桶。","分别处理 A、B 母液，不得擅自把不同母液原料合并成一桶浓缩液。","配制、标记与操作记录完成后由工头复核；不清楚的替代原料先停止。"],"check":["版本一致","原料与重量核对","桶及人员已标识"],"warning":"FarmBook 中的配方快照仍需与正式 FertiGo 配方逐项核对。工作 SOP 不应维护第二套独立配方数值。"},{"id":"jwa","icon":"🛢️","title":"JWA 200 L 制作","en":"JWA preparation","role":"指定制作人员／工头复核","freq":"需要制作时","status":"步骤已有，安全核验待完成","ref":"FarmBook · Formula / JWA","link":"","steps":["查看 FarmBook Formula 的 JWA 200 L 配方，核对 UNID、棕榈油和初始用水。","依照确认的制作步骤使用手持式电动搅拌器混合，遵守设备安全要求。","按既定步骤静置 2–3 天，之后补水至成品总量 200 L。","贴上制作日期、批次及负责人；是否与某药混用必须另行核实。"],"check":["原料及批次已登记","静置时间可追溯","成品数量及容器有标识"],"warning":"JWA 并非看到虫害就能直接添加的通用药。应核对实际化学安全、配伍和使用条件。"},{"id":"spray","icon":"🧴","title":"执行喷药","en":"Spraying operation","role":"工头安排／指定工人执行","freq":"收到已批准指令时","status":"流程已确认","ref":"SprayGo","link":"SprayGo.html","steps":["打开 SprayGo 当天对应的 AD 园区喷药卡，核实配方版本、药品、桶数和批准指令。","按农药标签和负责人指令检查个人防护、器材、天气、混配与采收安全间隔。","实际喷药后才按「喷好了」；没喷则按「没喷」，依现有流程记录原因及补喷／顺延。","记录真实用量、执行时间及异常；任何临时加药必须先由 OWNER 批准。"],"check":["使用正确园区和版本","喷药与未喷状态准确","现场问题已记录"],"warning":"不能仅凭 FarmBook 图片自动开喷药单；不得把「计划喷」误记为「已经喷完」。"},{"id":"prune","icon":"✂️","title":"修枝／整枝","en":"Pruning & training","role":"工人执行／工头抽查","freq":"按生长阶段与现场任务","status":"标准待详细确认","ref":"旧 FarmBook · Pruning & training","link":"","steps":["按照工头指定的植株生长阶段和修枝区域开展工作，不擅自改变修剪标准。","剪枝前确认植株和支撑是否稳固，避免拉裂茎部或损伤果实。","看见茎部纵裂、萎梢、虫孔或软腐先拍照报告，不能全当成一般修枝伤。","工作结束后由工头检查修剪质量、受伤植株及遗留枝叶。"],"check":["执行范围已复核","异常植株有照片","清理及工具处理已完成"],"warning":"具体留枝数量、摘叶标准和各生长阶段修枝图尚未得到正式确认，本卡不能代替现场工头指令。"},{"id":"harvest","icon":"🍆","title":"采收与每日收成报告","en":"Harvest & daily reporting","role":"采收工人／工头汇总","freq":"按当天采收安排","status":"报告原则已确认","ref":"旧 FarmBook · Harvest","link":"","steps":["按工头当天确认的成熟度、外观和采收安排进行采收。","发现虫孔、腐烂、水渍斑、表皮伤等异常果，先分开并拍照报告。","每一园区当天的收成数量由工头核实，再按现有 WhatsApp 群组报告。","需要更正数量时明确写出更正值，避免不同报告互相覆盖。"],"check":["园区与日期清楚","收成数量已核实","异常果有分类记录"],"warning":"具体采收成熟标准、包装规格和每园截止报告时间尚待整理确认。"},{"id":"grade","icon":"📦","title":"分级／包装／交货","en":"Grading & post-harvest","role":"采收后处理人员／工头","freq":"当天有采收时","status":"分级细节待确认","ref":"旧 FarmBook · Grading & post-harvest","link":"","steps":["按现行客户或园区要求分级；不可把疑似腐烂、虫蛀果混入可售批次。","记录采收批次、分级数量和包装单位，避免重量或件数混淆。","包装和搬运时尽量避免压伤、擦伤、日晒及重复倒装。","交付前由工头复核数量和异常处理记录。"],"check":["分级依据可追溯","包装数量清楚","交付前完成核对"],"warning":"分级尺寸、重量、包装单位与客户标准尚需核对；本卡暂不提供未经确认的数字。"},{"id":"fault","icon":"🔧","title":"设备／水管异常上报","en":"Equipment fault report","role":"发现者立即报告／工头处理","freq":"发生异常时","status":"流程已确认","ref":"DripGo、StoreGo、FarmBook","link":"DripGo.html","steps":["看到漏水、堵塞、阀门故障、过滤器问题或机械零件损坏时，先确保现场安全。","拍一张能看出设备位置的照片，再拍损坏零件近照。","报告 AD 园区、具体区块、问题描述以及是否影响当天水肥工作。","由工头判断能否使用现有备件；需要采购时走正式物品申请流程。"],"check":["位置与零件照片齐全","故障是否影响生产已说明","跟进人员明确"],"warning":"未经确认，不可用临时更换部件导致灌溉时间、EC、剂量或库存记录改变。"},{"id":"nightplan","icon":"🌙","title":"晚上报告明日工作安排","en":"Next-day work plan","role":"工头","freq":"每天晚上","status":"工作原则已确认","ref":"Work SOP · 工头管理规则","link":"","steps":["晚上核对当天未完成、异常及明天继续跟进的工作。","按 AD1／AD2／AD3 指定明天各组做什么，并清楚列出负责人和区域。","水肥工作按已批准的时间表，不与巡园、喷药等工作遗漏或冲突。","将明日工作安排发给管理层；管理层需要更改时，由工头统一转达各组。"],"check":["明天每组有明确工作","负责人及园区清楚","异常跟进已经交代"],"warning":"本卡是工作分配的报告 SOP，FarmBook 负责教学；正式工头分配功能仍需放在 Kedai Runcit 工头页面。"}];
+let FB_SOP_FILTER='all', FB_SOP_DETAIL='';
+
+let FB_WEATHER='normal',FB_GROWTH='normal';
+const FB_TIMES=[
+ {t:'6:00 AM'},{t:'7:00 AM',fert:'BAJA'},{t:'8:00 AM'},{t:'9:00 AM',fert:'BAJA'},
+ {t:'10:00 AM'},{t:'11:00 AM',drip:'DRIP'},{t:'12:00 PM',drip:'DRIP'},
+ {t:'1:00 PM',water:1},{t:'2:00 PM',water:1},{t:'3:00 PM',water:1},
+ {t:'4:00 PM',water:1},{t:'5:00 PM',water:1},
+ {t:'6:00 PM',fert:'BAJA',fertTime:'6:30 PM'},
+ {t:'7:00 PM'}
+];
+function fbTimelineSet(kind,val){if(kind==='weather')FB_WEATHER=val;else FB_GROWTH=val;renderFarmHub()}
+function fbTimelineView(){
+ const seedlings={
+  young:{label:'幼苗',ec:'1.30',fert:'1 分钟',water:'1 分 30 秒'},
+  two:{label:'第 2 周',ec:'1.70',fert:'1 分 30 秒',water:'1 分 30 秒'},
+  three:{label:'第 3 周',ec:'1.90',fert:'1 分 30 秒',water:'1 分 30 秒'}
+ };
+ const seed=seedlings[FB_GROWTH],ec=seed?seed.ec:'2.30';
+ const water=seed?seed.water:FB_WEATHER==='rain'?'2 分 30 秒':FB_WEATHER==='hot'?'5 分钟':'3 分钟';
+ const fert=seed?seed.fert:'2 分 30 秒';
+ const opt=(key,items,chosen)=>items.map(([k,t])=>`<button class="${k===chosen?'active':''}" onclick="fbTimelineSet('${key}','${k}')">${t}</button>`).join('');
+ const lines=FB_TIMES.map(x=>{
+  const w=x.water?`<strong>${water}</strong><span class="fb-tiny">走水 · AIR</span>`:x.drip?`<strong>2 分 30 秒</strong><span class="fb-tiny">DRIP · 每周品项查 DripGo</span>`: '<span class="fb-off">—</span>';
+  const f=x.fert?`<strong>${fert}</strong><span class="fb-tiny">${x.fertTime?x.fertTime+' · ':''}BAJA · EC ${ec}</span>`:'<span class="fb-off">—</span>';
+  const active=!!(x.water||x.drip||x.fert);
+  return `<div class="fb-tline ${active?'fb-tactive':'fb-tidle'}"><div class="fb-tclock">${x.t}</div><div class="fb-twater">${w}</div><div class="fb-tfert">${f}</div></div>`;
+ }).join('');
+ return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP</button>
+ <div class="fb-title"><h1>🕒 每日水肥时间表</h1><p>按小时一行 · 左：时间 / 中：水 / 右：肥 · 适用园区前请核对当日实际排班</p></div>
+ <div class="fb-selector"><b>生长阶段</b><div class="fb-sop-bar">${opt('growth',[['normal','正常长茄'],['young','幼苗'],['two','第 2 周'],['three','第 3 周']],FB_GROWTH)}</div></div>
+ <div class="fb-selector"><b>天气</b><div class="fb-sop-bar">${opt('weather',[['rain','雨天'],['normal','正常'],['hot','热天']],FB_WEATHER)}</div></div>
+ ${seed?'<div class="fb-caution">幼苗按生长阶段的专项分钟数显示，优先于普通长茄雨天／热天分钟数；请现场核对当天苗龄。</div>':''}
+ <div class="fb-tsummary"><span>💧 走水 <b>${water}</b></span><span>🧪 BAJA <b>${fert}</b> · EC <b>${ec}</b></span></div>
+ <div class="fb-timetable"><div class="fb-thead"><span>时间</span><span>💧 水 · AIR / DRIP</span><span>🧪 肥 · BAJA</span></div>${lines}</div>
+ <div class="fb-caution">11:00 AM、12:00 PM 标的是 DRIP 作业时段，所加物品按 DripGo 每周安排核对，不能当成普通走水；6:30 PM BAJA 已安排在 6 PM 的小时格内。其他空白格代表没有在这份水肥时刻表中安排，不代表工人可以休息。</div>
+ <div class="fb-sop-foot"><span>已确认时间：7 AM / 9 AM / 11 AM / 12 PM / 1–5 PM / 6:30 PM</span><a href="FertiGo.html">打开 FertiGo 实际记录</a></div>
+ <div class="fb-sop-foot"><span>DRIP 每周品项在独立排表管理</span><a href="DripGo.html">打开 DripGo 排表</a></div>`;
+}
+
+
+const FB_WORKDAY=[
+ {time:'6:50–7 AM',type:'固定',name:'📋 接受任务与准备',desc:'领当天工作任务'},
+ {time:'7–9 AM',type:'固定',name:'🔍 全体巡园',desc:'检查叶、花、果、茎及异常拍照'},
+ {time:'9 AM–12 PM',type:'浮动',name:'两组田间工作',desc:'DAUN TALI RUMPUT ／ POTONG SUSUN BUAH'},
+ {time:'12–2 PM',type:'固定',name:'🍽 午餐／休息',desc:'负责 AIR/BAJA 的人员按原时间执行；并安排下午工作'},
+ {time:'2–4:30 PM',type:'浮动',name:'两组田间工作',desc:'DAUN TALI RUMPUT ／ POTONG SUSUN BUAH'},
+ {time:'4:30 PM',type:'浮动',name:'🧹 园区收尾',desc:'全体返回主区'},
+ {time:'5 PM',type:'浮动',name:'🍆 核实数量／分级',desc:'结束时间未确认'},
+ {time:'7 PM',type:'固定',name:'🧴 喷药',desc:'由指定人员按照已批准的喷药安排执行'}
+];
+function fbWorkerDayView(){
+ return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP</button>
+ <div class="fb-title"><h1>👷 工人全天工作 SOP</h1><p>AD1／AD2／AD3 · 固定工作及当天两组分工</p></div>
+ <div class="fb-day-table">${FB_WORKDAY.map(x=>`<div class="fb-day-row ${x.type==='浮动'?'fb-day-flex':''}"><div class="fb-day-time">${esc(x.time)}</div><div class="fb-day-status">${esc(x.type)}</div><div><strong>${esc(x.name)}</strong><span class="fb-day-note">${esc(x.desc)}</span></div></div>`).join('')}</div>
+ <div class="fb-snap"><h3>两组工作</h3><p><b>DAUN TALI RUMPUT</b>：修叶、绑枝、除草</p><p><b>POTONG SUSUN BUAH</b>：采收、整理果实</p><p class="hint">工头可按当天任务安排两组人数与上午、下午工作，不在 FarmBook 固定每组人数。</p></div>
+ <div class="fb-caution">5 PM 的核实／分级结束时间未指定；不要默认所有工人一直到 7 PM。7 PM 喷药由指定人员按 SprayGo 已批准安排执行。AIR+BAJA+DRIP 属工头独立固定 SOP，本表不重复修改。</div>`;
+}
+
+function fbSopSet(filter){FB_SOP_FILTER=filter;FB_SOP_DETAIL='';renderFarmHub()}
+function fbSopOpen(id){FB_SOP_DETAIL=id;renderFarmHub();window.scrollTo(0,0)}
+function fbSopHome(){FB_SOP_DETAIL='';renderFarmHub();window.scrollTo(0,0)}
+function fbSopView(){
+ const x=FB_SOPS.find(x=>x.id===FB_SOP_DETAIL);
+ if(x){
+   if(x.id==='timeline')return fbTimelineView();
+   if(x.id==='workerday')return fbWorkerDayView();
+   const details=x.steps.map((step,i)=>`<div class="fb-sop-step"><span class="fb-sop-index">${i+1}</span><div>${esc(step)}</div></div>`).join('');
+   const checks=x.check.map(item=>`<div class="fb-sop-check">✓ ${esc(item)}</div>`).join('');
+   return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP 目录</button>
+   <div class="fb-sop-detail"><div class="fb-sop-emoji">${x.icon}</div><h2>${esc(x.title)}</h2><p class="hint">${esc(x.en)}</p>
+   <div class="fb-sop-meta"><span><b>谁负责：</b>${esc(x.role)}</span><span><b>什么时候：</b>${esc(x.freq)}</span><span class="${/待|核对|核验|未确认/.test(x.status)?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span></div>
+   <h3>怎样做</h3>${details}
+   <h3>完成前检查</h3>${checks}
+   <div class="fb-caution"><b>注意：</b>${esc(x.warning)}</div>
+   <div class="fb-sop-foot"><span>来源：${esc(x.ref)}</span>${x.link?`<a href="${esc(x.link)}">打开对应正式系统 →</a>`:''}</div>
+   <p class="hint">本页是教学资料；完成记录仍在相应正式系统或工头现行 WhatsApp 工作群组内操作。</p>
+   </div>`;
+ }
+ const filters=[['all','全部'],['已确认','已确定流程'],['待核实','需核实']];
+ const list=FB_SOPS.filter(x=>FB_SOP_FILTER==='all'||(FB_SOP_FILTER==='已确认'?!/待|核对|核验|未确认/.test(x.status):/待|核对|核验|未确认/.test(x.status)));
+ return `<p class="hint" style="margin:0 0 12px">按每日工作找 SOP，不需要先从 192 个旧词条中寻找。工人操作之前先由工头核对版本；下面的待核实卡不能当作正式技术参数。</p>
+ <div class="fb-sop-bar">${filters.map(([k,t])=>`<button class="${FB_SOP_FILTER===k?'active':''}" onclick="fbSopSet('${k}')">${t}</button>`).join('')}</div>
+ <div class="fb-sop-catalog">${list.map(x=>`<button class="fb-sop-tile" onclick="fbSopOpen('${x.id}')">
+ <span class="fb-sop-emoji">${x.icon}</span><span class="fb-sop-title">${esc(x.title)}</span><span class="fb-sop-en">${esc(x.en)}</span>
+ <span class="fb-sop-info">${esc(x.freq)}</span><span class="${/待|核对|核验|未确认/.test(x.status)?'fb-sop-pending':'fb-sop-approved'}">${esc(x.status)}</span>
+ </button>`).join('')}</div>
+ <div class="fb-caution">这些卡片是 Work SOP 第一版。已确认的是工作和记录原则；需要具体分钟、剂量、修枝图、收成标准的地方，仍待现场核对。尚未开放工人直接登录 FarmBook。</div>`;
+}
+
+function renderFarmHub(){
+ const m=$('main'); const back=`<button class="fb-back" onclick="fbGo('')">← 返回 FarmBook</button>`;
+ let b='';
+ if(FB_HUB==='formula'){
+ b=`<div class="fb-quick">${FB_FORMS.map(x=>`<button class="fb-link" onclick="fbFormula('${x.id}')"><b>${x.name}</b><small>${x.sub}</small></button>`).join('')}</div>`;
+ if(FB_FORMULA==='ab')b+=`<div class="fb-caution">配方快照：取自 Owner 已提供资料，尚未与现行 FarmBook／FertiGo 云端版本核对。未签核前不能作为新生效配方或代替正式配制指令。</div>
+ <div class="fb-snap"><h3>A1 · 25.000 kg</h3><p>CALCINIT 25 kg</p></div>
+ <div class="fb-snap"><h3>A2 · 25.450 kg</h3><p>CALCINIT 15 kg\nKRISTA K PLUS 10 kg\nEDTA Fe 13% 300 g\nRexolin APN 150 g</p></div>
+ <div class="fb-snap"><h3>B1 · 30.000 kg</h3><p>KRISTA K PLUS 10 kg\nKRISTA MKP 20 kg</p></div>
+ <div class="fb-snap"><h3>B2 · 25.337 kg</h3><p>KRISTA MgS 25 kg\nEDTA Cu 12 g\nFERTIBOR 90 g\nZn-EDTA 80 g\nMn-EDTA 150 g\n钼酸钠 5 g</p></div><div class="fb-snap"><b>原料合计 105.787 kg</b></div>`;
+ if(FB_FORMULA==='jwa')b+=`<div class="fb-caution">JWA 制作资料快照；是否可与某种药混用及其喷药用途仍须以核准标签和现场要求核对。</div>
+ <div class="fb-snap"><h3>JWA · 成品 200 L</h3><p>1. UNID 6.5 kg + 棕榈油 36 kg + 水 5 L。\n2. 使用手持式电动搅拌机充分混合。\n3. 静置 2–3 天。\n4. 之后分次加水搅拌，直到成品总量达到 200 L。\n5. 已提供的现场使用标准：每 200 L 喷药桶加 JWA 2 L（实际混用须再核对）。</p></div>`;
+ if(FB_FORMULA==='drip')b+=`<div class="fb-snap"><h3>Drip · 现行标准</h3><p>人工控制开关，按生长阶段及天气执行水肥灌溉。为避免出现两套冲突时间表，本页暂不复制未经逐格核对的时刻。</p><p><a href="DripGo.html">打开 DripGo · 正式滴灌系统</a></p><p><button class="fb-link" onclick="go('water')">查看已有「浇水灌溉」词条</button></p></div>`;
+ if(FB_FORMULA==='spray')b+=`<div class="fb-caution">PENDING · 喷药配方正在另一项深度研究中；本页不植入猜测的 Mix A/B/C 配方。</div><div class="fb-snap"><a href="SprayGo.html">查看正式 SprayGo 喷药安排及现行配方</a></div>`;
+ }else if(FB_HUB==='sop')b=fbSopView();
+ else if(FB_HUB==='diagnosis')b=`<div class="fb-snap"><h3>巡园 SOP → 图片目录 → 详细教学卡</h3><p>保留原有现场照片与 AI 模拟图区分；不把疑似症状自动当作确诊。</p><p><a href="SprayGo.html">打开 SprayGo 发现问题</a></p><button class="fb-link" onclick="go('pests')">虫害词条</button> <button class="fb-link" onclick="go('diseases')">病害词条</button></div>`;
+ else if(FB_HUB==='solutions')b=`<div class="fb-snap"><h3>解决问题，不只是发现问题</h3><p>立即现场措施 → 核实病因 → 有条件地筛选药物 → 核对登记标签与 PHI → AT 审批 → 处理记录 → 复查。</p><p><a href="SprayGo.html">打开 SprayGo 现场处理</a></p><button class="fb-link" onclick="go('chemicals')">农药安全词条</button></div><div class="fb-caution">用药不能仅根据图片或库存资料决定；不会自动改变 SprayGo 的配方或库存。</div>`;
+ const names={formula:'🧪 Formula · 配方',sop:'📋 Work SOP · 工作标准',diagnosis:'🔍 Crop Diagnosis · 病虫诊断',solutions:'🛠️ Solutions · 解决方案'};
+ m.innerHTML=back+`<h1 class="pt">${names[FB_HUB]}</h1>`+b;
+}
+
 function renderOverview(){
   const all = counts('all'), b = BENCH && BENCH.data;
   const nd = (() => { const xs = CYC.filter(c => c.sowing_date && c.transplant_date && !c.sowing_is_estimate && !c.transplant_is_estimate).map(c => dnum(c.transplant_date) - dnum(c.sowing_date)); return xs.length ? Math.round(xs.reduce((a, x) => a + x, 0) / xs.length) : null; })();
@@ -428,7 +619,8 @@ function renderOverview(){
       <div class="hint">Days from sowing. Nursery from real cycles; first harvest, peak and season length from benchmark v${BENCH.version}.</div></div>`;
   }
   const rows = TABS.filter(t => t.k !== 'overview' && t.k !== 'all').map(t => { const c = counts(t.k); return `<tr class="click" onclick="go('${t.k}')"><td><b>${esc(t.t)}</b> ${esc(t.zh)}</td><td class="num">${c.n}</td><td class="num">${c.ours}</td><td class="num">${c.std}</td><td class="num">${c.ph ? `<b style="color:var(--warn)">${c.ph}</b>` : 0}</td><td><div class="bar"><i style="width:${c.n ? c.ours / c.n * 100 : 0}%"></i></div></td></tr>`; }).join('');
-  $('main').innerHTML = `<h1 class="pt">FarmBook · Azura Delta 农场标准手册</h1>
+  $('main').innerHTML = fbHome();
+  const oldOverview = `<h1 class="pt">FarmBook · Azura Delta 农场标准手册</h1>
     <div class="ov-top">
       <div class="stat"><small>Entries 词条</small><b>${all.n}</b></div>
       <div class="stat"><small>Ours 已确认</small><b style="color:var(--ok)">${all.ours}</b></div>
@@ -442,6 +634,7 @@ function renderOverview(){
       <li><span class="st st-std">Standard · 标准资料</span> 灰色字：一般标准资料（MARDI、DOA 等），有注明来源，<b>还没有在我们园区证实</b>。</li>
       <li><span class="st st-ph">To fill · 待填</span> 还没有资料，等你或 Leader 补。</li>
       <li>按 <b>Edit</b> 修改；每次存都是新的一版，旧的留着（按「versions」看）。确认了就把状态改成 Ours。</li></ul></div>`;
+  const old=$('fb-old-overview');if(old)old.innerHTML=oldOverview;
 }
 /* ---------- edit ---------- */
 function editEntry(key){
