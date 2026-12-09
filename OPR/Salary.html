@@ -3,9 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v95</title>
+<title>Salary v100</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
   --bg:#f2f0eb;--bg2:#e8e5de;--white:#fff;--border:#d8d5ce;--border2:#c4c0b8;
   --text:#1a1916;--text2:#4a4740;--text3:#8a8680;--hint:#c4c0b8;
@@ -390,6 +390,7 @@ select.inline{border:1px solid var(--border);border-radius:5px;padding:5px 6px;f
       <button class="ntab" onclick="goPage('summary')">📋 Summary</button>
       <button class="ntab" onclick="goPage('remittance')">💸 Remittance</button>
       <button class="ntab" onclick="goPage('hold')">⏸ HOLD</button>
+      <button class="ntab" onclick="goPage('confirm')">✅ Confirm</button>
     </div>
     <div class="hdr-tools" style="display:flex;gap:6px;margin-left:8px;padding-left:10px;border-left:1px solid rgba(255,255,255,.15);">
       <button onclick="exportData()" title="Export all data to file" style="background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.2);color:#fff;border-radius:6px;padding:5px 10px;cursor:pointer;font-size:11px;font-weight:600;display:flex;align-items:center;gap:4px;">⬇ Export</button>
@@ -516,6 +517,13 @@ select.inline{border:1px solid var(--border);border-radius:5px;padding:5px 6px;f
     <div id="hold-app"></div>
   </div>
 </div>
+<!-- v100 扣款确认卡：出薪水单前，先让每个工人确认个人扣款和借款 -->
+<div class="page" id="page-confirm">
+  <div class="card" style="padding:12px 16px;">
+    <div style="font-size:14px;font-weight:700;margin-bottom:8px;">Confirm before payslips <span style="font-size:11px;color:var(--text3);font-weight:400;margin-left:6px;">Personal items + loan · one card per worker</span></div>
+    <div id="cf-app" style="max-width:680px"></div>
+  </div>
+</div>
 <div class="ad-dim side" id="sm-dim" onclick="smClose()"></div>
 <div class="ad-sheet side" id="sm-sheet"></div>
 
@@ -640,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 99;
+const APP_VERSION = 100;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -741,6 +749,8 @@ async function loadData(){
     fetchAll('salary_benef_saved','account,account_no,name,saved'),
     fetchAll('salary_hold','id,worker_id,from_month,kind,amount,pay_month,how,note,by_name,created_at', q=>q.is('voided_at',null).order('created_at')),
   ]);
+  let cfr = []; try { cfr = await fetchAll('salary_confirm','worker_id,month,status,note,sent_on,updated_at,by_name'); } catch(e){ console.warn('salary_confirm', e); }
+  S.confirm = {}; cfr.forEach(r => (S.confirm[r.month] ??= {})[r.worker_id] = {st:r.status, note:r.note||'', sent:r.sent_on||'', at:(r.updated_at||'').slice(0,10), by:r.by_name||''});
   S.loans = {};
   const LA = w => S.loans[w] ??= {txn:[], plan:[], months:{}};
   lt.forEach(t => LA(t.worker_id).txn.push({id:t.id, month:t.month, date:t.txn_date||'', kind:t.kind, amount:Number(t.amount), note:t.note||''}));
@@ -889,6 +899,11 @@ async function syncV60(cur){
   const B0 = SNAP.S.benef||{}, B1 = cur.S.benef||{};
   await upsertChunks('salary_benef_saved', Object.keys(B1).filter(k => !same(B0[k], B1[k])).map(k => ({account:k.slice(0,2), account_no:k.slice(3), name:B1[k].name||null, saved:!!B1[k].saved, updated_at:now()})), 'account,account_no');
   SNAP.S.benef = cur.S.benef;
+  // v100 扣款确认卡状态
+  const cq = st => { const o = {}; for(const m in (st.confirm||{})) for(const w in st.confirm[m]) o[w + '|' + m] = st.confirm[m][w]; return o; };
+  const CF0 = cq(SNAP.S), CF1 = cq(cur.S);
+  await upsertChunks('salary_confirm', Object.keys(CF1).filter(k => CF1[k] && CF1[k].st && !same(CF0[k], CF1[k])).map(k => { const [w, m] = k.split('|'), v = CF1[k]; return {worker_id:w, month:m, status:v.st, note:v.note||null, sent_on:v.sent||null}; }), 'worker_id,month');
+  SNAP.S.confirm = cur.S.confirm;
 }
 
 // ---- 工人：写回 FarmHub 主资料（历史类表只新增；同一生效日先作废旧的再新增） ----
@@ -1082,7 +1097,7 @@ function workersInMonthLive(mk){
 function getWorker(id){return S.workers.find(w=>w.id===id);}
 
 // -- NAVIGATION -----------------------------------------
-const PAGE_MAP={dashboard:0,workers:1,attendance:2,food:3,personal:4,advance:5,summary:6,remittance:7,hold:8};
+const PAGE_MAP={dashboard:0,workers:1,attendance:2,food:3,personal:4,advance:5,summary:6,remittance:7,hold:8,confirm:9};
 let workerFilter='all';
 function setWorkerFilter(f){
   workerFilter=f;
@@ -1110,7 +1125,7 @@ function goPage(p){
   document.querySelectorAll('.ntab').forEach(el=>el.classList.remove('on'));
   document.getElementById('page-'+p).classList.add('on');
   document.querySelectorAll('.ntab')[PAGE_MAP[p]].classList.add('on');
-  const renders={dashboard:renderDashboard,workers:renderWorkers,attendance:renderAttendance,food:renderFood,personal:renderPersonal,advance:renderAdvance,summary:renderSummary,remittance:renderRemittance,hold:renderHold};
+  const renders={dashboard:renderDashboard,workers:renderWorkers,attendance:renderAttendance,food:renderFood,personal:renderPersonal,advance:renderAdvance,summary:renderSummary,remittance:renderRemittance,hold:renderHold,confirm:renderConfirm};
   if(renders[p])renders[p]();
   updateLockStrip();
 }
@@ -1133,7 +1148,7 @@ function initMonthSel(){
 function refreshCurrentPage(){
   const active=document.querySelector('.ntab.on');
   if(!active)return;
-  const pages=['dashboard','workers','attendance','food','personal','advance','summary','remittance','hold'];
+  const pages=['dashboard','workers','attendance','food','personal','advance','summary','remittance','hold','confirm'];
   const idx=Array.from(document.querySelectorAll('.ntab')).indexOf(active);
   if(pages[idx])goPage(pages[idx]);
 }
@@ -4019,6 +4034,140 @@ function renderHold(){
     ;
   el.innerHTML = h;
 }
+
+// ===== v100 扣款确认卡（Owner 2026-12-09）=====
+// 出薪水单前，一人一张图片卡：这个月的个人扣款 + 借款。工人回「မှန်ပါတယ်」或指出错的那一笔。
+const MY_MONTHS = ['ဇန်နဝါရီ','ဖေဖော်ဝါရီ','မတ်','ဧပြီ','မေ','ဇွန်','ဇူလိုင်','ဩဂုတ်','စက်တင်ဘာ','အောက်တိုဘာ','နိုဝင်ဘာ','ဒီဇင်ဘာ'];
+let CF_DUE = '';
+function cfDueDefault(){ const t = new Date(TODAY_KL + 'T00:00:00'); t.setDate(t.getDate() + 2); return t.getFullYear() + '-' + pad2(t.getMonth()+1) + '-' + pad2(t.getDate()); }
+function cfData(w, mk){
+  const items = (S.personal[mk]?.[w.id] || []).slice().sort((a, b) => (a.date||'9') < (b.date||'9') ? -1 : (a.date||'9') > (b.date||'9') ? 1 : 0)
+    .map(p => ({pid:p.id||'', date:p.date||'', what:p.description||'', amt:r2(Number(p.amount)||0), gift:!!p.gift}));
+  const t = advanceTrack(w.id, mk), owesBefore = r2(t.loaned - t.paidBefore);
+  return {items, total:r2(sumBy(items, x => x.amt)), loan: owesBefore > 0.004 ? {loaned:t.loaned, paidBefore:t.paidBefore, thisMonth:t.thisMonth, after:t.balanceAfter} : null};
+}
+const CF_ICONS = [[/KIRIM|KPAY|PINJAM|HUTANG|BORROW|LOAN|CASH/,'💵'],[/ROKOK|CIGAR|LIGHTER|SIRIH/,'🚬'],[/WHISK|BEER|ARAK|TODDY|WINE|BIR\b/,'🥃'],[/SIM|TOP ?U|RELOAD/,'📱'],[/CHA(R)?GER|CABLE|USB|EARPHONE|SPEAKER|H\/P|HANDPHONE|PHONE/,'🔌'],[/UBAT|DOCTOR|CLINIC|KLINIK|VITAMIN|MEDIC/,'💊'],[/BAJU|SHIRT|PANTS|SELUAR|UNDERWEAR|SOCKS|KASUT|SELIPAR|BAG/,'👕'],[/KACANG|MAKAN|FOOD|BAHAN|MEE|ROTI/,'🍜']];
+function cfIcon(s){ s = String(s||'').toUpperCase(); for(const [re, ic] of CF_ICONS) if(re.test(s)) return ic; return '🛒'; }
+const CF_THUMB = {}, CF_PH = {}, CF_IMG = {};
+// Kedai Runcit 的商品照片（shop-items 公开桶）；没有照片的才用小图标
+function cfPhotos(mk){
+  return CF_PH[mk] ??= (async () => { const m = {}; try{ const {data} = await sb.rpc('salary_item_photos', {p_month: mk}); (Array.isArray(data) ? data : []).forEach(r => { if(r && r.personal_id && r.path) m[r.personal_id] = SB_URL + '/storage/v1/object/public/shop-items/' + String(r.path).split('/').map(encodeURIComponent).join('/'); }); }catch(e){} return m; })();
+}
+function cfImg(url){ return CF_IMG[url] ??= new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); setTimeout(() => res(null), 8000); im.src = url; }); }
+async function cfThumbs(mk){
+  for(const im of [...document.querySelectorAll('img.cf-th')]){
+    if(monthKey() !== mk || !im.isConnected) return;
+    const w = getWorker(im.dataset.w); if(!w) continue;
+    const key = mk + '|' + w.id + '|' + CF_DUE + '|' + JSON.stringify(cfData(w, mk));
+    if(!CF_THUMB[key]){ const b = await cfBlob(w, mk); CF_THUMB[key] = URL.createObjectURL(b); }
+    im.src = CF_THUMB[key]; im.style.visibility = 'visible';
+  }
+}
+function cfState(wid, mk){ return ((S.confirm||{})[mk]||{})[wid] || null; }
+function cfSet(wid, mk, v){ ((S.confirm ??= {})[mk] ??= {})[wid] = Object.assign({}, cfState(wid, mk) || {}, v, {at:TODAY_KL, by:MY_NAME}); saveAll(); }
+const CF_LBL = {SENT:['Sent','var(--text3)'], OK:['Confirmed','var(--green, #2e7d32)'], ISSUE:['Problem','var(--red)']};
+function renderConfirm(){
+  const el = document.getElementById('cf-app'); if(!el) return;
+  const mk = monthKey(), ws = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  if(!CF_DUE) CF_DUE = cfDueDefault();
+  const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0}; ws.forEach(w => cnt[(cfState(w.id, mk)||{}).st || 'NONE']++);
+  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>မှန်ပါတယ်</b> (correct) or says which line is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way).</p>'
+    + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:12px">Reply by <input type="date" id="cf-due" value="' + CF_DUE + '" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px"></label>'
+    + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>'
+    + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
+    + [['Not sent', cnt.NONE], ['Sent, no reply', cnt.SENT], ['Confirmed', cnt.OK], ['Problem', cnt.ISSUE]].map(x => '<div style="text-align:center"><div class="l">' + x[0] + '</div><div class="b">' + x[1] + '</div></div>').join('') + '</div>'
+    + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && ws.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '')
+    + '<div class="ad-list">';
+  ws.forEach(w => {
+    const d = cfData(w, mk), s = cfState(w.id, mk), lb = s && CF_LBL[s.st];
+    h += '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" style="flex:1">' + esc(w.name) + '<small>Items ' + fmtRM(d.total) + ' (' + d.items.length + ')' + (d.loan ? ' · Loan this month ' + fmtRM(d.loan.thisMonth) : '') + '</small>'
+      + (s ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
+      + '<button class="ad-opt" data-cf="card" data-w="' + w.id + '">Card</button>'
+      + (CAN_EDIT ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '">✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '">Problem</button>' : '')
+      + '</div></div>';
+  });
+  el.innerHTML = h + '</div>';
+  cfThumbs(mk);
+}
+document.addEventListener('change', e => { if(e.target && e.target.id === 'cf-due') CF_DUE = e.target.value; });
+document.addEventListener('click', async e => {
+  const b = e.target.closest('[data-cf]'); if(!b) return;
+  const a = b.dataset.cf, mk = monthKey(), wid = b.dataset.w;
+  if(a === 'card') return cfOpen(wid);
+  if(a === 'all') return cfSaveAll();
+  if(!CAN_EDIT) return;
+  if(a === 'ok'){ cfSet(wid, mk, {st:'OK', note:''}); toast(getWorker(wid).name + ': confirmed'); return renderConfirm(); }
+  if(a === 'issue'){ const cur = (cfState(wid, mk)||{}).note || ''; const n = prompt('What does ' + getWorker(wid).name + ' say is wrong?', cur); if(n === null) return; if(!n.trim()) return toast('Write what is wrong'); cfSet(wid, mk, {st:'ISSUE', note:n.trim()}); return renderConfirm(); }
+  if(a === 'share' || a === 'save'){ const w = getWorker(wid), blob = await cfBlob(w, mk), file = new File([blob], cfFileName(w, mk), {type:'image/jpeg'});
+    if(a === 'share' && navigator.canShare && navigator.canShare({files:[file]})){ try{ await navigator.share({files:[file]}); }catch(x){ if(x && x.name === 'AbortError') return; } }
+    else cfDownload(blob, file.name);
+    if(CAN_EDIT && !['OK','ISSUE'].includes((cfState(wid, mk)||{}).st)) cfSet(wid, mk, {st:'SENT', sent:TODAY_KL});
+    closeModal(); return renderConfirm(); }
+});
+function cfFileName(w, mk){ return (w.name||'worker').replace(/[^A-Za-z0-9 ]/g,'').trim().replace(/\s+/g,'_') + '_' + mk + '_confirm.jpg'; }
+function cfDownload(blob, name){ const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
+async function cfOpen(wid){
+  const w = getWorker(wid), mk = monthKey(), blob = await cfBlob(w, mk), url = URL.createObjectURL(blob);
+  document.getElementById('modal-title').textContent = w.name + ' · ' + mShort(mk);
+  document.getElementById('modal-body').innerHTML = '<img src="' + url + '" style="width:100%;max-width:420px;display:block;margin:0 auto;border:1px solid var(--border);border-radius:8px">';
+  document.getElementById('modal-footer').innerHTML = '<button class="btn" onclick="closeModal()">Close</button><button class="btn" data-cf="save" data-w="' + wid + '">⬇ Save</button>'
+    + (navigator.canShare ? '<button class="btn btn-pri" data-cf="share" data-w="' + wid + '">Share to WhatsApp</button>' : '');
+  document.getElementById('modal-overlay').classList.add('on');
+}
+async function cfSaveAll(){
+  const mk = monthKey(), ws = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  for(const w of ws){ cfDownload(await cfBlob(w, mk), cfFileName(w, mk)); if(CAN_EDIT && !cfState(w.id, mk)) ((S.confirm ??= {})[mk] ??= {})[w.id] = {st:'SENT', sent:TODAY_KL, note:'', at:TODAY_KL, by:MY_NAME}; await new Promise(r => setTimeout(r, 350)); }
+  if(CAN_EDIT) saveAll(); toast(ws.length + ' cards saved'); renderConfirm();
+}
+async function cfBlob(w, mk){
+  try{ await document.fonts.load('700 30px "Noto Sans Myanmar"'); await document.fonts.load('400 26px "Noto Sans Myanmar"'); }catch(e){}
+  const d = cfData(w, mk), ph = await cfPhotos(mk), pics = await Promise.all(d.items.map(it => ph[it.pid] ? cfImg(ph[it.pid]) : null)), [y, m] = mk.split('-').map(Number), MYF = '"Noto Sans Myanmar","Myanmar Text","Padauk",sans-serif', ENF = '"DM Sans",Arial,sans-serif';
+  const W = 1080, P = 64, rowH = 66;
+  const H = 420 + Math.max(1, d.items.length) * rowH + 90 + (d.loan ? 4 * rowH + 120 : 90) + 330;
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#2d5a3d'; g.fillRect(0, 0, W, 150);
+  g.fillStyle = '#ffffff'; g.font = '700 40px ' + ENF; g.fillText('Azura Delta', P, 70);
+  g.font = '400 28px ' + ENF; g.fillText(MONTHS[m-1] + ' ' + y + ' · Salary check', P, 118);
+  let yy = 215;
+  g.fillStyle = '#1a1916'; g.font = '700 40px ' + MYF; g.fillText(MY_MONTHS[m-1] + 'လ လစာ မထုတ်ခင် စစ်ပေးပါ', P, yy); yy += 62;
+  g.font = '700 46px ' + ENF; g.fillText(w.name, P, yy); yy += 70;
+  const line = () => { g.strokeStyle = '#e2ddd3'; g.lineWidth = 2; g.beginPath(); g.moveTo(P, yy); g.lineTo(W - P, yy); g.stroke(); };
+  const right = (txt, x, yv) => { const tw = g.measureText(txt).width; g.fillText(txt, x - tw, yv); };
+  // 个人扣款
+  g.fillStyle = '#2d5a3d'; g.font = '700 32px ' + MYF; g.fillText('၁။ ကိုယ်တိုင်ဝယ်ထားသော ပစ္စည်းများ', P, yy); g.font = '400 24px ' + ENF; g.fillStyle = '#888'; right('Personal items', W - P, yy); yy += 20; line(); yy += 46;
+  g.fillStyle = '#1a1916';
+  if(!d.items.length){ g.font = '400 30px ' + MYF; g.fillText('ဒီလ ဝယ်ထားတာ မရှိပါ', P, yy); yy += rowH; }
+  d.items.forEach((it, i) => { g.font = '400 28px ' + ENF; g.fillStyle = '#666'; g.fillText(it.date ? it.date.slice(8,10) + '/' + it.date.slice(5,7) : '--', P, yy);
+    const im = pics[i], bx = P + 104, by = yy - 40, bs = 52;
+    if(im){ g.save(); g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.clip(); g.fillStyle = '#f4f1ea'; g.fillRect(bx, by, bs, bs);
+      const sc = Math.max(bs / im.naturalWidth, bs / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc; g.drawImage(im, bx + (bs - iw) / 2, by + (bs - ih) / 2, iw, ih); g.restore();
+      g.strokeStyle = '#e2ddd3'; g.lineWidth = 1.5; g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.stroke(); }
+    else { g.font = '32px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.fillText(cfIcon(it.what), bx + 8, yy + 2); }
+    g.font = '400 28px ' + ENF;
+    g.fillStyle = '#1a1916'; let what = it.what + (it.gift ? ' (free)' : ''); while(g.measureText(what).width > 540 && what.length > 4) what = what.slice(0, -2); if(what !== it.what + (it.gift ? ' (free)' : '')) what += '…';
+    g.fillText(what, P + 176, yy); g.font = '700 28px ' + ENF; right('RM ' + it.amt.toFixed(2), W - P, yy); yy += rowH; });
+  yy -= 18; line(); yy += 48; g.font = '700 30px ' + MYF; g.fillText('စုစုပေါင်း', P, yy); g.font = '700 32px ' + ENF; right('RM ' + d.total.toFixed(2), W - P, yy); yy += 80;
+  // 借款
+  g.fillStyle = '#2d5a3d'; g.font = '700 32px ' + MYF; g.fillText('၂။ ချေးငွေ', P, yy); g.font = '400 24px ' + ENF; g.fillStyle = '#888'; right('Loan', W - P, yy); yy += 20; line(); yy += 46;
+  g.fillStyle = '#1a1916';
+  if(!d.loan){ g.font = '400 30px ' + MYF; g.fillText('ချေးငွေ မရှိပါ', P, yy); yy += rowH; }
+  else [['ချေးထားသည့် စုစုပေါင်း', d.loan.loaned, false], ['ယခင်လများတွင် ပြန်ဆပ်ပြီး', d.loan.paidBefore, false], ['ဒီလ ဖြတ်မည်', d.loan.thisMonth, true], ['ဖြတ်ပြီးနောက် ကျန်ငွေ', d.loan.after, true]].forEach(r => {
+    g.font = (r[2] ? '700 ' : '400 ') + '29px ' + MYF; g.fillText(r[0], P, yy); g.font = (r[2] ? '700 ' : '400 ') + '29px ' + ENF; right('RM ' + Number(r[1]).toFixed(2), W - P, yy); yy += rowH; });
+  yy += 30;
+  // 请回复
+  g.fillStyle = '#f4f1ea'; g.fillRect(P - 20, yy, W - 2*P + 40, 250); yy += 60;
+  g.fillStyle = '#1a1916'; g.font = '700 30px ' + MYF; g.fillText('မှန်ရင် «မှန်ပါတယ်» လို့ ပြန်ပို့ပေးပါ။', P, yy); yy += 56;
+  g.font = '400 28px ' + MYF; g.fillText('မှားနေရင် ဘယ်တစ်ခု မှားလဲ ရေးပြီး ပြန်ပို့ပေးပါ။', P, yy); yy += 56;
+  if(CF_DUE){ const dd = CF_DUE; g.font = '700 28px ' + MYF; g.fillStyle = '#b3261e'; g.fillText(dd.slice(8,10) + '/' + dd.slice(5,7) + ' ရက်နေ့ မတိုင်ခင် ပြန်ပို့ပေးပါ။', P, yy); }
+  yy += 70;
+  g.fillStyle = '#888'; g.font = '400 24px ' + ENF; g.fillText('Food is shared by everyone and is not on this card. · Boss Angel', P, yy);
+  const hh = Math.min(H, yy + 40), k = 720 / W, out = document.createElement('canvas'); out.width = 720; out.height = Math.round(hh * k);
+  const og = out.getContext('2d'); og.fillStyle = '#ffffff'; og.fillRect(0, 0, out.width, out.height); og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, W, hh, 0, 0, out.width, out.height);
+  return await new Promise(r => out.toBlob(r, 'image/jpeg', 0.88));
+}
+
 function holdMoveForm(kind, wid, m){
   const x = holdList().find(i => i.w.id === wid && i.m === m); if(!x) return smHeld();
   const cur = monthKey(), def = cur > m ? cur : nextMk(m);
