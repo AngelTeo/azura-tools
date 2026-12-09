@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v101</title>
+<title>Salary v102</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 101;
+const APP_VERSION = 102;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4066,28 +4066,38 @@ async function cfThumbs(mk){
 function cfState(wid, mk){ return ((S.confirm||{})[mk]||{})[wid] || null; }
 function cfSet(wid, mk, v){ ((S.confirm ??= {})[mk] ??= {})[wid] = Object.assign({}, cfState(wid, mk) || {}, v, {at:TODAY_KL, by:MY_NAME}); saveAll(); }
 const CF_LBL = {SENT:['Sent','var(--text3)'], OK:['Confirmed','var(--green, #2e7d32)'], ISSUE:['Problem','var(--red)']};
+// v102: 已离开的人放最下面不算数；没扣款也没借款的人不用发卡，直接算已确认
+function cfLeft(w){ return !!(w.stopDate && w.stopDate <= TODAY_KL); }
+function cfEmpty(d){ return !d.items.length && !d.loan; }
+function cfToSend(mk){ return workersInMonth(mk).filter(w => !cfLeft(w) && !cfEmpty(cfData(w, mk))).sort((a, b) => (a.name||'').localeCompare(b.name||'')); }
 function renderConfirm(){
   const el = document.getElementById('cf-app'); if(!el) return;
-  const mk = monthKey(), ws = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  const mk = monthKey(), all = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
   if(!CF_DUE) CF_DUE = cfDueDefault();
-  const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0}; ws.forEach(w => cnt[(cfState(w.id, mk)||{}).st || 'NONE']++);
-  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>မှန်ပါတယ်</b> (correct) or says which line is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way).</p>'
+  const active = all.filter(w => !cfLeft(w)), left = all.filter(cfLeft);
+  const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0};
+  active.forEach(w => { if(cfEmpty(cfData(w, mk))) cnt.OK++; else cnt[(cfState(w.id, mk)||{}).st || 'NONE']++; });
+  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>မှန်ပါတယ်</b> (correct) or says which line is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:12px">Reply by <input type="date" id="cf-due" value="' + CF_DUE + '" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px"></label>'
     + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>'
     + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
     + [['Not sent', cnt.NONE], ['Sent, no reply', cnt.SENT], ['Confirmed', cnt.OK], ['Problem', cnt.ISSUE]].map(x => '<div style="text-align:center"><div class="l">' + x[0] + '</div><div class="b">' + x[1] + '</div></div>').join('') + '</div>'
-    + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && ws.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '')
-    + '<div class="ad-list">';
-  ws.forEach(w => {
-    const d = cfData(w, mk), s = cfState(w.id, mk), lb = s && CF_LBL[s.st];
-    h += '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" style="flex:1">' + esc(w.name) + '<small>Items ' + fmtRM(d.total) + ' (' + d.items.length + ')' + (d.loan ? ' · Loan this month ' + fmtRM(d.loan.thisMonth) : '') + '</small>'
-      + (s ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
-      + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
-      + '<button class="ad-opt" data-cf="card" data-w="' + w.id + '">Card</button>'
-      + (CAN_EDIT ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '">✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '">Problem</button>' : '')
+    + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && active.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '');
+  const row = (w, gone) => {
+    const d = cfData(w, mk), s = cfState(w.id, mk), lb = s && CF_LBL[s.st], empty = cfEmpty(d);
+    let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" style="flex:1">' + esc(w.name)
+      + '<small>Items ' + fmtRM(d.total) + ' (' + d.items.length + ')' + (d.loan ? ' · Loan this month ' + fmtRM(d.loan.thisMonth) : '') + '</small>'
+      + (gone ? '<small>Left ' + fmtDay(w.stopDate) + ' · not counted</small>' : empty ? '<small style="color:var(--green, #2e7d32)">Nothing to deduct · no card needed</small>' : '')
+      + (s && !gone && !empty ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="ad-opt" data-cf="card" data-w="' + w.id + '">Card</button>'
+      + (CAN_EDIT && !gone && !empty ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '">✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '">Problem</button>' : '')
       + '</div></div>';
-  });
-  el.innerHTML = h + '</div>';
+    return r;
+  };
+  const toSend = active.filter(w => !cfEmpty(cfData(w, mk))), nothing = active.filter(w => cfEmpty(cfData(w, mk)));
+  h += '<div class="ad-list">' + toSend.map(w => row(w, false)).join('') + nothing.map(w => row(w, false)).join('') + '</div>';
+  if(left.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text3)">Already left (' + left.length + ') · not counted</div><div class="ad-list">' + left.map(w => row(w, true)).join('') + '</div>';
+  el.innerHTML = h;
   cfThumbs(mk);
 }
 document.addEventListener('change', e => { if(e.target && e.target.id === 'cf-due') CF_DUE = e.target.value; });
@@ -4116,7 +4126,7 @@ async function cfOpen(wid){
   document.getElementById('modal-overlay').classList.add('on');
 }
 async function cfSaveAll(){
-  const mk = monthKey(), ws = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  const mk = monthKey(), ws = cfToSend(mk);
   for(const w of ws){ cfDownload(await cfBlob(w, mk), cfFileName(w, mk)); if(CAN_EDIT && !cfState(w.id, mk)) ((S.confirm ??= {})[mk] ??= {})[w.id] = {st:'SENT', sent:TODAY_KL, note:'', at:TODAY_KL, by:MY_NAME}; await new Promise(r => setTimeout(r, 350)); }
   if(CAN_EDIT) saveAll(); toast(ws.length + ' cards saved'); renderConfirm();
 }
