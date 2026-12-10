@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 176;
+const APP_VERSION = 177;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1401,6 +1401,11 @@ const Owner = (() => {
     taskRow('🥬',Z('Extra groceries','加买菜'),Z('Management buys · shared by all','管理层去买 · 全场平分'),"Owner.recordKind('FOOD')"),
     taskRow('🩺',Z('Doctor / medicine','看医生／买药'),Z('Paid already or to buy','已经付了／要买'),"Owner.recordMed()"),
     taskRow('💵',Z('PINJAM · Worker loan','PINJAM · 工人借钱'),Z('New loan / borrow more · Salary','新借款／追加借款 · Salary'),"location.href='Salary.html#loan'")]);}
+  // v177: same worker + same item within 7 days → show the earlier record and ask before saving again
+  async function dupOk(workerId,itemId,date){if(!workerId||!itemId)return true;let x;try{x=await rpc('shop_owner_dup_check',{worker_id:workerId,item_id:itemId,date:date||B.today});}catch(e){return confirm(Z('Could not check for duplicates. Save anyway?','无法检查是否重复。仍然要存吗？'));}
+    const rows=Array.isArray(x?.rows)?x.rows:[];if(!rows.length)return true;
+    const st=v=>({REQUESTED:Z('to buy','待购买'),BOUGHT:Z('bought','已买'),CONFIRMED:Z('delivered','已交货')})[v]||v;
+    return confirm(Z('Possible duplicate — this worker already has this item within 7 days:','可能重复 —— 这个工人 7 天内已经有这样东西：')+'\n\n'+rows.map(r=>'· '+dm(r.date)+' · ×'+r.qty+' · '+st(r.status)+(r.amount!=null?' · '+RM(r.amount):'')+' · '+Z('by','记录人')+' '+(r.by||'—')+(r.detail?' · '+r.detail:'')).join('\n')+'\n\n'+Z('Is this a different, new purchase? OK = save; Cancel = do not save.','这是另一次新的吗？确定 = 存；取消 = 不存。'));}
   function recordKind(k){if(!['FARM','PERSONAL','SHARED','FOOD'].includes(k))return;SP={farm:null,kind:k,worker:null,item:null,qty:1,price:null,custom:'',ws:null};go('spot');}
   function recordMed(){if(MedBusy)return;try{if(!medPending())MD=null;}catch(e){}go('med');}
   function accountsPage(){const s=workStats(),m=B.today.slice(0,7),pay=[
@@ -2662,6 +2667,7 @@ const Owner = (() => {
     if(mode==='TAKEN'&&whPolicy(SP.item).stock_managed)return toast(Z('Create the request and confirm the reserved stock delivery in DELIVER.','库存商品先加入需求，再到 DELIVER 确认实际出库，不重复记采购付款。'));
     if(spotSpecs().length)return spotSpecSave(mode);
     if(whiskeySpot()) return whiskeySave(mode);
+    if(SP.kind==='PERSONAL'&&SP.worker&&SP.item&&!(await dupOk(SP.worker,SP.item,spotAsked())))return;
     const p = {farm:SP.farm, kind:SP.kind, worker_id: SP.kind === 'PERSONAL' ? SP.worker : undefined, qty:SP.qty, mode,ask_date:spotAsked()};
     if(SP.item) p.item_id = SP.item; else p.custom_name = SP.custom.trim();
     if((SP.detail||'').trim()) p.detail = SP.detail.trim();
@@ -2727,6 +2733,7 @@ const Owner = (() => {
   function md(o){ if(MedBusy)return;MD = {...MD, ...o}; render(); }
   function medWant(v){ if(MedBusy)return;MD={...MD,want:!!v,item:v&&IT(MD.item).code==='DOCTOR'?null:MD.item};render(); }
   async function medWantSave(){ if(MedBusy||!MD?.want||!MD.farm||!MD.worker)return;const it=IT(MD.item);if(!it.id||!it.mgr_only||it.code==='DOCTOR')return;
+    if(!(await dupOk(MD.worker,it.id,B.today)))return;
     if(!confirm(Z(`Add ${it.label} for ${wname(MD.worker)} to the Buying list?`,`${wname(MD.worker)} 要买 ${it.label}，加进采购清单？`)))return;
     MedBusy=true;let r=null;try{r=await act('shop_owner_spot',{farm:MD.farm,kind:'PERSONAL',worker_id:MD.worker,qty:1,mode:'WANT',ask_date:B.today,item_id:it.id},Z('Added to the Buying list','已加进采购清单'));}finally{MedBusy=false;}
     if(r){MD={farm:MD.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:null,op:uuid(),want:true};render();} }
@@ -2746,6 +2753,7 @@ const Owner = (() => {
     if(p){if(mode!==undefined){render();return;}} // A retry must use the stored payload, not the form.
     else{
       if(!['DEDUCT','COMPANY','SPLIT'].includes(mode)||!MD?.farm||(mode==='SPLIT'&&parseFloat(MD.amount)<0.02)||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w=wname(MD.worker),it=IT(MD.item),amt=RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
+      if(!(await dupOk(MD.worker,MD.item,MD.date)))return;
       const hf=medHalf(MD.amount);if(!confirm(mode === 'SPLIT' ? Z(`Half each for ${w}: total ${amt} (${it.label}). Deduct ${RM(hf[0])} from his salary (lawful deduction authorisation checked) and company pays ${RM(hf[1])} as ${MD.farm} cost?`, `${w} 一人一半：总额 ${amt}（${it.label}）。扣他薪水 ${RM(hf[0])}（已核实合法扣薪授权），公司出 ${RM(hf[1])} 记成 ${MD.farm} 开销？`) : mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
       p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode!=='COMPANY',op_id:MD.op||(MD.op=uuid())};
       try{medStore(key,p);}catch(e){toast(Z('Cannot save retry information; nothing sent','无法保存重试资料，未提交'));render();return;}
