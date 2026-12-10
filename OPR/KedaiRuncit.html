@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 179;
+const APP_VERSION = 180;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2898,6 +2898,7 @@ const Owner = (() => {
   function pricesPage(){
     let h = `<div class="hero"><div><h1>🏷 ${Z('Items & prices','商品与价格')}</h1><div class="sub">${Z('Leader-named items join the catalogue automatically. Set price and photo here.','工头新增的具名物品自动进入资料库；在这里补照片与价格。')}</div></div>${back()}</div>`;
     h+=`<div class="hint">${Z('Counts match the Leader catalogue; specifications are grouped.','商品数量与工头端一致，规格合并计算。')}</div>${CatLoadError?`<div class="note bad">${esc(CatLoadError)} <button class="btn small" onclick="Owner.refreshCatalogue()">${Z('Retry','重试')}</button></div>`:''}`;
+    const pmN=photoPendingN();if(pmN||PhotoMove)h+=`<div class="note ${PhotoMove?.bad?.length?'bad':''}">🖼 ${PhotoMove?.busy?Z(`Moving photos… ${PhotoMove.done}/${PhotoMove.total}`,`正在搬图… ${PhotoMove.done}/${PhotoMove.total}`):PhotoMove&&!pmN?Z(`All photos are in the image library (${PhotoMove.ok} moved)`,`全部图片已在图片库（这次搬了 ${PhotoMove.ok} 张）`):Z(`${pmN} photo(s) are not in the image library yet`,`还有 ${pmN} 张图没进图片库`)}${PhotoMove?.bad?.length?'<br>'+PhotoMove.bad.map(esc).join('<br>'):''}</div>${pmN&&!PhotoMove?.busy?`<button class="btn primary block" onclick="Owner.photoMove()">🖼 ${Z('Tidy photos into the image library','整理图片（搬进图片库）')} · ${pmN}</button>`:''}`;
     if(catDraft())h+=`<button class="btn gold block" onclick="Owner.catResume()">${Z('Continue unfinished product','继续未完成的商品')} · ${esc(catDraft().label||'')}</button>`;
     /* v11: filter cards — show one kind at a time, remembered */
     // v163: UBAT is its own tile like 个人想买 — tap it and the medicines appear below
@@ -2991,6 +2992,31 @@ const Owner = (() => {
     const b=await rpc('shop_owner_board',{});if(!Array.isArray(b?.items))throw Error('Invalid catalogue response');
     B={...B,items:b.items};CatLoadError='';if(ui.view==='prices')render();
   }
+  /* v180: one photo master — every product photo lives in the Supabase image bucket. Photos still stored in the
+     database (data image / reference drawing) or the GitHub folder are moved here with the manager's own login. */
+  let PhotoMove=null;
+  const photoPendingN=()=>new Set((B?.items||[]).filter(i=>/^(data:image\/|https:\/\/)/.test(String(i.image_src||''))).map(i=>i.image_master_id||i.id)).size;
+  function photoCanvas(src,type){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onload=()=>{const w=im.naturalWidth||256,h=im.naturalHeight||256,k=Math.min(1,640/Math.max(w,h)),c=document.createElement('canvas');c.width=Math.max(1,Math.round(w*k));c.height=Math.max(1,Math.round(h*k));const g=c.getContext('2d');if(type==='image/jpeg'){g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);}g.drawImage(im,0,0,c.width,c.height);c.toBlob(b=>b?ok(b):no(Error('convert failed')),type,0.85);};im.onerror=()=>no(Error('image not readable'));im.src=src;});}
+  async function photoBlob(src){
+    if(src.startsWith('data:image/svg'))return photoCanvas(src,'image/png');
+    const r=await fetch(src,{cache:'no-store'});if(!r.ok)throw Error('image not readable');let b=await r.blob();
+    if(!['image/webp','image/png','image/jpeg'].includes(b.type)||b.size>500000)b=await photoCanvas(src,'image/jpeg');
+    return b;}
+  async function photoMove(){
+    if(PhotoMove?.busy||CatBusy)return;let list;
+    try{list=await rpc('shop_owner_photo_pending',{});}catch(e){return toast(errZ(e.message));}
+    if(!list.length){PhotoMove={ok:0,bad:[]};return refreshCatalogue();}
+    if(!confirm(Z(`Move ${list.length} photo(s) into the image library? Each photo is checked before the master list changes.`,`把 ${list.length} 张图搬进图片库？每张搬好确认看得到，才改总表。`)))return;
+    PhotoMove={busy:true,done:0,total:list.length,ok:0,bad:[]};render();
+    for(const x of list){
+      try{const blob=await photoBlob(x.src);const ext={'image/webp':'webp','image/png':'png','image/jpeg':'jpg'}[blob.type];if(!ext)throw Error('type '+blob.type);
+        const path=x.id+'/m'+Date.now()+'.'+ext;const {error}=await sb.storage.from(PHOTO_BUCKET).upload(path,blob,{contentType:blob.type,upsert:false});if(error)throw Error(error.message);
+        const chk=await fetch(`${SB_URL}/storage/v1/object/public/${PHOTO_BUCKET}/${path}`,{cache:'no-store'});if(!chk.ok)throw Error(Z('not readable after upload','上传后读不到'));
+        await rpc('shop_owner_photo_moved',{item_id:x.id,path,md5:x.md5});PhotoMove.ok++;
+      }catch(e){PhotoMove.bad.push(x.label+'：'+errZ(e.message));}
+      PhotoMove.done++;if(ui.view==='prices')render();}
+    PhotoMove.busy=false;try{await catRefresh();}catch(e){}render();
+    toast(PhotoMove.bad.length?Z(`${PhotoMove.ok} moved · ${PhotoMove.bad.length} kept as before`,`搬好 ${PhotoMove.ok} 张 · ${PhotoMove.bad.length} 张保持原样`):Z(`${PhotoMove.ok} photos moved`,`${PhotoMove.ok} 张图已搬进图片库`));}
   async function refreshCatalogue(){if(CatBusy)return;try{await catRefresh();}catch(e){CatLoadError=Z('Catalogue refresh failed; displayed list may be outdated: ','商品资料刷新失败，当前清单可能过时：')+errZ(e.message);if(ui.view==='prices')render();}}
   function addItem(kind,prefill=''){
     if(CatBusy)return;const old=catDraft();if(old){catResume();return;}
@@ -3986,7 +4012,7 @@ const Owner = (() => {
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
-          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkW, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
+          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, photoMove, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkW, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
 
