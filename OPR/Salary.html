@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v104</title>
+<title>Salary v105</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 104;
+const APP_VERSION = 105;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4494,18 +4494,18 @@ function renderAttendance(){
   let hdr = '<tr><th class="w-name">Worker</th>';
   for(let d=1; d<=days; d++){ const dow = dayOfWeek(y,m,d), cls = dow===0?'day-sun':dow===6?'day-sat':'';
     hdr += `<th class="${cls}" style="cursor:pointer;" title="Click = apply brush to whole day" onclick="attDayAll(${d})">${d}<br><span style="font-size:8px;">${['Su','Mo','Tu','We','Th','Fr','Sa'][dow]}</span></th>`; }
-  hdr += '<th style="min-width:120px;background:#e8f0ff;border-left:2px solid var(--border2);">HX | AD | Total</th></tr>';
+  hdr += '<th style="min-width:90px;background:#e8f0ff;border-left:2px solid var(--border2);">Days worked</th></tr>';  // v105: 只算这个月做了几天
   let body = '';
   workers.forEach(w => {
-    const att = S.attendance[mk][w.id] || {}; let hxD=0, adD=0;
-    for(let d=1; d<=days; d++){ const vals = attV(att[d]||'', mk); hxD += vals.hx; adD += vals.ad; }
+    const att = S.attendance[mk][w.id] || {}; let wd = 0;
+    for(let d=1; d<=days; d++){ const vals = attV(att[d]||'', mk); wd += Math.min(1, vals.hx + vals.ad); }   // 一天最多算 1 天（旧的 Both 也算 1 天）
     body += `<tr><td class="w-name" style="cursor:pointer;" title="Click = apply brush to whole month" onclick="attRowAll('${w.id}')">${esc(w.name)} <span style="font-size:9px;color:var(--text3);">${(w.farm||'').toUpperCase()}</span></td>`;
     for(let d=1; d<=days; d++){
       const ok = inServiceOn(w, dayStr(mk, d)), st = att[d] || '', info = ATT_LABELS[st] || {lbl:'·',cls:'st-empty'};
       body += ok ? `<td><div class="att-cell ${info.cls}" onmousedown="_painting=true;attCellClick('${w.id}',${d})" onmouseenter="if(_painting&&BRUSH!==null)attCellClick('${w.id}',${d})" data-wid="${w.id}" data-day="${d}">${info.lbl}</div></td>`
                  : `<td><div class="att-cell" style="opacity:.25;cursor:not-allowed;" title="Not employed">–</div></td>`;
     }
-    body += `<td class="att-sum"><span style="color:var(--acc);">${fmtNum(hxD)}</span> | <span style="color:var(--grn);">${fmtNum(adD)}</span> | <strong>${fmtNum(hxD+adD)}</strong></td></tr>`;
+    body += `<td class="att-sum"><strong>${fmtNum(wd)}</strong></td></tr>`;
   });
   document.getElementById('att-grid').innerHTML = `<table class="att-table" style="user-select:none;"><thead>${hdr}</thead><tbody>${body}</tbody></table>`;
 }
