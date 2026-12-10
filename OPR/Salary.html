@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v103</title>
+<title>Salary v104</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 103;
+const APP_VERSION = 104;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4077,7 +4077,7 @@ function renderConfirm(){
   const active = all.filter(w => !cfLeft(w)), left = all.filter(cfLeft);
   const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0};
   active.forEach(w => { if(cfEmpty(cfData(w, mk))) cnt.OK++; else cnt[(cfState(w.id, mk)||{}).st || 'NONE']++; });
-  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>မှန်ပါတယ်</b> (correct) or says which line is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
+  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>OK</b> if everything is right, or writes which day and which item is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:12px">Reply by <input type="date" id="cf-due" value="' + CF_DUE + '" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px"></label>'
     + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>'
     + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
@@ -4136,7 +4136,7 @@ async function cfBlob(w, mk){
   const d = cfData(w, mk), ph = await cfPhotos(mk), pics = await Promise.all(d.items.map(it => ph[it.pid] ? cfImg(ph[it.pid]) : null)), [y, m] = mk.split('-').map(Number);
   const MYF = '"Noto Sans Myanmar","Myanmar Text","Padauk",sans-serif', ENF = '"DM Sans",Arial,sans-serif', ZHF = '"Noto Sans SC","Noto Sans CJK SC","PingFang SC","Microsoft YaHei","Noto Sans Myanmar","Myanmar Text",sans-serif';
   const W = 1080, P = 64, rowH = 66, GREY = '#8a857b', INK = '#1a1916', GREEN = '#2d5a3d';
-  const H = 520 + Math.max(1, d.items.length) * rowH + 120 + (d.loan ? 4 * rowH + 130 : 100) + 420;
+  const H = 520 + Math.max(1, d.items.length) * rowH + 120 + (d.loan ? 4 * rowH + 130 : 100) + 560;
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   const right = (txt, x, yv) => { g.fillText(txt, x - g.measureText(txt).width, yv); };
   // 缅文后面接一段灰色中文（老板看得懂）
@@ -4173,15 +4173,18 @@ async function cfBlob(w, mk){
     g.fillStyle = INK; pair(r[0], r[1], P, yy, (r[3] ? '700 ' : '400 ') + '29px ' + MYF, 24); g.fillStyle = INK; g.font = (r[3] ? '700 ' : '400 ') + '29px ' + ENF; right('RM ' + Number(r[2]).toFixed(2), W - P, yy); yy += rowH; });
   yy += 30;
   // 请回复
-  const boxTop = yy; g.fillStyle = '#f4f1ea'; g.fillRect(P - 20, boxTop, W - 2*P + 40, CF_DUE ? 330 : 250); yy += 58;
-  g.fillStyle = INK; g.font = '700 30px ' + MYF; g.fillText('မှန်ရင် «မှန်ပါတယ်» လို့ ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
-  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('对的话，回「မှန်ပါတယ်」（意思是：对）', P, yy); yy += 56;
-  g.fillStyle = INK; g.font = '400 28px ' + MYF; g.fillText('မှားနေရင် ဘယ်တစ်ခု မှားလဲ ရေးပြီး ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
-  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('不对的话，写出哪一笔不对再回', P, yy); yy += 56;
+  const boxTop = yy; g.fillStyle = '#f4f1ea'; g.fillRect(P - 20, boxTop, W - 2*P + 40, CF_DUE ? 424 : 344); yy += 58;
+  // v104: 第一句先讲伙食不在卡上
+  g.fillStyle = INK; g.font = '400 28px ' + MYF; g.fillText('အစားအသောက်ဖိုးကို အားလုံး တူတူ ခွဲပေးရလို့ ဒီကတ်ထဲမှာ မပါပါဘူး။', P, yy); yy += 38;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('伙食是大家平分的，不在这张卡上', P, yy); yy += 56;
+  g.fillStyle = INK; g.font = '700 30px ' + MYF; g.fillText('စစ်ကြည့်ပြီး အဆင်ပြေရင် «OK» လို့ပဲ ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('检查后没问题，直接回复：OK', P, yy); yy += 56;
+  g.fillStyle = INK; g.font = '400 28px ' + MYF; g.fillText('ပြဿနာ ရှိရင် ဘယ်ရက်၊ ဘယ်ပစ္စည်း မှားလဲ ရှင်းရှင်း ရေးပြီး ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('有问题，写清楚哪一天、哪一样不对，再回复', P, yy); yy += 56;
   if(CF_DUE){ const dd = CF_DUE.slice(8,10) + '/' + CF_DUE.slice(5,7); g.fillStyle = '#b3261e'; g.font = '700 28px ' + MYF; g.fillText(dd + ' ရက်နေ့ မတိုင်ခင် ပြန်ပို့ပေးပါ။', P, yy); yy += 38;
     g.font = '400 24px ' + ZHF; g.fillText('请在 ' + dd + ' 之前回复', P, yy); yy += 56; }
   yy += 50;
-  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('伙食是大家平分的，不在这张卡上 · Boss Angel', P, yy);
+  g.fillStyle = GREY; g.font = '400 24px ' + ZHF; g.fillText('Boss Angel', P, yy);
   const hh = Math.min(H, yy + 40), k = 720 / W, out = document.createElement('canvas'); out.width = 720; out.height = Math.round(hh * k);
   const og = out.getContext('2d'); og.fillStyle = '#ffffff'; og.fillRect(0, 0, out.width, out.height); og.imageSmoothingQuality = 'high'; og.drawImage(c, 0, 0, W, hh, 0, 0, out.width, out.height);
   return await new Promise(r => out.toBlob(r, 'image/jpeg', 0.88));
