@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 177;
+const APP_VERSION = 178;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1275,13 +1275,15 @@ const Owner = (() => {
   const reviewLabel=k=>({FOOD_UNIT:Z('Old grocery request · verify original unit','旧订菜申请 · 核对原有单位'),AMOUNT_PENDING:Z('Actually delivered · amount pending','已实际交货 · 金额待补'),PHOTO:Z('Identify item from photo','照片需求 · 核实实际物品'),WORKER:Z('Worker not in active AD list — verify history','工人不在现有 AD 名单 · 核实历史'),MEDICAL:Z('Medical service already reported — reconcile','已发生医疗事项 · 核实付款及原扣款'),INSTALMENT:Z('Quote and instalment terms pending','等待报价及分期安排'),CATALOG:Z('Custom personal item — catalogue link required','自填个人物品 · 需关联正式商品'),OPENING:Z('Opening stock not confirmed','期初库存尚未确认')}[k]||'');
   const ico = l => l.kind === 'FOOD' ? (IT(l.item_id).icon || '🥬') : icon(l.item, IT(l.item_id).icon);
   const who = l => l.kind === 'PERSONAL' ? l.worker : l.kind==='FARM'&&l.farm_recipients?l.farm_recipients:isAddFood(l)?Z('Extra groceries · shared by all','加买菜 · 全场平分'):KINDS[l.kind].name;
-  const isAddFood=l=>l&&l.kind==='FOOD'&&String(l.detail||'').startsWith('加买菜'); // v173: extra groceries bought by management, not a Huat Tiong round
+  const isAddFood=l=>l&&l.kind==='FOOD'&&String(l.detail||'').startsWith('加买菜');
+  const isPork=l=>l&&l.kind==='FOOD'&&String(l.detail||'').startsWith('猪肉'); // v178: monthly pork order (pork page only)
+  const porkItem=i=>i&&i.kind==='FOOD'&&String(i.code||'').startsWith('pork:'); // v173: extra groceries bought by management, not a Huat Tiong round
   const open = () => B.lines.filter(l => l.status === 'REQUESTED' && (l.kind !== 'FOOD'||isAddFood(l)));
   const toBuy = () => open().filter(l => !reviewReason(l)&&!whOrdered(l));
   const missingPurchaseWorker=l=>l.status==='REQUESTED'&&l.kind==='PERSONAL'&&!l.worker_id&&!l.bottle_id&&!!l.item_id&&!l.photo_count&&!whOrdered(l)&&reviewReason(l)==='WORKER'&&!['TOP UP','UBAT','DOCTOR','WHISKEY'].includes(String(IT(l.item_id).code||'').toUpperCase())&&!isPhoneProduct(IT(l.item_id));
   const purchaseQueue=()=>open().filter(l=>(!reviewReason(l)&&!whOrdered(l))||missingPurchaseWorker(l));
   const bought = () => B.lines.filter(l => l.status === 'BOUGHT'&&!reviewReason(l));
-  const foodAll=()=>B.lines.filter(l=>l.kind==='FOOD'&&!isAddFood(l)&&['REQUESTED','BOUGHT'].includes(l.status));
+  const foodAll=()=>B.lines.filter(l=>l.kind==='FOOD'&&!isAddFood(l)&&!isPork(l)&&['REQUESTED','BOUGHT'].includes(l.status));
   const foodDate=()=>ui.round||foodRound(B.today).deliver;
   const ownerLineQtyStep=l=>quantityStep(l.kind,historicalFoodUnit(l)||IT(l.item_id).unit);
   const ownerLineQtyValid=l=>quantityValid(Number(l.qty),ownerLineQtyStep(l),99999);
@@ -1392,7 +1394,71 @@ const Owner = (() => {
   function shopPage(){const f=foodRound(B.today),nb=purchaseQueue().length,nf=foodAll().filter(l=>l.status==='REQUESTED').length,big=x=>x.replace('homequick mg-tile','homequick mg-tile mg-span');
     return '<div class="hero"><div><h1>🛒 '+Z('Buy buy buy','买买买')+'</h1><div class="sub">'+Z('Everything waiting to be bought','所有要去买的东西')+'</div></div><button class="btn small" onclick="Owner.go(\'buyhub\')">‹ BUY</button></div>'+workGrid([
     big(workCard('🛒',Z('Buying list','采购清单'),'',Z('Farm items · personal · shared · extra groceries · medicine','园里用品 · 个人想买 · 大家共用 · 加买菜 · 买药'),"Owner.go('buy',{tab:'buy'})",String(nb))),
-    big(workCard('🥬',Z('Huat Tiong groceries','Huat Tiong 买菜'),'',Z('Order by','订菜截止')+' '+dm(addD(f.deliver,-4))+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(nf)))]);}
+    big(workCard('🥬',Z('Huat Tiong groceries','Huat Tiong 买菜'),'',Z('Order by','订菜截止')+' '+dm(addD(f.deliver,-4))+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(nf))),
+    workCard('🐖',Z('Pork · monthly','买猪肉 · 每月一次'),'',Z('With the month-end Huat Tiong delivery','跟月尾那轮 Huat Tiong 一起送'),"Owner.porkOpen()",'')]);}
+  /* v178: 买猪肉 — monthly pork order, manager only; arrival = price per kg + 开单 store or cash payer → shared by all in Salary food */
+  let PK=null;
+  async function porkOpen(){busy(1);try{const b=await rpc('shop_owner_pork_board',{});if(!B.acct)B.acct=await rpc('shop_owner_account_board',{});PK={b,round:PK?.round&&b.rounds.includes(PK.round)?PK.round:b.rounds[0],qty:{},store:PK?.store||(b.stores.includes('YGH 六马路猪肉店')?'YGH 六马路猪肉店':b.stores[0]||'')};porkFill();go('pork');}catch(e){toast(errZ(e.message));}finally{busy(0);}}
+  function porkFill(){PK.qty={};for(const f of FARMS)for(const it of PK.b.items){const l=PK.b.lines.find(x=>x.round===PK.round&&x.farm===f&&x.item_id===it.id&&x.status!=='CANCELLED');PK.qty[f+'|'+it.id]=l?Number(l.qty):0;}}
+  const porkLines=(f,st)=>PK.b.lines.filter(l=>l.round===PK.round&&(!f||l.farm===f)&&(!st||st.includes(l.status)));
+  const porkDone=f=>porkLines(f,['BOUGHT','CONFIRMED']).length>0;
+  const kg=n=>(Number(n)%1?Number(n).toFixed(1):String(Number(n)))+'kg';
+  function porkPage(){if(!PK)return '<div class="note">'+Z('Loading…','读取中…')+'</div>';const b=PK.b,st=PK.store;
+    let h='<div class="hero"><div><h1>🐖 '+Z('Pork','买猪肉')+'</h1><div class="sub">'+esc(st||Z('Pick a store','选店'))+' · '+Z('delivered','送到')+' '+dm(PK.round)+' · '+Z('shared by all AD workers','全场平分')+'</div></div><button class="btn small" onclick="Owner.go(\'shop\')">‹ '+Z('Buy','买买买')+'</button></div>';
+    h+='<div class="pills">'+b.rounds.map(r=>'<button class="pill '+(PK.round===r?'on':'')+'" onclick="Owner.porkRound(\''+r+'\')">'+(r===b.rounds[0]?Z('This month','本月'):Z('Next month','下月'))+' · '+dm(r)+'</button>').join('')+'</div>';
+    h+='<div class="sectionhead">1 · '+Z('Kg per farm','各园要几公斤')+'</div>';
+    for(const f of FARMS){const done=porkDone(f);h+='<div class="card" style="margin-bottom:10px"><b>'+esc(f)+'</b>'+(done?' <span class="hint" style="color:var(--ok)">✅ '+Z('arrived','已送到')+'</span>':'');
+      for(const it of b.items){const q=PK.qty[f+'|'+it.id]||0;h+='<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px"><span>🐖 '+esc(it.label)+'</span>'+(done?'<b>'+kg(q)+'</b>':'<span class="btnrow"><button class="btn small light" onclick="Owner.porkStep(\''+f+'\',\''+it.id+'\',-0.5)">−</button><b style="min-width:56px;text-align:center">'+kg(q)+'</b><button class="btn small light" onclick="Owner.porkStep(\''+f+'\',\''+it.id+'\',0.5)">＋</button></span>')+'</div>';}
+      h+='</div>';}
+    const dirty=FARMS.some(f=>!porkDone(f)&&b.items.some(it=>(PK.qty[f+'|'+it.id]||0)!==Number((porkLines(f,['REQUESTED']).find(l=>l.item_id===it.id)||{}).qty||0)));
+    h+='<button class="btn '+(dirty?'primary':'light')+' block" '+(dirty?'':'disabled')+' onclick="Owner.porkSave()">💾 '+Z('Save quantities','保存数量')+'</button>';
+    h+='<button class="btn light block" onclick="Owner.porkItemAdd()">＋ '+Z('Pork kind','猪肉种类')+'</button>';
+    const open=porkLines(null,['REQUESTED']);
+    h+='<div class="sectionhead">2 · '+Z('Order by WhatsApp','WhatsApp 下单')+'</div><div class="pills">'+b.stores.map(n=>'<button class="pill '+(st===n?'on':'')+'" data-v="'+esc(n)+'" onclick="Owner.porkStore(this.dataset.v)">🧾 '+esc(n)+'</button>').join('')+'<button class="pill" onclick="Owner.porkStoreAdd()">＋ '+Z('Other store','其他店')+'</button></div>';
+    if(st)h+='<div class="hint">'+(storePhone(st)?'📱 +'+esc(storePhone(st)):Z('No WhatsApp number yet','还没存 WhatsApp 号码'))+' · <a href="#" data-v="'+esc(st)+'" onclick="event.preventDefault();Owner.porkPhone(this.dataset.v)">✎ '+Z('number','号码')+'</a></div>';
+    h+='<textarea id="porkMsg" rows="9" style="width:100%;margin-top:8px" readonly>'+esc(porkText())+'</textarea><button class="btn '+(open.length&&!dirty?'primary':'light')+' block" '+(open.length&&!dirty&&st?'':'disabled')+' onclick="Owner.porkWa()">📲 '+Z('Send WhatsApp','传 WhatsApp')+'</button>'+(dirty?'<div class="hint">'+Z('Save the quantities first','先保存数量')+'</div>':'');
+    h+='<div class="sectionhead">3 · '+Z('Arrived','送到了')+'</div>'+(open.length?'<button class="btn primary block" onclick="Owner.porkArrive()">📦 '+Z('Arrived… enter price','到了… 填价钱')+'</button>':'<div class="hint">'+Z('Nothing waiting','没有在等的猪肉')+'</div>');
+    const got=porkLines(null,['CONFIRMED']);if(got.length)h+='<div class="card" style="margin-top:8px">'+got.map(l=>esc(l.farm)+' · '+esc(l.item)+' '+kg(l.qty)+' × RM'+Number(l.price).toFixed(2)+' = <b>RM'+(Math.round(l.qty*l.price*100)/100).toFixed(2)+'</b> · '+esc(l.paid_by||'')).join('<br>')+'</div>';
+    if(b.account.length)h+='<div class="sectionhead">🧾 '+Z('On-account totals (pay the store at month end)','开单合计（月底付给店）')+'</div><div class="card">'+b.account.map(a=>esc(a.month)+' · '+esc(a.store)+' · <b>RM'+Number(a.total).toFixed(2)+'</b>').join('<br>')+'</div>';
+    return h;}
+  function porkText(){const ls=porkLines(null,['REQUESTED']);if(!ls.length)return '';let t=(PK.store||'')+'\n订猪肉 · '+dm(PK.round)+' 送到\n';
+    for(const f of FARMS){const x=ls.filter(l=>l.farm===f);if(x.length)t+='\n'+f+'：'+x.map(l=>l.item+' '+kg(l.qty)).join('、');}
+    t+='\n\n合计：'+PK.b.items.map(it=>{const n=ls.filter(l=>l.item_id===it.id).reduce((a,l)=>a+Number(l.qty),0);return n?it.label+' '+kg(n):'';}).filter(Boolean).join('、');return t;}
+  function porkRound(r){PK.round=r;porkFill();render();}
+  function porkStep(f,id,d){const k=f+'|'+id,q=Math.max(0,Math.round(((PK.qty[k]||0)+d)*2)/2);if(q>200)return;PK.qty[k]=q;render();}
+  function porkStore(n){PK.store=n;render();}
+  async function porkReload(){const b=await rpc('shop_owner_pork_board',{});PK.b=b;B.acct=await rpc('shop_owner_account_board',{});if(!b.rounds.includes(PK.round))PK.round=b.rounds[0];porkFill();render();}
+  async function porkSave(){busy(1);try{for(const f of FARMS){if(porkDone(f))continue;const items={},cur={};for(const it of PK.b.items){items[it.id]=PK.qty[f+'|'+it.id]||0;cur[it.id]=Number((porkLines(f,['REQUESTED']).find(l=>l.item_id===it.id)||{}).qty||0);}
+      if(PK.b.items.every(it=>items[it.id]===cur[it.id]))continue;await rpc('shop_owner_pork_set',{round:PK.round,farm:f,items,client_id:uuid()});}
+      await porkReload();toast(Z('Saved','已保存'));}catch(e){toast(errZ(e.message));try{await porkReload();}catch(x){}}finally{busy(0);}}
+  async function porkStoreAdd(){const n=prompt(Z('Store name','店名'));if(!n||!n.trim())return;const ph=prompt(Z('Store WhatsApp number (optional)','店的 WhatsApp 号码（可以留空）'))||'';busy(1);try{const r=await rpc('shop_owner_account_store_add',{name:n.trim(),phone:ph});PK.store=r.name;await porkReload();toast(Z('Store added: ','已新增：')+r.name);}catch(e){toast(errZ(e.message));}finally{busy(0);}}
+  async function porkPhone(n){const cur=storePhone(n);const ph=prompt(Z(`WhatsApp number for ${n} (blank = remove)`,`${n} 的 WhatsApp 号码（留空 = 删除）`),cur?'+'+cur:'');if(ph===null)return;busy(1);try{await rpc('shop_owner_account_store_phone',{name:n,phone:ph});await porkReload();toast(Z('Number saved','号码已存'));}catch(e){toast(errZ(e.message));}finally{busy(0);}}
+  async function porkItemAdd(){const n=prompt(Z('New pork kind (unit: kg)','新的猪肉种类（单位：公斤）'));if(!n||!n.trim())return;busy(1);try{await rpc('shop_owner_pork_item_add',{label:n.trim()});await porkReload();toast(Z('Added','已新增'));}catch(e){toast(errZ(e.message));}finally{busy(0);}}
+  function porkWa(){const t=porkText();if(!t)return;const ph=storePhone(PK.store);window.open('https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(t),'_blank','noopener');}
+  let PA=null;
+  function porkArrive(){const ls=porkLines(null,['REQUESTED']);if(!ls.length)return;PA={ids:new Set(ls.map(l=>l.id)),price:{},payer:PK.store?'ACC:'+PK.store:'',date:B.today,ref:'',ok:false,op:uuid()};porkArriveDraw();}
+  function porkArriveDraw(){const ls=porkLines(null,['REQUESTED']),sel=ls.filter(l=>PA.ids.has(l.id)),kinds=PK.b.items.filter(it=>sel.some(l=>l.item_id===it.id));
+    const tot=sel.reduce((a,l)=>a+Math.round(Number(l.qty)*Number(PA.price[l.item_id]||0)*100)/100,0);
+    const pay=[...PK.b.stores.map(n=>['ACC:'+n,'🧾 '+Z('On account','开单')+' · '+n]),...BUYERS.map(x=>[x,'💵 '+x])];
+    let h='<h2>📦 '+Z('Pork arrived','猪肉送到了')+' · '+dm(PK.round)+'</h2>';
+    h+=ls.map(l=>'<label style="display:flex;gap:8px;align-items:center;margin:4px 0"><input type="checkbox" '+(PA.ids.has(l.id)?'checked':'')+' onchange="Owner.porkTick(\''+l.id+'\',this.checked)"> '+esc(l.farm)+' · '+esc(l.item)+' '+kg(l.qty)+'</label>').join('');
+    h+='<div class="sectionhead">'+Z('Price per kg (from the slip)','每公斤价钱（照单子）')+'</div>'+kinds.map(it=>'<label class="field"><span>🐖 '+esc(it.label)+' RM/kg</span><input type="number" inputmode="decimal" step="0.01" min="0" value="'+esc(PA.price[it.id]??'')+'" oninput="Owner.porkPrice(\''+it.id+'\',this.value)"></label>').join('');
+    h+='<div class="sectionhead">'+Z('Paid how','怎么付')+'</div><div class="pills" style="flex-wrap:wrap;overflow:visible">'+pay.map(([v,lab])=>'<button class="pill '+(PA.payer===v?'on':'')+'" data-v="'+esc(v)+'" onclick="Owner.porkPayer(this.dataset.v)">'+esc(lab)+'</button>').join('')+'</div>';
+    h+='<label class="field"><span>'+Z('Delivery date','送到日期')+'</span><input type="date" value="'+esc(PA.date)+'" max="'+esc(B.today)+'" onchange="Owner.porkDate(this.value)"></label><label class="field"><span>'+Z('Slip no. (optional)','单号（可以不填）')+'</span><input value="'+esc(PA.ref)+'" maxlength="80" oninput="Owner.porkRef(this.value)"></label>';
+    h+='<label style="display:flex;gap:8px;align-items:center;margin:10px 0"><input type="checkbox" '+(PA.ok?'checked':'')+' onchange="Owner.porkOk(this.checked)"> '+Z('The pork was received','猪肉已经收到')+'</label>';
+    h+='<div class="note">'+Z('Total','合计')+' <b>RM'+tot.toFixed(2)+'</b> · '+(String(PA.payer).startsWith('ACC:')?Z('on account, pay the store at month end','开单，月底付给店'):PA.payer?Z('paid by ','垫钱：')+esc(PA.payer):'')+' · '+Z('shared by all AD workers in Salary food','在 Salary 食物全场平分')+'</div>';
+    const ready=sel.length&&kinds.every(it=>Number(PA.price[it.id])>0)&&PA.payer&&PA.date&&PA.ok;
+    h+='<div class="btnrow"><button class="btn light" onclick="closeModal()">'+Z('Cancel','取消')+'</button><button class="btn primary" '+(ready?'':'disabled')+' onclick="Owner.porkArriveSave()">✅ '+Z('Save','确认')+'</button></div>';
+    openModal(h);}
+  function porkTick(id,on){on?PA.ids.add(id):PA.ids.delete(id);porkArriveDraw();}
+  function porkPrice(id,v){PA.price[id]=v;const el=document.activeElement;porkArriveDraw();const n=[...document.querySelectorAll('#modalBox input[type=number]')].find(x=>x.getAttribute('oninput').includes(id));if(n){n.focus();try{n.setSelectionRange(n.value.length,n.value.length);}catch(e){}}}
+  function porkPayer(v){PA.payer=v;porkArriveDraw();}
+  function porkDate(v){PA.date=v;porkArriveDraw();}
+  function porkRef(v){PA.ref=v;}
+  function porkOk(v){PA.ok=v;porkArriveDraw();}
+  async function porkArriveSave(){const acc=String(PA.payer).startsWith('ACC:');const p={ids:[...PA.ids],prices:Object.fromEntries(Object.entries(PA.price).map(([k,v])=>[k,Number(v)])),date:PA.date,ref:PA.ref,received_confirmed:true,client_id:PA.op};
+    if(acc)p.store=PA.payer.slice(4);else{p.paid_by=PA.payer;p.supplier=PK.store||'';}
+    busy(1);try{const r=await rpc('shop_owner_pork_buy',p);closeModal();PA=null;await reload();await porkReload();toast(Z(`Saved · RM${Number(r.total).toFixed(2)} shared by all`,`已记好 · RM${Number(r.total).toFixed(2)} 全场平分`));}catch(e){toast(errZ(e.message));}finally{busy(0);}}
   function recordPage(){const big=x=>x;
     return '<div class="hero"><div><h1>✍️ '+Z('Record','记一笔')+'</h1><div class="sub">'+Z('Pick what you are recording','选你要记的是哪一种')+'</div></div><button class="btn small" onclick="Owner.go(\'buyhub\')">‹ BUY</button></div>'+workGrid([
     taskRow(KINDS.FARM.ico,KINDS.FARM.name,Z('Farm pays · no deduction','园里付款 · 不扣薪'),"Owner.recordKind('FARM')"),
@@ -2583,7 +2649,7 @@ const Owner = (() => {
 }
   /* v171: urgent extra groceries between rounds — own small order (round = today, 临时加送), Huat Tiong on account */
   let SFX={};
-  function spotFoodExtra(){const list=B.items.filter(i=>i.kind==='FOOD').sort((a,b)=>FO_SEED.findIndex(x=>x[0]===a.code)-FO_SEED.findIndex(x=>x[0]===b.code));const catOf=c=>(FO_SEED.find(a=>a[0]===c)||[])[2]||'';const n=Object.values(SFX).filter(q=>Number(q)>0).length;
+  function spotFoodExtra(){const list=B.items.filter(i=>i.kind==='FOOD'&&!porkItem(i)).sort((a,b)=>FO_SEED.findIndex(x=>x[0]===a.code)-FO_SEED.findIndex(x=>x[0]===b.code));const catOf=c=>(FO_SEED.find(a=>a[0]===c)||[])[2]||'';const n=Object.values(SFX).filter(q=>Number(q)>0).length;
     let h='<div class="note">🥬 '+Z('Goes to the Buying list. Buy it from any store, enter the price and who paid, then hand over — it is shared by all AD workers in Salary food.','会加进「采购清单」。哪间店买都可以，买了填价钱和谁付，再交货；在 Salary 食物全场平分。')+'</div><div class="sectionhead">3 · '+Z('Quantity','数量')+'</div>',cat='';
     for(const it of list){const ca=catOf(it.code);if(ca!==cat){if(cat)h+='</div>';cat=ca;h+='<div class="sectionhead">'+esc((FO_CT.zh&&OL!=='en'?FO_CT.zh[ca]:ca)||ca)+'</div><div class="itemsgrid">';}
       h+='<div class="food '+(SFX[it.id]?'chosen':'')+'">'+icoBox(it,it.label)+'<div class="foodname"><b>'+esc(it.label)+'</b><small>'+esc(it.unit||'')+'</small></div><div class="step"><button data-id="'+esc(it.id)+'" onclick="Owner.sfx(this.dataset.id,-1)">−</button><input class="count" readonly value="'+(SFX[it.id]||0)+'"><button class="plus" data-id="'+esc(it.id)+'" onclick="Owner.sfx(this.dataset.id,1)">+</button></div></div>';}
@@ -3893,7 +3959,7 @@ const Owner = (() => {
   }
 
 
-  const MG_AREAS={home:'',buyhub:'BUY',shop:'BUY',record:'BUY',buy:'BUY',review:'BUY',item:'BUY',food:'BUY',spot:'BUY',med:'BUY',
+  const MG_AREAS={home:'',buyhub:'BUY',shop:'BUY',pork:'BUY',record:'BUY',buy:'BUY',review:'BUY',item:'BUY',food:'BUY',spot:'BUY',med:'BUY',
     warehouse:'STOCK',whinventory:'STOCK',whhistory:'STOCK',whprofit:'STOCK',whorders:'STOCK',whpolicy:'STOCK',whbatches:'STOCK',whreturns:'DELIVER',
     deliver:'DELIVER',hand:'DELIVER',receipts:'DELIVER',
     accounts:'ACCOUNTS',refunds:'ACCOUNTS',petty:'ACCOUNTS',topstmt:'ACCOUNTS',records:'ACCOUNTS',monthclose:'ACCOUNTS',monthcards:'ACCOUNTS',monthcard:'ACCOUNTS',whphones:'ACCOUNTS',
@@ -3913,12 +3979,12 @@ const Owner = (() => {
 
   function render(){
     if(!WH&&['buy','buyhub','deliver','accounts','review','item','warehouse','whinventory','whhistory','whprofit','whorders','whpolicy','whbatches','whphones','whreturns','hand','spot','petty','refunds'].includes(ui.view)){$('#app').innerHTML=`<div class="hero"><h1>${Z('Checking warehouse','正在核对仓库')}</h1>${back()}</div><div class="card" style="padding:15px">${esc(WHError||Z('Loading official stock…','载入正式库存资料…'))}<button class="btn block" onclick="Owner.refresh()">${Z('Retry','重试')}</button></div>`;mgPageChrome($('#app'),ui.view);return;}
-    $('#app').innerHTML = ({buyhub:buyHub,shop:shopPage,record:recordPage,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, acct:acctPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
+    $('#app').innerHTML = ({buyhub:buyHub,shop:shopPage,pork:porkPage,record:recordPage,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, acct:acctPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
     mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
-          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
+          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
 
