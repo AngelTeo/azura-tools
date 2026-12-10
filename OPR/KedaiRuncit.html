@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 175;
+const APP_VERSION = 176;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2382,7 +2382,7 @@ const Owner = (() => {
 
   /* ---------- Groceries: by supplier (FoodOrder style) ---------- */
   function fItems(sup){ const ls = food(); const m = new Map();
-    for(const l of ls){ const it = IT(l.item_id); if((it.supplier || 'Grocery') !== sup) continue; if(!m.has(l.item_id)) m.set(l.item_id, {it, lines:[]}); m.get(l.item_id).lines.push(l); }
+    for(const l of ls){ const it = IT(l.item_id); if(!m.has(l.item_id)) m.set(l.item_id, {it, lines:[]}); m.get(l.item_id).lines.push(l); }
     const order = (FO_SEED||[]).map(a => a[0]); return [...m.values()].sort((a,b) => order.indexOf(a.it.code) - order.indexOf(b.it.code)); }
   const qf = (ls, f) => sumQty(ls.filter(l => l.farm === f));
   function historicalFoodPanel(){
@@ -2392,11 +2392,10 @@ const Owner = (() => {
   }
   const extraRound=d=>false; // v173: urgent extras moved to the buying list
   function foodPage(){
-    const d=foodDate(),F={deliver:d,order:addD(d,-4)},sup=ui.sup||'Huat Tiong',rows=fItems(sup),all=food();
-    const sent = f => all.some(l => l.farm === f);
-    let h = `<div class="hero"><div><h1>🥬 ${Z('Groceries','买菜')}</h1><div class="sub">${extraRound(d)?Z(`Urgent extra delivery · ordered ${ddm(d)}`,`临时加送 · ${ddm(d)} 下单`):Z(`Order by ${ddm(F.order)} · Delivery ${ddm(F.deliver)}`, `${ddm(F.order)} 前订 · ${ddm(F.deliver)} 送到`)}</div></div>${back()}</div><div class="pills">${[...new Set([foodRound(B.today).deliver,...foodAll().filter(l=>!historicalFoodUnit(l)).map(l=>l.round).filter(Boolean)])].sort().map(d=>`<button class="pill ${d===foodDate()?'on':''}" onclick="Owner.go('food',{round:'${esc(d)}',sup:'${esc(sup)}'})">${extraRound(d)?'⚡ '+esc(Z('Urgent','临时')+' '+ddm(d)):esc(d)}</button>`).join('')}</div>${foodAll().some(l=>reviewReason(l)==='PHOTO')?`<button class="btn block" onclick="Owner.go('review')">📷 ${Z('Food photo requests to identify','照片订菜待核实')}</button>`:''}
+    const d=foodDate(),F={deliver:d,order:addD(d,-4)},sup='Huat Tiong',rows=fItems(sup),all=food(); // v176: all groceries are Huat Tiong; no supplier tabs
+    const sent = f => B.lines.some(l => l.kind==='FOOD'&&!isAddFood(l)&&l.round===d&&l.farm===f&&!['CANCELLED','REJECTED'].includes(l.status));
+    let h = `<div class="hero"><div><h1>🥬 ${Z('Huat Tiong groceries','Huat Tiong 买菜')}</h1><div class="sub">${extraRound(d)?Z(`Urgent extra delivery · ordered ${ddm(d)}`,`临时加送 · ${ddm(d)} 下单`):Z(`Order by ${ddm(F.order)} · Delivery ${ddm(F.deliver)}`, `${ddm(F.order)} 前订 · ${ddm(F.deliver)} 送到`)}</div></div>${back()}</div><div class="pills">${[...new Set([foodRound(B.today).deliver,...foodAll().filter(l=>!historicalFoodUnit(l)).map(l=>l.round).filter(Boolean)])].sort().map(d=>`<button class="pill ${d===foodDate()?'on':''}" onclick="Owner.go('food',{round:'${esc(d)}',sup:'${esc(sup)}'})">${extraRound(d)?'⚡ '+esc(Z('Urgent','临时')+' '+ddm(d)):esc(d)}</button>`).join('')}</div>${foodAll().some(l=>reviewReason(l)==='PHOTO')?`<button class="btn block" onclick="Owner.go('review')">📷 ${Z('Food photo requests to identify','照片订菜待核实')}</button>`:''}
       <div class="card" style="padding:10px 14px">${FARMS.map(f => `<div class="line"><b>${f}</b>${sent(f) ? `<span class="tag ok">${Z('Sent','已报')}</span>` : `<span class="tag warn">${Z('Not sent yet','还没报')}</span>`}</div>`).join('')}</div>
-      <div class="pills noprint">${SUPPLIERS.map(s => `<button class="pill ${s===sup?'on':''}" onclick="Owner.go('food',{sup:'${s}',round:'${esc(foodDate())}'})">${esc(s)} · ${fItems(s).length}</button>`).join('')}</div>
       <div id="printarea"><h2 class="printonly">${esc(sup === 'Huat Tiong' ? 'Huat Thiong' : sup)} x Azura Delta ${pdfDate(F.deliver)}</h2>`;
     h=h.replace('<div id="printarea">',historicalFoodPanel()+'<div id="printarea">');
     const oldFood=reviewLines().filter(l=>reviewReason(l)==='FOOD_UNIT');if(oldFood.length)h+='<div class="note warn">'+Z('Old grocery requests pending unit confirmation: ','旧订菜申请待核实单位：')+oldFood.length+' <button class="btn small" onclick="Owner.go(\'review\',{reason:\'FOOD_UNIT\'})">'+Z('View','查看')+'</button></div>';
