@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 105;
+const APP_VERSION = 106;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4051,7 +4051,7 @@ function cfIcon(s){ s = String(s||'').toUpperCase(); for(const [re, ic] of CF_IC
 const CF_THUMB = {}, CF_PH = {}, CF_IMG = {};
 // Kedai Runcit 的商品照片（shop-items 公开桶）；没有照片的才用小图标
 function cfPhotos(mk){
-  return CF_PH[mk] ??= (async () => { const m = {}; try{ const {data} = await sb.rpc('salary_item_photos', {p_month: mk}); (Array.isArray(data) ? data : []).forEach(r => { if(r && r.personal_id && r.path) m[r.personal_id] = SB_URL + '/storage/v1/object/public/shop-items/' + String(r.path).split('/').map(encodeURIComponent).join('/'); }); }catch(e){} return m; })();
+  return CF_PH[mk] ??= (async () => { const m = {}; try{ const {data} = await sb.rpc('salary_item_photos', {p_month: mk}); (Array.isArray(data) ? data : []).forEach(r => { if(r && r.personal_id && r.path) m[r.personal_id] = /^(data:image\/|https:\/\/)/.test(String(r.path)) ? String(r.path) : SB_URL + '/storage/v1/object/public/shop-items/' + String(r.path).split('/').map(encodeURIComponent).join('/'); }); }catch(e){} return m; })();
 }
 function cfImg(url){ return CF_IMG[url] ??= new Promise(res => { const im = new Image(); im.crossOrigin = 'anonymous'; im.onload = () => res(im); im.onerror = () => res(null); setTimeout(() => res(null), 8000); im.src = url; }); }
 async function cfThumbs(mk){
