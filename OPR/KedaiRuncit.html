@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 174;
+const APP_VERSION = 175;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1381,16 +1381,28 @@ const Owner = (() => {
     out+='<details class="card homefold"><summary>'+Z('Schedule / attendance / more','日程／点名／其他')+'</summary><div class="hint">'+Z('Next buying trip','下次采购')+' '+ddm(trip)+' · '+Z('Groceries delivery','送菜')+' '+dm(F.deliver)+'</div>'+weekStrip()+FARMS.map(f=>{const a=(B.att||{})[f]||{},d=(a.work||0)+(a.half||0)+(a.off||0);return '<div class="line"><b>'+esc(f)+'</b><span>'+d+'/'+workers(f).length+' '+Z('attendance recorded','已点名')+'</span></div>';}).join('')+'</details>';
     return out;
   }
-  function buyHub(){const f=foodRound(B.today),s=workStats();return whHeader('BUY · Purchasing','BUY · 采购',Z('Choose the next actual purchase task','选择下一项采购工作'))+workGrid([
-    workCard('🛒',Z('Buying list','购物需求'),'',Z('Personal / farm goods','个人／园里用品'),"Owner.go('buy',{tab:'buy'})",String(purchaseQueue().length)),
-    workCard('🥬',Z('Food order','买菜'),'',Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(foodAll().filter(l=>l.status==='REQUESTED').length)),
+  function buyHub(){const f=foodRound(B.today),s=workStats(),nb=purchaseQueue().length,nf=foodAll().filter(l=>l.status==='REQUESTED').length,big=x=>x.replace('homequick mg-tile','homequick mg-tile mg-span'); // v175: 买买买 / 记一笔 / admin cards
+    return whHeader('BUY · Purchasing','BUY · 采购',Z('What do you want to do?','你要做什么？'))+workGrid([
+    big(workCard('🛒',Z('Buy buy buy','买买买'),'',Z('Buying list','采购清单')+' '+nb+' · '+Z('Groceries','买菜')+' '+nf+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('shop')",String(nb+nf))),
+    big(workCard('✍️',Z('Record','记一笔'),'',Z('Farm items · personal · shared · extra groceries · doctor / medicine · loan','园里用品 · 个人想买 · 大家共用 · 加买菜 · 看医生／买药 · 借钱'),"Owner.go('record')")),
     workCard('🚚',Z('Supplier orders','已订购'),'',Z('Awaiting receipt','跟进未到货'),"Owner.go('buy',{tab:'ordered'})",String(whOrderLines().length)),
     workCard('🔎',Z('Needs review','待核实'),'',Z('Special cases / missing details','特殊事项／缺少资料'),"Owner.go('review')",String(s.review.length),s.review.length>0),
-    taskRow('🧾',Z('Original receipts','采购收据'),Z('Warehouse and supplier receipts','仓库及供应商收据'),"Owner.go('whorders')"),
-    taskRow('✍️',Z('At the farm','园里现场记录'),Z('Direct request or purchase','现场需求／采购'),"Owner.go('spot')"),
-    taskRow('🩺',Z('Medical','看医生／买药'),Z('Verified medical expenses','核实医疗费用'),"Owner.go('med')")+
-      taskRow('💵',Z('PINJAM · Worker loan','PINJAM · 工人借钱'),Z('New loan / borrow more · Salary','新借款／追加借款 · Salary'),"location.href='Salary.html#loan'")
+    taskRow('🧾',Z('Original receipts','采购收据'),Z('Warehouse and supplier receipts','仓库及供应商收据'),"Owner.go('whorders')")
     ]);}
+  function shopPage(){const f=foodRound(B.today),nb=purchaseQueue().length,nf=foodAll().filter(l=>l.status==='REQUESTED').length,big=x=>x.replace('homequick mg-tile','homequick mg-tile mg-span');
+    return '<div class="hero"><div><h1>🛒 '+Z('Buy buy buy','买买买')+'</h1><div class="sub">'+Z('Everything waiting to be bought','所有要去买的东西')+'</div></div><button class="btn small" onclick="Owner.go(\'buyhub\')">‹ BUY</button></div>'+workGrid([
+    big(workCard('🛒',Z('Buying list','采购清单'),'',Z('Farm items · personal · shared · extra groceries · medicine','园里用品 · 个人想买 · 大家共用 · 加买菜 · 买药'),"Owner.go('buy',{tab:'buy'})",String(nb))),
+    big(workCard('🥬',Z('Huat Tiong groceries','Huat Tiong 买菜'),'',Z('Order by','订菜截止')+' '+dm(addD(f.deliver,-4))+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(nf)))]);}
+  function recordPage(){const big=x=>x;
+    return '<div class="hero"><div><h1>✍️ '+Z('Record','记一笔')+'</h1><div class="sub">'+Z('Pick what you are recording','选你要记的是哪一种')+'</div></div><button class="btn small" onclick="Owner.go(\'buyhub\')">‹ BUY</button></div>'+workGrid([
+    taskRow(KINDS.FARM.ico,KINDS.FARM.name,Z('Farm pays · no deduction','园里付款 · 不扣薪'),"Owner.recordKind('FARM')"),
+    taskRow(KINDS.PERSONAL.ico,KINDS.PERSONAL.name,Z('Own cost · salary deduction','本人承担 · 从薪水扣'),"Owner.recordKind('PERSONAL')"),
+    taskRow(KINDS.SHARED.ico,KINDS.SHARED.name,Z('Shared equally · deduction','全场平分 · 从薪水扣'),"Owner.recordKind('SHARED')"),
+    taskRow('🥬',Z('Extra groceries','加买菜'),Z('Management buys · shared by all','管理层去买 · 全场平分'),"Owner.recordKind('FOOD')"),
+    taskRow('🩺',Z('Doctor / medicine','看医生／买药'),Z('Paid already or to buy','已经付了／要买'),"Owner.recordMed()"),
+    taskRow('💵',Z('PINJAM · Worker loan','PINJAM · 工人借钱'),Z('New loan / borrow more · Salary','新借款／追加借款 · Salary'),"location.href='Salary.html#loan'")]);}
+  function recordKind(k){if(!['FARM','PERSONAL','SHARED','FOOD'].includes(k))return;SP={farm:null,kind:k,worker:null,item:null,qty:1,price:null,custom:'',ws:null};go('spot');}
+  function recordMed(){if(MedBusy)return;try{if(!medPending())MD=null;}catch(e){}go('med');}
   function accountsPage(){const s=workStats(),m=B.today.slice(0,7),pay=[
     workCard('🧾',Z('Supplier payment','供应商付款'),'',s.unpaidCount+' '+Z('receipts pending','张待付款收据'),"Owner.go('whorders',{filter:'UNPAID'})",RM(s.unpaidTotal),s.unpaidCount>0),
     workCard('💰',Z('Management advances','管理层垫款'),'',s.advanceN+' '+Z('payments to reimburse','笔待报销'),"Owner.go('petty')",RM(s.advance)),
@@ -2592,7 +2604,7 @@ const Owner = (() => {
   function spotPage(){
     if(!SP) SP = {farm:null, kind:null, worker:null, item:null, qty:1, price:null, custom:'', ws:null};
     let h = `<div class="hero"><div><h1>✍️ ${Z('At the farm','园里现场记录')}</h1><div class="sub">${Z('"I just took…" → deduct now · "I want…" → next trip','「我刚拿了…」→ 马上扣 · 「我要…」→ 下一趟')}</div></div>${back()}</div>
-      <div class="sectionhead">1 · ${Z('Farm','园')}</div><div class="pills">${FARMS.map(f => `<button class="pill ${SP.farm===f?'on':''}" onclick="Owner.sp({farm:'${f}',kind:null,worker:null,item:null,ws:null})">${f}</button>`).join('')}</div>`;
+      <div class="sectionhead">1 · ${Z('Farm','园')}</div><div class="pills">${FARMS.map(f => `<button class="pill ${SP.farm===f?'on':''}" onclick="Owner.sp({farm:'${f}',worker:null,item:null,ws:null})">${f}</button>`).join('')}</div>`;
     if(!SP.farm) return h;
     const K = ['FARM','PERSONAL','SHARED','FOOD'];
     const KN = k => k==='FOOD' ? {ico:'🥬',name:Z('Extra groceries','加买菜'),sub:Z('Management buys · shared by all','管理层去买 · 全场平分')} : KINDS[k];
@@ -2601,7 +2613,7 @@ const Owner = (() => {
     if(!SP.kind) return h;
     if(SP.kind === 'FOOD') return h + spotFoodExtra();
     if(SP.kind === 'SHARED'){ if(!SP.ws) SP.ws = workers(SP.farm).map(w => w.id); }
-    if(!SP.item&&!SP.customSelected)return h+'<div id="spot-catalogue" class="sectionhead" style="scroll-margin-top:90px">3 · '+Z('Choose item','选择物品')+'</div><div class="itemsgrid">'+ownerSpotCatalog(B.items.filter(i=>i.kind===SP.kind))+'</div><div class="field" style="margin-top:8px"><label>'+Z('Other item','其他物品')+'</label><div class="btnrow"><input class="grow" id="spot-custom" maxlength="40" placeholder="'+Z('Type item name','输入物品名称')+'" value="'+esc(SP.custom||'')+'" oninput="Owner.spCustom(this.value)"><button class="btn" onclick="Owner.spotCustomChoose()">'+Z('Next','下一步')+'</button></div></div>';
+    if(!SP.item&&!SP.customSelected)return h+'<div id="spot-catalogue" class="sectionhead" style="scroll-margin-top:90px">3 · '+Z('Choose item','选择物品')+'</div><div class="itemsgrid">'+ownerSpotCatalog(B.items.filter(i=>i.kind===SP.kind&&!(i.kind==='PERSONAL'&&(i.code==='UBAT'||i.code==='DOCTOR'||medicineChild(i)))))+'</div><div class="field" style="margin-top:8px"><label>'+Z('Other item','其他物品')+'</label><div class="btnrow"><input class="grow" id="spot-custom" maxlength="40" placeholder="'+Z('Type item name','输入物品名称')+'" value="'+esc(SP.custom||'')+'" oninput="Owner.spCustom(this.value)"><button class="btn" onclick="Owner.spotCustomChoose()">'+Z('Next','下一步')+'</button></div></div>';
     const it=IT(SP.item),selectedLabel=SP.item?it.label:SP.custom;
     h+='<div id="spot-item-focus" style="scroll-margin-top:90px"><div class="sectionhead">3 · '+Z('Selected item','已选物品')+'</div><div class="food chosen" style="margin-bottom:12px">'+icoBox(it,selectedLabel)+'<div class="foodname"><b>'+esc(selectedLabel)+'</b><small>'+esc(SP.farm)+' · '+esc(KINDS[SP.kind].name)+'</small></div><button class="btn small danger" onclick="Owner.spotClear()">'+Z('Cancel / change','取消／换商品')+'</button></div>'+spotModeHTML()+'</div>';
     if(spotIsTopup())return h+spotTopupPage();
@@ -2699,24 +2711,31 @@ const Owner = (() => {
     try{pending=medPending();}catch(e){return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn">${Z('Cannot read retry information. Do not re-enter the expense; reload or check this browser.','无法读取重试资料。请勿重录费用，先刷新或检查本浏览器。')}</div>`;}
     if(pending){const p=pending;return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn"><b>${Z('Previous record not confirmed','上一笔尚未确认')}</b><div>${esc(p.farm)} · ${esc(wname(p.worker_id))} · ${esc(IT(p.item_id).label||Z('Original item','原物品'))}</div><div>${esc(p.date)} · ${RM(p.amount)} · ${esc(payerLabel(p.paid_by))}</div><div>${p.mode==='DEDUCT'?Z('Deduct from his salary','扣他薪水'):p.mode==='SPLIT'?Z('Half each (worker / company)','一人一半（他一半，公司一半）'):Z('Company pays (farm cost)','公司出（园里开销）')}</div><div class="hint">${Z('Retry the original record only. Do not enter it again.','只需重试原来那笔，不要重新录入。')}</div><button class="btn primary block" ${MedBusy?'disabled':''} onclick="Owner.medSave()">↻ ${Z('Retry original record','重试上一笔')}</button></div>`;}
     if(!MD) MD = {farm:null, worker:null, item:null, medicine:false, amount:'', date:B.today, by:null,op:uuid()};
-    const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only&&!medicineChild(i));
+    const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only&&!medicineChild(i)&&!(MD.want&&i.code==='DOCTOR'));
     let h = `<div class="hero"><div><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1><div class="sub">${Z('Only managers see this. Leaders cannot pick these items.','只有管理层看得到，工头选不到这些。')}</div></div>${back()}</div>
+      <div class="pills" style="margin-bottom:6px"><button class="pill ${MD.want?'':'on'}" onclick="Owner.medWant(false)">✅ ${Z('Paid already','已经付了')}</button><button class="pill ${MD.want?'on':''}" onclick="Owner.medWant(true)">🛒 ${Z('To buy','要买')}</button></div><div class="hint">${MD.want?Z('Goes to the Buying list; enter the price when you buy it.','加进采购清单；买了再填价钱。'):Z('Record now with the actual amount.','现在就记，填实际金额。')}</div>
       <div class="sectionhead">1 · ${Z('Farm','园')}</div><div class="pills">${FARMS.map(f => `<button class="pill ${MD.farm===f?'on':''}" onclick="Owner.md({farm:'${f}',worker:null})">${f}</button>`).join('')}</div>`;
     if(!MD.farm) return h;
     h += `<div class="sectionhead">2 · ${Z('Who','谁')}</div><div class="pills" style="flex-wrap:wrap">${workers(MD.farm).map(w => `<button class="pill ${MD.worker===w.id?'on':''}" onclick="Owner.md({worker:'${w.id}'})">${esc(w.name)}</button>`).join('') || `<span class="mut">${Z('No workers','没有工人')}</span>`}</div>
       <div class="sectionhead">3 · ${Z('What','什么')}</div><div class="pills" style="flex-wrap:wrap">${its.map(i => i.code==='UBAT'? `<button class="pill ${MD.medicine?'on':''}" onclick="Owner.medMedicine()">💊 UBAT · ${Z('Medicine','药物')}</button>`:`<button class="pill ${MD.item===i.id?'on':''}" data-id="${esc(i.id)}" onclick="Owner.medSelect(this.dataset.id)">${icon(i.label, i.icon)} ${esc(i.label)}</button>`).join('') || `<span class="mut">${Z('Switch an item to "managers only" in Items & prices','先在「物品和价钱」把物品设成「只给管理层」')}</span>`}</div>
-      ${MD.medicine?`<div class="card" style="margin-top:10px;padding:12px"><b>${Z('Choose actual medicine','选择实际药物')}</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0">${medicineList().map(i=>`<button class="food pick ${MD.item===i.id?'chosen':''}" style="display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;padding:8px;overflow-wrap:anywhere" data-id="${esc(i.id)}" onclick="Owner.medSelect(this.dataset.id)">${icoBox(i,i.label)}<b>${esc(i.label)}</b></button>`).join('')}</div><button class="btn small block" onclick="Owner.medicineAdd('med')">＋ ${Z('Add medicine','新增药物')}</button>${medicineRoot()?`<button class="btn small light block ${MD.item===medicineRoot().id?'on':''}" data-id="${esc(medicineRoot().id)}" onclick="Owner.medSelect(this.dataset.id)">${Z('Medicine not specified (original UBAT)','未细分药物（原 UBAT）')}</button>`:''}</div>`:''}
-      <div class="field" style="margin-top:12px;max-width:260px"><label>${Z('Amount (RM)','金额 (RM)')}</label><input id="mdamt" type="number" inputmode="decimal" step="0.01" value="${esc(MD.amount)}" oninput="Owner.mdAmt(this.value)"></div>
+      ${MD.medicine?`<div class="card" style="margin-top:10px;padding:12px"><b>${Z('Choose actual medicine','选择实际药物')}</b><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:10px 0">${medicineList().map(i=>`<button class="food pick ${MD.item===i.id?'chosen':''}" style="display:flex;flex-direction:column;min-width:0;align-items:center;gap:6px;padding:8px;overflow-wrap:anywhere" data-id="${esc(i.id)}" onclick="Owner.medSelect(this.dataset.id)">${icoBox(i,i.label)}<b>${esc(i.label)}</b></button>`).join('')}</div><button class="btn small block" onclick="Owner.medicineAdd('med')">＋ ${Z('New medicine (name + photo)','新药（名字 + 照片）')}</button>${medicineRoot()?`<button class="btn small light block ${MD.item===medicineRoot().id?'on':''}" data-id="${esc(medicineRoot().id)}" onclick="Owner.medSelect(this.dataset.id)">${Z('Medicine not specified (original UBAT)','未细分药物（原 UBAT）')}</button>`:''}</div>`:''}
+      ${MD.want?'':`<div class="field" style="margin-top:12px;max-width:260px"><label>${Z('Amount (RM)','金额 (RM)')}</label><input id="mdamt" type="number" inputmode="decimal" step="0.01" value="${esc(MD.amount)}" oninput="Owner.mdAmt(this.value)"></div>
       <div class="field" style="max-width:260px"><label>${Z('Date','日期')}</label><input type="date" value="${MD.date}" max="${B.today}" onchange="Owner.md({date:this.value})"></div>
-      <div class="field"><label>${Z('Who actually paid?','实际谁付钱？')}</label>${payPills(MD.by, 'Owner.mdBy')}</div>
+      <div class="field"><label>${Z('Who actually paid?','实际谁付钱？')}</label>${payPills(MD.by, 'Owner.mdBy')}</div>`}
       <div style="height:8px"></div><div class="bottom" id="bottombar" style="flex-direction:column;align-items:stretch;position:static"></div>`;
     return h;
   }
   function md(o){ if(MedBusy)return;MD = {...MD, ...o}; render(); }
+  function medWant(v){ if(MedBusy)return;MD={...MD,want:!!v,item:v&&IT(MD.item).code==='DOCTOR'?null:MD.item};render(); }
+  async function medWantSave(){ if(MedBusy||!MD?.want||!MD.farm||!MD.worker)return;const it=IT(MD.item);if(!it.id||!it.mgr_only||it.code==='DOCTOR')return;
+    if(!confirm(Z(`Add ${it.label} for ${wname(MD.worker)} to the Buying list?`,`${wname(MD.worker)} 要买 ${it.label}，加进采购清单？`)))return;
+    MedBusy=true;let r=null;try{r=await act('shop_owner_spot',{farm:MD.farm,kind:'PERSONAL',worker_id:MD.worker,qty:1,mode:'WANT',ask_date:B.today,item_id:it.id},Z('Added to the Buying list','已加进采购清单'));}finally{MedBusy=false;}
+    if(r){MD={farm:MD.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:null,op:uuid(),want:true};render();} }
   function mdBy(v){ if(MedBusy)return;MD.by = v; render(); }
   function mdAmt(v){ if(MedBusy)return;MD.amount = v; medBar(); }
   function medBar(){ const b = document.getElementById('bottombar'); if(!b || ui.view !== 'med') return;
     try{if(medPending()||!MD){b.innerHTML='';return;}}catch(e){b.innerHTML='';return;}
+    if(MD.want){const okw=!MedBusy&&MD.farm&&MD.worker&&B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only&&i.code!=='DOCTOR');b.innerHTML=`<button class="btn primary" ${okw?'':'disabled'} onclick="Owner.medWantSave()">🛒 ${Z('Add to the Buying list','加进采购清单')}</button>`;return;}
     const ok = !MedBusy&&MD.farm && MD.worker && B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only)&&detailPriceOk(MD.amount)&&MD.date&&MD.date<=B.today && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
     b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button><button class="btn" ${ok&&parseFloat(MD.amount)>=0.02?'':'disabled'} onclick="Owner.medSave('SPLIT')">${Z('Half each','一人一半')}${ok ? ' · '+Z('him','他')+' '+RM(medHalf(MD.amount)[0])+' + '+Z('company','公司')+' '+RM(medHalf(MD.amount)[1]) : ''}</button>`; }
   // v166: worker half rounds up to the cent, company pays the rest (same rule as the database)
@@ -3867,7 +3886,7 @@ const Owner = (() => {
   }
 
 
-  const MG_AREAS={home:'',buyhub:'BUY',buy:'BUY',review:'BUY',item:'BUY',food:'BUY',spot:'BUY',med:'BUY',
+  const MG_AREAS={home:'',buyhub:'BUY',shop:'BUY',record:'BUY',buy:'BUY',review:'BUY',item:'BUY',food:'BUY',spot:'BUY',med:'BUY',
     warehouse:'STOCK',whinventory:'STOCK',whhistory:'STOCK',whprofit:'STOCK',whorders:'STOCK',whpolicy:'STOCK',whbatches:'STOCK',whreturns:'DELIVER',
     deliver:'DELIVER',hand:'DELIVER',receipts:'DELIVER',
     accounts:'ACCOUNTS',refunds:'ACCOUNTS',petty:'ACCOUNTS',topstmt:'ACCOUNTS',records:'ACCOUNTS',monthclose:'ACCOUNTS',monthcards:'ACCOUNTS',monthcard:'ACCOUNTS',whphones:'ACCOUNTS',
@@ -3887,12 +3906,12 @@ const Owner = (() => {
 
   function render(){
     if(!WH&&['buy','buyhub','deliver','accounts','review','item','warehouse','whinventory','whhistory','whprofit','whorders','whpolicy','whbatches','whphones','whreturns','hand','spot','petty','refunds'].includes(ui.view)){$('#app').innerHTML=`<div class="hero"><h1>${Z('Checking warehouse','正在核对仓库')}</h1>${back()}</div><div class="card" style="padding:15px">${esc(WHError||Z('Loading official stock…','载入正式库存资料…'))}<button class="btn block" onclick="Owner.refresh()">${Z('Retry','重试')}</button></div>`;mgPageChrome($('#app'),ui.view);return;}
-    $('#app').innerHTML = ({buyhub:buyHub,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, acct:acctPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
+    $('#app').innerHTML = ({buyhub:buyHub,shop:shopPage,record:recordPage,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, acct:acctPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
     mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
-          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
+          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
 
