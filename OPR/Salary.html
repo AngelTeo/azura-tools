@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v102</title>
+<title>Salary v103</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -648,7 +648,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 102;
+const APP_VERSION = 103;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4156,12 +4156,14 @@ async function cfBlob(w, mk){
   if(!d.items.length){ pair('ဒီလ ဝယ်ထားတာ မရှိပါ', '本月没有买东西', P, yy, '400 30px ' + MYF, 26); yy += rowH; }
   d.items.forEach((it, i) => { g.font = '400 28px ' + ENF; g.fillStyle = '#666'; g.fillText(it.date ? it.date.slice(8,10) + '/' + it.date.slice(5,7) : '--', P, yy);
     const im = pics[i], bx = P + 104, by = yy - 40, bs = 52;
-    if(im){ g.save(); g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.clip(); g.fillStyle = '#f4f1ea'; g.fillRect(bx, by, bs, bs);
+    if(im && !it.gift){ g.save(); g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.clip(); g.fillStyle = '#f4f1ea'; g.fillRect(bx, by, bs, bs);
       const sc = Math.max(bs / im.naturalWidth, bs / im.naturalHeight), iw = im.naturalWidth * sc, ih = im.naturalHeight * sc; g.drawImage(im, bx + (bs - iw) / 2, by + (bs - ih) / 2, iw, ih); g.restore();
       g.strokeStyle = '#e2ddd3'; g.lineWidth = 1.5; g.beginPath(); if(g.roundRect) g.roundRect(bx, by, bs, bs, 8); else g.rect(bx, by, bs, bs); g.stroke(); }
-    else { g.font = '32px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.fillText(cfIcon(it.what), bx + 8, yy + 2); }
-    g.font = '400 28px ' + ENF; g.fillStyle = INK; const full = it.what + (it.gift ? ' (free)' : ''); let what = full; while(g.measureText(what).width > 540 && what.length > 4) what = what.slice(0, -2); if(what !== full) what += '…';
-    g.fillText(what, P + 176, yy); g.font = '700 28px ' + ENF; right('RM ' + it.amt.toFixed(2), W - P, yy); yy += rowH; });
+    else { g.font = '32px "Noto Color Emoji","Apple Color Emoji","Segoe UI Emoji",sans-serif'; g.fillText(it.gift ? '🎁' : cfIcon(it.what), bx + 8, yy + 2); }
+    g.font = '400 28px ' + ENF; g.fillStyle = INK; const full = it.what; let what = full; while(g.measureText(what).width > (it.gift ? 420 : 540) && what.length > 4) what = what.slice(0, -2); if(what !== full) what += '…';
+    g.fillText(what, P + 176, yy);
+    if(it.gift){ g.fillStyle = '#2e7d32'; g.font = '700 26px ' + ZHF; right('လက်ဆောင် · 老板送', W - P, yy); g.fillStyle = INK; } // v103: 老板送的东西，绿色标明，不写金额
+    else { g.font = '700 28px ' + ENF; right('RM ' + it.amt.toFixed(2), W - P, yy); } yy += rowH; });
   yy -= 18; line(); yy += 50; g.fillStyle = INK; pair('စုစုပေါင်း', '合计', P, yy, '700 30px ' + MYF, 26); g.fillStyle = INK; g.font = '700 32px ' + ENF; right('RM ' + d.total.toFixed(2), W - P, yy); yy += 84;
   // ② 借款
   g.fillStyle = GREEN; pair('၂။ ချေးငွေ', '', P, yy, '700 32px ' + MYF); g.fillStyle = GREEN; g.font = '700 26px ' + ZHF; right('② 借款', W - P, yy); yy += 20; line(); yy += 50;
