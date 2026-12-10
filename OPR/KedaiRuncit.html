@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 165;
+const APP_VERSION = 166;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2636,7 +2636,7 @@ const Owner = (() => {
   function medPending(key=medStoreKey()){
     const raw=localStorage.getItem(key);if(raw===null)return null;
     const p=JSON.parse(raw);
-    if(!p||typeof p.op_id!=='string'||!p.op_id||!p.farm||!p.worker_id||!p.item_id||!Number.isFinite(p.amount)||p.amount<=0||!p.date||!p.paid_by||!['DEDUCT','COMPANY'].includes(p.mode)||p.deduction_authorised!==(p.mode==='DEDUCT'))throw Error('Invalid medical retry record');
+    if(!p||typeof p.op_id!=='string'||!p.op_id||!p.farm||!p.worker_id||!p.item_id||!Number.isFinite(p.amount)||p.amount<=0||!p.date||!p.paid_by||!['DEDUCT','COMPANY','SPLIT'].includes(p.mode)||p.deduction_authorised!==(p.mode!=='COMPANY'))throw Error('Invalid medical retry record');
     return p;
   }
   function medStore(key,p){if(medPending(key))throw Error(Z('Previous record not confirmed','上一笔尚未确认'));const raw=JSON.stringify(p);localStorage.setItem(key,raw);if(localStorage.getItem(key)!==raw)throw Error(Z('Cannot save retry information','无法保存重试资料'));}
@@ -2648,7 +2648,7 @@ const Owner = (() => {
   function medPage(){
     let pending;
     try{pending=medPending();}catch(e){return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn">${Z('Cannot read retry information. Do not re-enter the expense; reload or check this browser.','无法读取重试资料。请勿重录费用，先刷新或检查本浏览器。')}</div>`;}
-    if(pending){const p=pending;return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn"><b>${Z('Previous record not confirmed','上一笔尚未确认')}</b><div>${esc(p.farm)} · ${esc(wname(p.worker_id))} · ${esc(IT(p.item_id).label||Z('Original item','原物品'))}</div><div>${esc(p.date)} · ${RM(p.amount)} · ${esc(payerLabel(p.paid_by))}</div><div>${p.mode==='DEDUCT'?Z('Deduct from his salary','扣他薪水'):Z('Company pays (farm cost)','公司出（园里开销）')}</div><div class="hint">${Z('Retry the original record only. Do not enter it again.','只需重试原来那笔，不要重新录入。')}</div><button class="btn primary block" ${MedBusy?'disabled':''} onclick="Owner.medSave()">↻ ${Z('Retry original record','重试上一笔')}</button></div>`;}
+    if(pending){const p=pending;return `<div class="hero"><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1>${back()}</div><div class="note warn"><b>${Z('Previous record not confirmed','上一笔尚未确认')}</b><div>${esc(p.farm)} · ${esc(wname(p.worker_id))} · ${esc(IT(p.item_id).label||Z('Original item','原物品'))}</div><div>${esc(p.date)} · ${RM(p.amount)} · ${esc(payerLabel(p.paid_by))}</div><div>${p.mode==='DEDUCT'?Z('Deduct from his salary','扣他薪水'):p.mode==='SPLIT'?Z('Half each (worker / company)','一人一半（他一半，公司一半）'):Z('Company pays (farm cost)','公司出（园里开销）')}</div><div class="hint">${Z('Retry the original record only. Do not enter it again.','只需重试原来那笔，不要重新录入。')}</div><button class="btn primary block" ${MedBusy?'disabled':''} onclick="Owner.medSave()">↻ ${Z('Retry original record','重试上一笔')}</button></div>`;}
     if(!MD) MD = {farm:null, worker:null, item:null, medicine:false, amount:'', date:B.today, by:null,op:uuid()};
     const its = B.items.filter(i => i.kind === 'PERSONAL' && i.mgr_only&&!medicineChild(i));
     let h = `<div class="hero"><div><h1>🩺 ${Z('Doctor / medicine','看医生 / 买药')}</h1><div class="sub">${Z('Only managers see this. Leaders cannot pick these items.','只有管理层看得到，工头选不到这些。')}</div></div>${back()}</div>
@@ -2669,16 +2669,18 @@ const Owner = (() => {
   function medBar(){ const b = document.getElementById('bottombar'); if(!b || ui.view !== 'med') return;
     try{if(medPending()||!MD){b.innerHTML='';return;}}catch(e){b.innerHTML='';return;}
     const ok = !MedBusy&&MD.farm && MD.worker && B.items.some(i=>i.id===MD.item&&i.kind==='PERSONAL'&&i.mgr_only)&&detailPriceOk(MD.amount)&&MD.date&&MD.date<=B.today && BUYERS.includes(MD.by), amt = ok ? RM(parseFloat(MD.amount)) : '';
-    b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button>`; }
+    b.innerHTML = `<button class="btn primary" ${ok?'':'disabled'} onclick="Owner.medSave('DEDUCT')">${Z('Deduct from his salary','扣他薪水')}${amt ? ' · ' + amt : ''}</button><button class="btn gold" ${ok?'':'disabled'} onclick="Owner.medSave('COMPANY')">${Z('Company pays (farm cost)','公司出（园里开销）')}${amt ? ' · ' + amt : ''}</button><button class="btn" ${ok&&parseFloat(MD.amount)>=0.02?'':'disabled'} onclick="Owner.medSave('SPLIT')">${Z('Half each','一人一半')}${ok ? ' · '+Z('him','他')+' '+RM(medHalf(MD.amount)[0])+' + '+Z('company','公司')+' '+RM(medHalf(MD.amount)[1]) : ''}</button>`; }
+  // v166: worker half rounds up to the cent, company pays the rest (same rule as the database)
+  function medHalf(v){const a=Math.round(parseFloat(v)*100),w=Math.round(a/2);return [w/100,(a-w)/100];}
   async function medSave(mode){
     if(MedBusy)return;
     let key,p;
     try{key=medStoreKey();p=medPending(key);}catch(e){toast(Z('Cannot read retry information; do not re-enter','无法读取重试资料，请勿重录'));return;}
     if(p){if(mode!==undefined){render();return;}} // A retry must use the stored payload, not the form.
     else{
-      if(!['DEDUCT','COMPANY'].includes(mode)||!MD?.farm||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w=wname(MD.worker),it=IT(MD.item),amt=RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
-      if(!confirm(mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
-      p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode==='DEDUCT',op_id:MD.op||(MD.op=uuid())};
+      if(!['DEDUCT','COMPANY','SPLIT'].includes(mode)||!MD?.farm||(mode==='SPLIT'&&parseFloat(MD.amount)<0.02)||!MD.worker||!MD.item||!detailPriceOk(MD.amount)||!MD.date||MD.date>B.today||!BUYERS.includes(MD.by))return;const w=wname(MD.worker),it=IT(MD.item),amt=RM(parseFloat(MD.amount));if(!it.id||!it.mgr_only)return;
+      const hf=medHalf(MD.amount);if(!confirm(mode === 'SPLIT' ? Z(`Half each for ${w}: total ${amt} (${it.label}). Deduct ${RM(hf[0])} from his salary (lawful deduction authorisation checked) and company pays ${RM(hf[1])} as ${MD.farm} cost?`, `${w} 一人一半：总额 ${amt}（${it.label}）。扣他薪水 ${RM(hf[0])}（已核实合法扣薪授权），公司出 ${RM(hf[1])} 记成 ${MD.farm} 开销？`) : mode === 'DEDUCT' ? Z(`Confirm the actual medical expense and lawful salary deduction authorisation for ${w}: ${amt} (${it.label})?`, `确认 ${w} 的实际医疗费用，并核实合法扣薪授权：${amt}（${it.label}）？`) : Z(`Company pays ${amt} (${it.label} · ${w}) as ${MD.farm} cost?`, `公司出 ${amt}（${it.label} · ${w}），记成 ${MD.farm} 的开销？`))) return;
+      p={farm:MD.farm,worker_id:MD.worker,item_id:MD.item,amount:Number(MD.amount),date:MD.date,paid_by:MD.by,mode,deduction_authorised:mode!=='COMPANY',op_id:MD.op||(MD.op=uuid())};
       try{medStore(key,p);}catch(e){toast(Z('Cannot save retry information; nothing sent','无法保存重试资料，未提交'));render();return;}
     }
     MedBusy=true;busy(1);let saved=false;
@@ -2687,7 +2689,7 @@ const Owner = (() => {
       const r=await rpc('shop_owner_medical',p);if(!r?.ok)throw Error(Z('Save not confirmed; retry the same record','保存未确认，请重试同一笔'));
       saved=true;medClear(key,p);
       MD={farm:p.farm,worker:null,item:null,medicine:false,amount:'',date:B.today,by:p.paid_by,op:uuid()};PC=null;
-      try{await reload();toast(p.mode==='DEDUCT'?Z('Medical expense saved','医疗费用已入账'):Z('Recorded as farm cost','已记成园里开销'));}catch(e){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
+      try{await reload();toast(p.mode==='SPLIT'?Z('Saved · half each','已入账 · 一人一半'):p.mode==='DEDUCT'?Z('Medical expense saved','医疗费用已入账'):Z('Recorded as farm cost','已记成园里开销'));}catch(e){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
     }catch(e){toast(saved?Z('Saved; retry confirmation before entering another record','已保存，请先重试确认再录下一笔'):errZ(e.message));}finally{MedBusy=false;busy(0);render();}
   }
   async function mgrOnly(id, on){ await act('shop_owner_item_flag', {item_id:id, mgr_only:on}, on ? Z('Managers only · Leaders no longer see it','只给管理层 · 工头看不到了') : Z('Leaders can pick it again','工头又可以选了')); }
