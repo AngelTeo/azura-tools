@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 182;
+const APP_VERSION = 183;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -3551,7 +3551,7 @@ const Owner = (() => {
   }
   function whOrderedPage(h){const os=whOrderLines(),ac=accOrderedHTML();return h+ac+(os.length?os.map(whOrderCard).join(''):ac?'':`<div class="empty">${Z('No outstanding supplier orders','没有待到货的供应商订单')}</div>`);}
   /* v168: on-account orders waiting at a store (picked when sending the WhatsApp order) */
-  function accOrderedHTML(){const os=B.acct?.orders||[],stores=[...new Set(os.map(o=>o.store))];return stores.map(st=>{const ls=os.filter(o=>o.store===st).map(o=>B.lines.find(l=>l.id===o.request_id)).filter(Boolean);if(!ls.length)return '';return '<div class="card" style="padding:12px;margin:8px 0"><div class="line"><b>🧾 '+esc(Z('On account','开单'))+' · '+esc(st)+'</b><span class="tag">'+ls.length+'</span></div>'+ls.map(l=>'<div class="line" style="flex-wrap:wrap;gap:8px"><span style="flex:1;min-width:150px"><b>'+esc(l.item)+'</b> × '+esc(l.qty)+'<div class="hint">'+esc(l.farm)+(l.kind==='PERSONAL'?' · '+esc(who(l)):'')+(l.detail?' · '+esc(l.detail):'')+' · '+esc(Z('ordered','下单')+' '+ddm(accOrder(l).ordered_on))+'</div></span><button class="btn small light" data-id="'+esc(l.id)+'" onclick="Owner.accReturn(this.dataset.id)">'+esc(Z('Back to To buy','退回待购买'))+'</button></div>').join('')+'<button class="btn primary block" data-st="'+esc(st)+'" onclick="Owner.accReceiveOpen(this.dataset.st)">✓ '+esc(Z('Received…','收到了…'))+'</button></div>';}).join('');}
+  function accOrderedHTML(){const os=B.acct?.orders||[],stores=[...new Set(os.map(o=>o.store))];return stores.map(st=>{const ls=os.filter(o=>o.store===st).map(o=>B.lines.find(l=>l.id===o.request_id)).filter(Boolean);if(!ls.length)return '';return '<div class="card" style="padding:12px;margin:8px 0"><div class="line"><b>🧾 '+esc(Z('On account','开单'))+' · '+esc(st)+'</b><span class="tag">'+ls.length+'</span></div>'+ls.map(l=>'<div class="line" style="flex-wrap:wrap;gap:8px;align-items:center">'+icoBox(IT(l.item_id),l.item)+'<span style="flex:1;min-width:150px"><b>'+esc(l.item)+'</b> × '+esc(l.qty)+'<div class="hint">'+esc(l.farm)+(l.kind==='PERSONAL'?' · '+esc(who(l)):'')+(l.detail?' · '+esc(l.detail):'')+' · '+esc(Z('ordered','下单')+' '+ddm(accOrder(l).ordered_on))+'</div></span><button class="btn small light" data-id="'+esc(l.id)+'" onclick="Owner.accReturn(this.dataset.id)">'+esc(Z('Back to To buy','退回待购买'))+'</button></div>').join('')+'<button class="btn primary block" data-st="'+esc(st)+'" onclick="Owner.accReceiveOpen(this.dataset.st)">✓ '+esc(Z('Received…','收到了…'))+'</button></div>';}).join('');}
   let AR=null;
   function accReceiveOpen(st){const ls=(B.acct?.orders||[]).filter(o=>o.store===st).map(o=>B.lines.find(l=>l.id===o.request_id)).filter(Boolean);if(!ls.length)return;AR={store:st,date:B.today,ticks:Object.fromEntries(ls.map(l=>[l.id,true])),sells:Object.fromEntries(ls.map(l=>[l.id,l.existing_sell??whPolicy(l.item_id).fixed_sell??''])),op:uuid()};accReceiveDraw();}
   function accReceiveLines(){return (B.acct?.orders||[]).filter(o=>o.store===AR?.store).map(o=>B.lines.find(l=>l.id===o.request_id)).filter(Boolean);}
