@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Workers v23</title>
+<title>Workers v24</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <style>
 :root{
@@ -246,7 +246,7 @@ p.h{font-size:12px;color:var(--mut);margin:0 0 8px}
 <div class="toast" id="toast"></div>
 
 <script>
-const APP_VERSION = 23;
+const APP_VERSION = 24;
 const SYS = 'Workers';
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
@@ -258,6 +258,7 @@ const THIS_MONTH = TODAY.slice(0,7);
 const addDays = (d, n) => { const x = new Date(d + 'T00:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0,10); };
 const nextMonth = mk => { let [y,m] = mk.split('-').map(Number); m++; if(m > 12){ m = 1; y++; } return y + '-' + String(m).padStart(2,'0'); };
 const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const fmtDay = d => d ? (+d.slice(8,10)) + ' ' + MON[+d.slice(5,7)-1] + ' ' + d.slice(0,4) : '';
 const fmtM = mk => mk ? MON[+mk.slice(5,7)-1] + ' ' + mk.slice(0,4) : '';
 const fmtD = d => d ? (+d.slice(8,10)) + ' ' + MON[+d.slice(5,7)-1] + ' ' + d.slice(0,4) : '';
 const rm = n => 'RM ' + Number(n).toLocaleString('en', {minimumFractionDigits: Number(n) % 1 ? 2 : 0, maximumFractionDigits: 2});
@@ -310,7 +311,7 @@ async function load(){
     q('hub_worker_passport', 'id,worker_id,passport_no,effective_from', ord),
     q('hub_company', 'id,code'),
     q('hub_farm', 'id,code,company_id', x => x.eq('active', true).order('code')),
-    q('hub_worker_farm', 'id,worker_id,farm_id,effective_from', ord),
+    q('hub_worker_farm', 'id,worker_id,farm_id,effective_from,start_date,note', ord),
     q('hub_option', 'code,label,sort', x => x.eq('list_code', 'TELCO').eq('shown', true).order('sort')),
   ]);
   const bad = res.find(r => r.error); if(bad){ LOADED = false; lastErr = bad.error.message; gate('Could not load data', 'Nothing was changed. Please refresh the page.'); throw bad.error; }
@@ -404,7 +405,7 @@ async function openWorker(id){
     + (act ? '<span class="badge b-active">Active</span>' : '<span class="badge b-archived">Stopped ' + fmtD(w.stop_date) + (w.stop_reason ? ' · ' + (REASON[w.stop_reason] || '') : '') + '</span>') + '</div></div>'
     + '<div class="sec">Pay</div>'
     + it('Rate', r ? rateTxt(r) : 'Not set', r ? 'since ' + fmtM(r.effective_from) : '', 'sheetRate()')
-    + (() => { const fr = latestM(D.wfarm[id], THIS_MONTH), f = farmOf(w); return it('Farm', f ? farmName(f) + ' <span style="color:var(--mut);font-weight:400">· ' + coName(farmCo(f)) + '</span>' : coName(coOf(w)), (() => { const nx = (D.wfarm[id] || []).filter(x => x.effective_from > THIS_MONTH).slice(-1)[0]; return (fr ? 'since ' + fmtM(fr.effective_from) : (cRow ? 'since ' + fmtM(cRow.effective_from) : '')) + (nx ? ' · <b style="color:var(--layer)">' + fmtM(nx.effective_from) + ' → ' + farmName(nx.farm_id ? D.farm[nx.farm_id].code : 'ALL') + '</b>' : ''); })(), 'sheetFarm()'); })()
+    + (() => { const fr = latestM(D.wfarm[id], THIS_MONTH), f = farmOf(w); return it('Farm', f ? farmName(f) + ' <span style="color:var(--mut);font-weight:400">· ' + coName(farmCo(f)) + '</span>' : coName(coOf(w)), (() => { const nx = (D.wfarm[id] || []).filter(x => x.effective_from > THIS_MONTH).slice(-1)[0]; return (fr ? 'since ' + (fr.start_date ? fmtDay(fr.start_date) : fmtM(fr.effective_from)) + (fr.note ? ' · ' + esc(fr.note) : '') : (cRow ? 'since ' + fmtM(cRow.effective_from) : '')) + (nx ? ' · <b style="color:var(--layer)">' + fmtM(nx.effective_from) + ' → ' + farmName(nx.farm_id ? D.farm[nx.farm_id].code : 'ALL') + '</b>' : ''); })(), 'sheetFarm()'); })()
     + ((farmOf(w) === 'ALL' || coOf(w) === 'both') ? it('Costs charged to', w.cost_co ? w.cost_co : 'Not set', 'food, personal, loan, cash, bank fee', 'sheetCostCo()') : '')
     + it('Payee 1', p1 ? esc(p1.beneficiary_name) : 'Not set', p1 ? 'Account ' + last4(p1.account_no) : '', 'sheetPayeeEdit(1)')
     + it('Payee 2', p2 ? esc(p2.beneficiary_name) : 'Not set', p2 ? 'Account ' + last4(p2.account_no) : '', 'sheetPayeeEdit(2)')
@@ -497,21 +498,24 @@ function sheetRate(){
     await db(sb.from('hub_worker_rate').insert({worker_id:w.id, rate_type:type, rate, effective_from:from}));
   }, 'Rate saved');
 }
-async function saveFarm(wid, f, from){
+async function saveFarm(wid, f, from, start, note){
   const exF = (D.wfarm[wid] || []).find(x => x.effective_from === from);
   if(exF) await db(sb.from('hub_worker_farm').update({voided_at:now(), void_reason:'Replaced by a new farm for the same month'}).eq('id', exF.id));
-  await db(sb.from('hub_worker_farm').insert({worker_id:wid, farm_id: f === 'ALL' ? null : D.farms.find(x => x.code === f).id, effective_from:from}));
+  await db(sb.from('hub_worker_farm').insert(Object.assign({worker_id:wid, farm_id: f === 'ALL' ? null : D.farms.find(x => x.code === f).id, effective_from:from}, start ? {start_date:start} : {}, note ? {note} : {})));
   const c = farmCo(f), exC = (D.comps[wid] || []).find(x => x.effective_from === from);
   if(exC) await db(sb.from('hub_worker_company').update({voided_at:now(), void_reason:'Company follows the new farm'}).eq('id', exC.id));
   await db(sb.from('hub_worker_company').insert({worker_id:wid, company_id: c === 'both' ? null : D.coId[c.toUpperCase()], effective_from:from}));
 }
-function sheetFarm(){
-  const w = cur(), mo = monthOpts();
+function sheetFarm(){ // v24: pick the actual start day + an optional note (the month still drives salary)
+  const w = cur(), mo = monthOpts(), lo = mo[0][0] + '-01', b = mo[1][0], hi = b + '-' + String(new Date(+b.slice(0,4), +b.slice(5,7), 0).getDate()).padStart(2, '0'), def = TODAY >= lo ? TODAY : lo;
   sheet('<h3>Farm</h3><p class="h">Where this worker normally works. The company follows the farm.</p>' + farmOpts(farmOf(w))
-    + '<div class="lbl">Starts from</div>' + opts('from', mo, mo[0][0], 'dark') + '<button class="save" id="s-save">Save</button>');
+    + '<div class="lbl">Starts on</div><input class="inp" type="date" id="s-fd" value="' + def + '" min="' + lo + '" max="' + hi + '">'
+    + '<div class="lbl">Note (optional)</div><input class="inp" id="s-fn" placeholder="e.g. 1–9 Dec still at AD 2">'
+    + '<button class="save" id="s-save">Save</button>');
   $('s-save').onclick = () => saveWith($('s-save'), async () => {
-    const f = pickFarm(), from = pick('from'); if(!f) return serr('Tap a farm.');
-    await saveFarm(w.id, f, from);
+    const f = pickFarm(), d = $('s-fd').value, note = $('s-fn').value.trim(); if(!f) return serr('Tap a farm.');
+    if(!d || d < lo || d > hi) return serr('Pick a day in ' + MON[+lo.slice(5,7)-1] + ' or ' + MON[+b.slice(5,7)-1] + '.');
+    await saveFarm(w.id, f, d.slice(0,7), d, note);
   }, 'Farm saved');
 }
 function sheetCompany(){
@@ -676,7 +680,7 @@ async function sheetHistory(){
     sb.from('hub_worker_rate').select('effective_from,rate_type,rate,voided_at').eq('worker_id', w.id).order('effective_from'),
     sb.from('hub_worker_company').select('effective_from,company_id,voided_at').eq('worker_id', w.id).order('effective_from'),
     sb.from('hub_worker_payee').select('slot,effective_from,beneficiary_name,account_no,voided_at').eq('worker_id', w.id).order('effective_from'),
-    sb.from('hub_worker_farm').select('effective_from,farm_id,voided_at').eq('worker_id', w.id).order('effective_from'),
+    sb.from('hub_worker_farm').select('effective_from,farm_id,voided_at,start_date,note').eq('worker_id', w.id).order('effective_from'),
   ]);
   const F = {name:'Name', title:'Position', phone:'Phone', phone2:'Phone 2', telco:'Telco', telco2:'Telco 2', join_date:'Joined', stop_date:'Stopped', stop_reason:'Reason', stop_note:'Note', worker_type:'Type'};
   const rows = [];
@@ -686,7 +690,7 @@ async function sheetHistory(){
   (rt.data || []).forEach(x => rows.push([x.effective_from, 'Rate ' + rateTxt(x) + (x.voided_at ? ' (cancelled)' : '')]));
   const fMon = new Set((fr.data || []).map(x => x.effective_from));
   (cp.data || []).filter(x => !fMon.has(x.effective_from)).forEach(x => rows.push([x.effective_from, 'Company ' + coName(x.company_id ? (D.co[x.company_id] || '').toLowerCase() : 'both') + (x.voided_at ? ' (cancelled)' : '')]));
-  (fr.data || []).forEach(x => rows.push([x.effective_from, 'Farm ' + farmName(x.farm_id ? (D.farm[x.farm_id] || {}).code || '?' : 'ALL') + (x.voided_at ? ' (cancelled)' : '')]));
+  (fr.data || []).forEach(x => rows.push([x.start_date || x.effective_from, 'Farm ' + farmName(x.farm_id ? (D.farm[x.farm_id] || {}).code || '?' : 'ALL') + (x.start_date ? ' · from ' + fmtDay(x.start_date) : '') + (x.note ? ' · ' + esc(x.note) : '') + (x.voided_at ? ' (cancelled)' : '')]));
   (py.data || []).forEach(x => rows.push([x.effective_from, (x.slot === 2 ? '2nd payee ' : 'Payee ') + esc(x.beneficiary_name) + ' ' + last4(x.account_no) + (x.voided_at ? ' (removed)' : '')]));
   rows.sort((a, b) => a[0] < b[0] ? 1 : -1);
   sheet('<h3>History · ' + esc(w.name) + '</h3><table class="hist">' + (rows.map(r => '<tr><td style="white-space:nowrap;color:var(--mut)">' + r[0] + '</td><td>' + r[1] + '</td></tr>').join('') || '<tr><td>No changes yet</td></tr>') + '</table>');
@@ -769,7 +773,7 @@ const EXP_COLS = {
   hub_worker: 'id,worker_no,name,title,worker_type,join_date,stop_date,stop_reason,stop_note,phone,phone2,telco,telco2,photo_path,shares_food,cost_co',
   hub_worker_rate: 'id,worker_id,rate_type,rate,effective_from',
   hub_worker_company: 'id,worker_id,company_id,effective_from',
-  hub_worker_farm: 'id,worker_id,farm_id,effective_from',
+  hub_worker_farm: 'id,worker_id,farm_id,effective_from,start_date,note',
   hub_worker_payee: 'id,worker_id,slot,beneficiary_name,account_no,channel,effective_from',
   hub_worker_passport: 'id,worker_id,passport_no,effective_from',
 };
