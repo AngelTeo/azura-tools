@@ -244,7 +244,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 172;
+const APP_VERSION = 173;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1274,13 +1274,14 @@ const Owner = (() => {
   const reviewLines=()=>B.lines.filter(l=>['REQUESTED','BOUGHT'].includes(l.status)&&reviewReason(l));
   const reviewLabel=k=>({FOOD_UNIT:Z('Old grocery request · verify original unit','旧订菜申请 · 核对原有单位'),AMOUNT_PENDING:Z('Actually delivered · amount pending','已实际交货 · 金额待补'),PHOTO:Z('Identify item from photo','照片需求 · 核实实际物品'),WORKER:Z('Worker not in active AD list — verify history','工人不在现有 AD 名单 · 核实历史'),MEDICAL:Z('Medical service already reported — reconcile','已发生医疗事项 · 核实付款及原扣款'),INSTALMENT:Z('Quote and instalment terms pending','等待报价及分期安排'),CATALOG:Z('Custom personal item — catalogue link required','自填个人物品 · 需关联正式商品'),OPENING:Z('Opening stock not confirmed','期初库存尚未确认')}[k]||'');
   const ico = l => l.kind === 'FOOD' ? (IT(l.item_id).icon || '🥬') : icon(l.item, IT(l.item_id).icon);
-  const who = l => l.kind === 'PERSONAL' ? l.worker : l.kind==='FARM'&&l.farm_recipients?l.farm_recipients:KINDS[l.kind].name;
-  const open = () => B.lines.filter(l => l.status === 'REQUESTED' && l.kind !== 'FOOD');
+  const who = l => l.kind === 'PERSONAL' ? l.worker : l.kind==='FARM'&&l.farm_recipients?l.farm_recipients:isAddFood(l)?Z('Extra groceries · shared by all','加买菜 · 全场平分'):KINDS[l.kind].name;
+  const isAddFood=l=>l&&l.kind==='FOOD'&&String(l.detail||'').startsWith('加买菜'); // v173: extra groceries bought by management, not a Huat Tiong round
+  const open = () => B.lines.filter(l => l.status === 'REQUESTED' && (l.kind !== 'FOOD'||isAddFood(l)));
   const toBuy = () => open().filter(l => !reviewReason(l)&&!whOrdered(l));
   const missingPurchaseWorker=l=>l.status==='REQUESTED'&&l.kind==='PERSONAL'&&!l.worker_id&&!l.bottle_id&&!!l.item_id&&!l.photo_count&&!whOrdered(l)&&reviewReason(l)==='WORKER'&&!['TOP UP','UBAT','DOCTOR','WHISKEY'].includes(String(IT(l.item_id).code||'').toUpperCase())&&!isPhoneProduct(IT(l.item_id));
   const purchaseQueue=()=>open().filter(l=>(!reviewReason(l)&&!whOrdered(l))||missingPurchaseWorker(l));
   const bought = () => B.lines.filter(l => l.status === 'BOUGHT'&&!reviewReason(l));
-  const foodAll=()=>B.lines.filter(l=>l.kind==='FOOD'&&['REQUESTED','BOUGHT'].includes(l.status));
+  const foodAll=()=>B.lines.filter(l=>l.kind==='FOOD'&&!isAddFood(l)&&['REQUESTED','BOUGHT'].includes(l.status));
   const foodDate=()=>ui.round||foodRound(B.today).deliver;
   const ownerLineQtyStep=l=>quantityStep(l.kind,historicalFoodUnit(l)||IT(l.item_id).unit);
   const ownerLineQtyValid=l=>quantityValid(Number(l.qty),ownerLineQtyStep(l),99999);
@@ -1625,7 +1626,7 @@ const Owner = (() => {
     const rv=reviewLines();if(rv.length)h+=`<button class="attcard todo" style="width:100%;text-align:left;margin:8px 0" onclick="Owner.go('review')"><span class="aico">⚠️</span><span class="atxt"><b>${rv.length} ${Z('need review','笔需核实')}</b><small>${Z('Not included in normal purchase or hand-over','已从普通采购和交货清单分开')}</small></span><span class="aarr">›</span></button>`;
     if(BuyTab==='ordered')return whOrderedPage(h);
     let kind = '';
-    for(const x of g){ if(x.kind !== kind){ kind = x.kind; h += `<div class="sectionhead">${KINDS[kind].ico} ${KINDS[kind].name}</div>`; }
+    for(const x of g){ if(x.kind !== kind){ kind = x.kind; h += `<div class="sectionhead">${kind==='FOOD'?'🥬 '+Z('Extra groceries · shared by all','加买菜 · 全场平分'):KINDS[kind].ico+' '+KINDS[kind].name}</div>`; }
       const old = Math.max(...x.lines.map(l => l.trip));
       h += `<div class="card bi"><div class="bitop"><input type="checkbox" class="wa-product-check" style="width:24px;height:24px;min-height:24px;flex:none;accent-color:var(--green);margin:0" data-key="${esc(x.key)}" ${x.lines.some(l=>l.status==='REQUESTED')&&!priorityStockPlan(x.lines).cover?'':'disabled'} ${WASelected.has(x.key)?'checked':''} aria-label="${esc(Z('Select ','勾选 ')+x.name)}" onchange="Owner.waToggle(this.dataset.key,this.checked)">${zoomBox(x)}<button class="biname" data-key="${esc(x.key)}" onclick="Owner.go('item',{key:this.dataset.key})"><b>${esc(x.name)} <span class="mut">× ${whPhysicalQty(x.lines)}</span></b>${old>1?`<small style="color:var(--${old>2?'red':'warn'})">${Z(`oldest waited ${old-1} wk`, `最久的已等 ${old-1} 个礼拜`)}</small>`:''}${x.lines.some(l=>l.status==='BOUGHT')?`<small style="color:var(--green)">${x.lines.filter(l=>l.status==='BOUGHT').length} ${Z('awaiting hand over','待交货')}</small>`:''}<span class="biarr">›</span></button></div>${priorityListHint(x.lines)}${x.key === tk ? topCardInfo(x.lines) : ''}${x.key===tk?(x.lines.length?matrix(x.lines):''):purchaseEntryRows(x.lines)}</div>`; }
     if(!g.length) h += `<div class="empty">${Z('Nothing to buy. 👍','没有要买的。👍')}</div>`;
@@ -2336,7 +2337,7 @@ const Owner = (() => {
      Salary food, so Kedai only records that the goods arrived — no price, no payer, no second food share. */
   function drawFoodAccount(){
     const lines = bsLines(); if(!lines.length){ closeModal(); return; } const x = lines[0], it = IT(x.item_id), n = lines.filter(l => BS.ticks[l.id]), hist = BS.pool==='historicalFood', unit = hist?historicalFoodUnit(x):it.unit;
-    const extra = !hist && lines.every(l=>String(l.detail||'')==='临时加送'), cash = extra && BS.mode==='cash', qtot = n.reduce((t,l)=>t+Number(l.qty),0);
+    const extra = false, cash = false, qtot = n.reduce((t,l)=>t+Number(l.qty),0);
     const ok = n.length && n.every(ownerLineQtyValid) && BS.recv && /^\d{4}-\d{2}-\d{2}$/.test(BS.date) && BS.date<=B.today && BS.date>='2026-11-01' && (!cash || detailPriceOk(BS.price) && BUYERS.includes(BS.by));
     openModal(`<h2>${ico(x)} ${esc(lname(x))}${unit ? ` <span class="mut" style="font-size:14px">${esc(unit)}</span>` : ''}</h2>
       ${extra?`<div class="pills" style="margin-bottom:8px"><button class="pill ${cash?'':'on'}" onclick="Owner.bsSet('mode','acct')">🧾 ${Z('Huat Tiong on account','Huat Tiong 开单')}</button><button class="pill ${cash?'on':''}" onclick="Owner.bsSet('mode','cash')">💵 ${Z('Other store · cash','其他店 · 现金')}</button></div>`:''}
@@ -2353,9 +2354,6 @@ const Owner = (() => {
   }
   async function confirmFoodAccount(){ const n=bsLines().filter(l=>BS.ticks[l.id]),hist=BS.pool==='historicalFood';
     if(!n.length||!n.every(ownerLineQtyValid)||!BS.recv||!/^\d{4}-\d{2}-\d{2}$/.test(BS.date)||BS.date>B.today)return;
-    if(BS.mode==='cash'){if(!detailPriceOk(BS.price)||!BUYERS.includes(BS.by)||!n.every(l=>String(l.detail||'')==='临时加送'))return;const tot=Math.round(n.reduce((t,l)=>t+Number(l.qty),0)*Number(BS.price)*100)/100;
-      if(!confirm(Z(`Cash purchase ${RM(tot)}, paid by ${payerLabel(BS.by)}. Shared by all AD workers in Salary food. Continue?`,`现金买 ${RM(tot)}，${payerLabel(BS.by)} 付。会在 Salary 食物全场平分。确定？`)))return;
-      closeModal(); await act('shop_owner_food_cash',{ids:n.map(l=>l.id),price:Number(BS.price),paid_by:BS.by,date:BS.date,supplier:(BS.store||'').trim(),received_confirmed:true,client_id:BS.client_id},r=>Z(`${r.count} closed · cash ${RM(r.amount)}`,`${r.count} 样已关单 · 现金 ${RM(r.amount)}`));return;}
     closeModal(); await act('shop_owner_food_account',{ids:n.map(l=>l.id),date:BS.date,received_confirmed:true,historical:hist,client_id:BS.client_id},r=>Z(`${r.count} closed · Huat Tiong on account`,`${r.count} 样已关单 · Huat Tiong 开单`)); }
   function bsCashOk(){const n=bsLines().filter(l=>BS.ticks[l.id]);return n.length&&n.every(ownerLineQtyValid)&&BS.recv&&/^\d{4}-\d{2}-\d{2}$/.test(BS.date)&&BS.date<=B.today&&detailPriceOk(BS.price)&&BUYERS.includes(BS.by);}
   function bsCash(v){BS.price=v;const n=bsLines().filter(l=>BS.ticks[l.id]),q=n.reduce((t,l)=>t+Number(l.qty),0),el=$('#bs-cash-total'),b=$('#bs-ok');if(el)el.textContent=Z('Total','合计')+' · '+(detailPriceOk(v)?RM(Math.round(q*Number(v)*100)/100):'—');if(b)b.disabled=!bsCashOk();}
@@ -2381,7 +2379,7 @@ const Owner = (() => {
     if(!rows.length)return '';
     return '<div class="card noprint"><h3>'+Z('Historical groceries · 15/11','买菜历史补录 · 15/11')+' · '+rows.length+'</h3><div class="hint">'+Z('Already purchased from Huat Tiong on account. Not in the supplier order. Confirm the delivery date to close; no price needed.','原记录已注明购买（Huat Tiong 开单），不列入供应商订单。确认送到日期就关单，不用填价钱。')+'</div>'+rows.map(l=>'<div class="line"><div style="flex:1;min-width:0"><b>'+esc(l.item)+'</b><div class="hint">'+esc(l.farm)+' · '+esc(l.qty)+' '+esc(historicalFoodUnit(l))+'</div></div>'+(l.status==='REQUESTED'?'<button class="btn small primary" data-id="'+esc(l.item_id)+'" onclick="Owner.buySheet(this.dataset.id,\'historicalFood\')">'+Z('On account · close','开单关单')+'</button>':'<button class="btn small" data-farm="'+esc(l.farm)+'" onclick="Owner.go(\'deliver\',{farm:this.dataset.farm})">'+Z('Confirm delivery','确认交货')+'</button>')+'</div>').join('')+'</div>';
   }
-  const extraRound=d=>foodAll().some(l=>l.round===d&&String(l.detail||'').startsWith('临时加送'));
+  const extraRound=d=>false; // v173: urgent extras moved to the buying list
   function foodPage(){
     const d=foodDate(),F={deliver:d,order:addD(d,-4)},sup=ui.sup||'Huat Tiong',rows=fItems(sup),all=food();
     const sent = f => all.some(l => l.farm === f);
@@ -2412,10 +2410,10 @@ const Owner = (() => {
 
   /* ---------- Hand over: per farm; the only step that writes money ---------- */
   function handPage(){
-    const farm=ui.farm||'AD 1',fromFood=ui.from==='food',all=bought().filter(l=>l.farm===farm&&(fromFood?l.kind==='FOOD'&&l.round===foodDate():l.kind!=='FOOD')),ls=all.filter(l=>!whReady(l)),ws=workers(farm);
+    const farm=ui.farm||'AD 1',fromFood=ui.from==='food',all=bought().filter(l=>l.farm===farm&&(fromFood?l.kind==='FOOD'&&!isAddFood(l)&&l.round===foodDate():(l.kind!=='FOOD'||isAddFood(l)))),ls=all.filter(l=>!whReady(l)),ws=workers(farm);
     for(const l of ls) if(!HO[l.id]) HO[l.id] = {on:true, ws: l.kind === 'SHARED' || l.kind === 'FOOD' ? ws.filter(w => l.kind !== 'FOOD' || w.shares_food).map(w => w.id) : null, sell: l.kind === 'PERSONAL' ? sellOf(l) : null, wpaid:false};
     let h = `<div class="hero"><div><h1>🚚 ${Z('Hand over','交货')}</h1><div class="sub">${Z('Tick what you gave to the Leader. Only this step deducts salary.','勾你交给工头的东西。只有这一步会扣薪水。')}</div></div><button class="btn small" onclick="Owner.go('${ui.from==='food'?'food':'buy'}'${fromFood?`,{round:'${esc(foodDate())}'}`:''})">${Z('← Back','← 返回')}</button></div>
-      <div class="pills">${FARMS.map(f => { const n = bought().filter(l => l.farm === f&&(fromFood?l.kind==='FOOD'&&l.round===foodDate():l.kind!=='FOOD')).length; return `<button class="pill ${f===farm?'on':''}" onclick="Owner.go('hand',{farm:'${f}',from:'${ui.from==='food'?'food':'buy'}'${fromFood?`,round:'${esc(foodDate())}'`:''}})">${f}${n?` · ${n}`:''}</button>`; }).join('')}</div>
+      <div class="pills">${FARMS.map(f => { const n = bought().filter(l => l.farm === f&&(fromFood?l.kind==='FOOD'&&!isAddFood(l)&&l.round===foodDate():(l.kind!=='FOOD'||isAddFood(l)))).length; return `<button class="pill ${f===farm?'on':''}" onclick="Owner.go('hand',{farm:'${f}',from:'${ui.from==='food'?'food':'buy'}'${fromFood?`,round:'${esc(foodDate())}'`:''}})">${f}${n?` · ${n}`:''}</button>`; }).join('')}</div>
       <div class="field" style="max-width:240px"><label>${Z('Hand-over date','交货日期')}</label><input type="date" id="hodate" value="${ui.date || B.today}" max="${B.today}" onchange="Owner.hoDate(this.value)"></div>`;
     for(const l of whPhysicalRows(all.filter(whReady)))h+=`<div class="card" style="padding:12px;margin-bottom:8px"><b>${esc(l.item)} × ${l.qty}</b><div>${esc(whBottleStock(l)?(B.lines||[]).filter(x=>x.bottle_id===l.bottle_id).map(who).join(' · '):who(l))} · ${esc(l.detail||'—')}</div>${whBtn('Confirm delivery','确认交货','ISSUE',l.id,'btn primary block')}${whLink(l).allocation==='READY'?whBtn('Release reservation','取消未交付预留','RELEASE',l.id,'btn block'):''}</div>`;
     if(!all.length) h += `<div class="empty">${Z(`Nothing bought for ${farm}.`, `${farm} 没有已买的东西。`)}</div>`;
@@ -2571,15 +2569,15 @@ const Owner = (() => {
   /* v171: urgent extra groceries between rounds — own small order (round = today, 临时加送), Huat Tiong on account */
   let SFX={};
   function spotFoodExtra(){const list=B.items.filter(i=>i.kind==='FOOD').sort((a,b)=>FO_SEED.findIndex(x=>x[0]===a.code)-FO_SEED.findIndex(x=>x[0]===b.code));const catOf=c=>(FO_SEED.find(a=>a[0]===c)||[])[2]||'';const n=Object.values(SFX).filter(q=>Number(q)>0).length;
-    let h='<div class="note">🥬 '+Z('Separate small order for today, not mixed into the regular round. Send it to Huat Tiong from Groceries; close with "Arrived…" — no price needed.','另开一张今天的临时小单，不混进固定那一轮。到「买菜」页传给 Huat Tiong；送到按「到了…」关单，不用填价钱。')+'</div><div class="sectionhead">3 · '+Z('Quantity','数量')+'</div>',cat='';
+    let h='<div class="note">🥬 '+Z('Goes to the Buying list. Buy it from any store, enter the price and who paid, then hand over — it is shared by all AD workers in Salary food.','会加进「采购清单」。哪间店买都可以，买了填价钱和谁付，再交货；在 Salary 食物全场平分。')+'</div><div class="sectionhead">3 · '+Z('Quantity','数量')+'</div>',cat='';
     for(const it of list){const ca=catOf(it.code);if(ca!==cat){if(cat)h+='</div>';cat=ca;h+='<div class="sectionhead">'+esc((FO_CT.zh&&OL!=='en'?FO_CT.zh[ca]:ca)||ca)+'</div><div class="itemsgrid">';}
       h+='<div class="food '+(SFX[it.id]?'chosen':'')+'">'+icoBox(it,it.label)+'<div class="foodname"><b>'+esc(it.label)+'</b><small>'+esc(it.unit||'')+'</small></div><div class="step"><button data-id="'+esc(it.id)+'" onclick="Owner.sfx(this.dataset.id,-1)">−</button><input class="count" readonly value="'+(SFX[it.id]||0)+'"><button class="plus" data-id="'+esc(it.id)+'" onclick="Owner.sfx(this.dataset.id,1)">+</button></div></div>';}
-    return h+(cat?'</div>':'')+'<button class="btn primary block" style="margin-top:14px" id="sfx-save" '+(n?'':'disabled')+' onclick="Owner.sfxSave()">✓ '+Z(`Save urgent order · ${n} item(s)`,`存成临时加送单 · ${n} 样`)+'</button>';}
+    return h+(cat?'</div>':'')+'<button class="btn primary block" style="margin-top:14px" id="sfx-save" '+(n?'':'disabled')+' onclick="Owner.sfxSave()">✓ '+Z(`Add to Buying list · ${n} item(s)`,`加进采购清单 · ${n} 样`)+'</button>';}
   function sfx(id,d){const it=IT(id);if(!it)return;const st=quantityStep('FOOD',it.unit),q=Number(SFX[id]||0);SFX[id]=Math.max(0,Math.min(999,Math.round((q+d*st)*2)/2));if(!SFX[id])delete SFX[id];render();}
   async function sfxSave(){const items=Object.fromEntries(Object.entries(SFX).filter(([,q])=>Number(q)>0));const n=Object.keys(items).length;if(!n||!SP?.farm)return;
-    if(!confirm(Z(`Save an urgent extra order for ${SP.farm}: ${n} item(s)?`,`${SP.farm} 临时加送：${n} 样，存起来？`)))return;
-    const r=await act('shop_owner_food_extra',{farm:SP.farm,items,client_id:uuid()},x=>Z(`${x.count} saved · send it to Huat Tiong from Groceries`,`已存 ${x.count} 样 · 到「买菜」传给 Huat Tiong`));
-    if(r){SFX={};SP=null;go('food',{round:r.round,sup:'Huat Tiong'});}}
+    if(!confirm(Z(`Add ${n} grocery item(s) for ${SP.farm} to the Buying list?`,`${SP.farm} 加买菜：${n} 样，加进采购清单？`)))return;
+    const r=await act('shop_owner_food_extra',{farm:SP.farm,items,client_id:uuid()},x=>Z(`${x.count} added to the Buying list`,`已加 ${x.count} 样进采购清单`));
+    if(r){SFX={};SP=null;go('buy');}}
   function ownerSpotCatalog(list){
  return (SP.kind==='PERSONAL'?productEntries(chargingOrderItems(list,id=>SP.item===id)):list.map(item=>({item}))).map(e=>{
  if(e.group){const on=e.variants.some(i=>i.id===SP.item);return `<button class="food pick ${on?'chosen':''}" style="width:100%" onclick="Owner.openSpotVariants('${e.group}')"><span style="display:flex;gap:2px;flex:none">${e.variants.map(i=>icoBox(i,i.label)).join('')}</span><span class="foodname"><b>${esc(e.group)}</b><small>${esc(on?variantSpecLabel(IT(SP.item),OL==='zh'):e.variants.map(i=>variantSpecLabel(i,OL==='zh')).join(' / '))}</small></span><span class="plusbig">›</span></button>`;}
@@ -2598,7 +2596,7 @@ const Owner = (() => {
       <div class="sectionhead">1 · ${Z('Farm','园')}</div><div class="pills">${FARMS.map(f => `<button class="pill ${SP.farm===f?'on':''}" onclick="Owner.sp({farm:'${f}',kind:null,worker:null,item:null,ws:null})">${f}</button>`).join('')}</div>`;
     if(!SP.farm) return h;
     const K = ['FARM','PERSONAL','SHARED','FOOD'];
-    const KN = k => k==='FOOD' ? {ico:'🥬',name:Z('Urgent extra groceries','临时加菜'),sub:Z('Huat Tiong extra delivery · shared by all','叫 Huat Tiong 加送 · 全场平分')} : KINDS[k];
+    const KN = k => k==='FOOD' ? {ico:'🥬',name:Z('Extra groceries','加买菜'),sub:Z('Management buys · shared by all','管理层去买 · 全场平分')} : KINDS[k];
     h += SP.kind ? `<div class="sectionhead">2 · ${Z('What kind','哪一种')}</div><div class="food chosen"><div class="ico">${KN(SP.kind).ico}</div><div class="foodname"><b>${KN(SP.kind).name}</b><small>${KN(SP.kind).sub}</small></div><button class="btn small" onclick="Owner.sp({kind:null,item:null,worker:null})">${Z('Change','换')}</button></div>`
       : `<div class="sectionhead">2 · ${Z('What kind','哪一种')}</div><div class="farmgrid">${K.map(k => `<button class="farmcard" style="min-height:90px" onclick="Owner.sp({kind:'${k}',item:null,worker:null,ws:${k==='SHARED'?'null':'null'}})"><span style="font-size:30px">${KN(k).ico}</span><b style="font-size:17px">${KN(k).name}</b><span class="mut" style="font-size:12px">${KN(k).sub}</span></button>`).join('')}</div>`;
     if(!SP.kind) return h;
