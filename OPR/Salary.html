@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v121</title>
+<title>Salary v122</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 121;
+const APP_VERSION = 122;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -918,6 +918,13 @@ async function syncV60(cur){
   await upsertChunks('salary_gift', Object.keys(GF1).filter(k => !same(GF0[k], GF1[k])).map(k => ({id:k, worker_id:GF1[k].worker_id, month:GF1[k].month, data:GF1[k].data, voided_at:null})), 'id');
   await voidIds('salary_gift', 'id', Object.keys(GF0).filter(k => !(k in GF1)));
   SNAP.S.gift = cur.S.gift;
+}
+// v122 (Owner 2026-12-12)：工人说「家里只要收 RM X」→ 剩下的给现金（记成先付现金，带 home:X）
+function homeOnlyInfo(wid, mk){
+  const w = getWorker(wid), L = ((S.cashout||{})[mk]||{})[wid] || [], rec = L.find(x => x.home) || null;
+  const s = calcWorkerSummaryLive(w, mk), base = r2((s.payable || 0) + (rec ? Number(rec.amount) || 0 : 0)), F = bankFee(mk);
+  const g = Math.max(0, r2(base - F)), max = mk >= ROUND_START ? Math.ceil(g - 1e-9) : g;
+  return {rec, base, max};
 }
 function giftList(wid, mk){ return (((S.gift||{})[mk]||{})[wid]) || []; }
 function giftOf(wid, mk){ return r2(giftList(wid, mk).reduce((t, x) => t + (Number(x.amount)||0), 0)); }
@@ -2780,8 +2787,8 @@ function renderRemList(records,m,y){
       <td style="font-family:monospace;font-size:11px;color:var(--text3);">${r.accountNoFix||'--'}</td>
       <td style="font-family:monospace;font-size:11px;${acctMismatch}">${r.accountNo}</td>
       <td class="num-sm">${liveSal>0?fmtRM(liveSal):'--'}</td>
-      <td class="num">${fmtRM(r.transfer)}</td>
-      <td class="num" style="color:var(--acc);font-weight:700;">${fmtRM(r.transfer+charges)}</td>
+      <td class="num" style="color:var(--acc);font-weight:700;">${fmtRM(r.transfer)}</td>
+      <td class="num" style="font-size:10px;color:var(--text3);">${fmtRM(r.transfer+charges)}</td>
       <td><button class="btn-icon" onclick="remDelete('${r.id}')">✕</button></td>
     </tr>`;
 
@@ -2823,8 +2830,8 @@ function renderRemList(records,m,y){
           Total salaries: <strong style="color:var(--grn);">${fmtRM(totalSal)}</strong>${footNote}
           &nbsp;&nbsp;·&nbsp;&nbsp; Bank charges: <strong style="color:var(--amb);">+RM${BANK_CHARGE} (1 transaction)</strong>
         </td>
-        <td class="num" style="font-size:10px;color:var(--text3);">${fmtRM(r.transfer)}</td>
-        <td class="num" style="font-weight:700;color:var(--acc);">${fmtRM(r.transfer+charges)}</td>
+        <td class="num" style="font-weight:700;color:var(--acc);">${fmtRM(r.transfer)}</td>
+        <td class="num" style="font-size:10px;color:var(--text3);">${fmtRM(r.transfer+charges)}</td>
         <td></td>
       </tr>`;
 
@@ -2847,8 +2854,8 @@ function renderRemList(records,m,y){
           <th style="color:var(--acc);">Account No (FIX)</th>
           <th>Account No</th>
           <th class="num" style="width:100px;color:var(--grn);">Salary (RM)</th>
-          <th class="num" style="width:110px;">Transfer (RM)</th>
-          <th class="num" style="width:110px;color:var(--acc);">Bank Input</th>
+          <th class="num" style="width:110px;color:var(--acc);">You Send (RM)</th>
+          <th class="num" style="width:110px;">Total payable</th>
           <th style="width:28px;"></th>
         </tr>
       </thead>
@@ -4151,6 +4158,14 @@ function smWorker(wid, mode){
     h += '<div class="ad-lbl">' + MONTHS[Number(mk.slice(5))-1] + ' salary (now ' + fmtRM(s.gross) + ')</div><input class="fd-in big" id="sm-gross" inputmode="decimal" value="' + s.gross + '">'
       + '<p style="margin-top:6px">Only for ' + MONTHS[Number(mk.slice(5))-1] + '. His normal monthly salary is ' + fmtRM(getRateForMonth(w, mk)) + ' (change that in Workers).</p>'
       + '<div class="fd-err" id="sm-err"></div><button class="fd-save" data-act="savegross">Save</button><button class="ad-cancel" data-act="back">Cancel</button>';
+  } else if(mode === 'home'){
+    const hm = homeOnlyInfo(wid, mk);
+    h += '<div class="ad-lbl">🏠 Send home only · ' + MONTHS[Number(mk.slice(5))-1] + ' salary</div>'
+      + '<p>Now: family can get up to <b>' + fmtRM(hm.max) + '</b>' + (hm.rec ? ' · set to <b>' + fmtRM(hm.rec.home) + '</b>, cash to him <b>' + fmtRM(hm.rec.amount) + '</b>' : '') + '</p>'
+      + '<input class="fd-in big" id="sm-home" inputmode="decimal" placeholder="Family receives (RM)" value="' + (hm.rec ? hm.rec.home : '') + '">'
+      + '<p style="margin-top:6px">The rest is given to him in cash. It shows on his payslip as cash paid.</p><div class="fd-err" id="sm-err"></div><button class="fd-save" data-act="savehome">Save</button>'
+      + (hm.rec ? '<button class="ad-opt" data-act="delhome" style="width:100%;margin-top:8px">Send everything home (remove)</button>' : '')
+      + '<button class="ad-cancel" data-act="back">Back</button>';
   } else if(mode === 'gift'){
     const gl = giftList(wid, mk);
     h += '<div class="ad-lbl">&#129511; Red packet from the boss · ' + MONTHS[Number(mk.slice(5))-1] + ' salary</div>'
@@ -4174,12 +4189,13 @@ function smWorker(wid, mode){
     if(w.bankAccount2 && w.beneficiary2 && r.pm === 'transfer'){
       h += '<div class="ad-lbl">Send to</div><div class="ad-g" style="grid-template-columns:repeat(3,1fr)">' + [[1, esc(w.beneficiary)], [2, esc(w.beneficiary2)], [3, 'Split']].map(o => '<button class="ad-opt' + (ps === o[0] ? ' on' : '') + '" data-slot="' + o[0] + '"' + (lock ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</div>';
       if(ps === 3){ const a = Number(px.split) || 0, b2 = r2(pay - a);
-        h += '<div class="ad-lbl">' + esc(w.beneficiary) + ' — send (RM)</div><div style="display:flex;gap:8px"><input class="fd-in" id="sm-split" inputmode="decimal" value="' + (a || '') + '"' + (lock ? ' disabled' : '') + '>' + (lock ? '' : '<button class="ad-opt" data-act="savesplit" style="flex:none;padding:8px 14px">Save</button>') + '</div>'
-          + '<div class="fd-each" style="background:var(--ambl);color:var(--amb)">' + (a > BANK_CHARGE && b2 > BANK_CHARGE ? '2 transfers · ' + esc(w.beneficiary) + ' gets ' + fmtRM(r2(a - BANK_CHARGE)) + ' · ' + esc(w.beneficiary2) + ' gets ' + fmtRM(r2(b2 - BANK_CHARGE)) + ' (the rest) · bank fee RM 22' : 'Type how much to send to ' + esc(w.beneficiary) + '. The rest goes to ' + esc(w.beneficiary2) + '.') + '</div>';
+        // v122：填第一个人「收到」多少（= Merchantrade You Send）；资料库照旧存「含手续费」的数
+        h += '<div class="ad-lbl">' + esc(w.beneficiary) + ' receives (Merchantrade «You Send», RM)</div><div style="display:flex;gap:8px"><input class="fd-in" id="sm-split" inputmode="decimal" value="' + (a > BANK_CHARGE ? r2(a - BANK_CHARGE) : '') + '"' + (lock ? ' disabled' : '') + '>' + (lock ? '' : '<button class="ad-opt" data-act="savesplit" style="flex:none;padding:8px 14px">Save</button>') + '</div>'
+          + '<div class="fd-each" style="background:var(--ambl);color:var(--amb)">' + (a > BANK_CHARGE && b2 > BANK_CHARGE ? '2 transfers · ' + esc(w.beneficiary) + ' gets ' + fmtRM(r2(a - BANK_CHARGE)) + ' · ' + esc(w.beneficiary2) + ' gets ' + fmtRM(r2(b2 - BANK_CHARGE)) + ' (the rest) · fee RM ' + BANK_CHARGE + ' × 2 = RM ' + (2 * BANK_CHARGE) : 'Type how much ' + esc(w.beneficiary) + ' should receive. The rest goes to ' + esc(w.beneficiary2) + '.') + '</div>';
       }
     }
     if(homeFarm(w, mk) === 'ALL' || (!homeFarm(w, mk) && w.farm === 'both')) h += '<div class="ad-lbl">Send from</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)">' + ['hx','ad'].map(a => '<button class="ad-opt' + (acctOf(w, mk) === a ? ' on' : '') + '" data-from="' + a + '"' + (lock ? ' disabled' : '') + '>' + a.toUpperCase() + ' account</button>').join('') + '</div>';
-    h += '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-top:10px"><button class="ad-opt" data-act="cashout">💵 Pay part in cash</button><button class="ad-opt" data-act="receipt">🧾 Receipt</button>' + (mk >= SLIP_V2_START ? '<button class="ad-opt" data-act="waslip" style="color:#1e7a3a">💬 Send slip by WhatsApp</button>' : '') + '<button class="ad-opt" data-act="wachat" style="color:#1e7a3a">💬 Open WhatsApp chat</button><button class="ad-opt" data-act="gift" style="color:#b0262b">&#129511; Red packet</button><button class="ad-opt" data-act="hist">📜 Salary &amp; loan history</button></div><button class="ad-cancel" data-act="close">Close</button>';
+    h += '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-top:10px"><button class="ad-opt" data-act="cashout">💵 Pay part in cash</button>' + (r.pm === 'transfer' && !lock ? '<button class="ad-opt" data-act="home">🏠 Send home only RM…</button>' : '') + '<button class="ad-opt" data-act="receipt">🧾 Receipt</button>' + (mk >= SLIP_V2_START ? '<button class="ad-opt" data-act="waslip" style="color:#1e7a3a">💬 Send slip by WhatsApp</button>' : '') + '<button class="ad-opt" data-act="wachat" style="color:#1e7a3a">💬 Open WhatsApp chat</button><button class="ad-opt" data-act="gift" style="color:#b0262b">&#129511; Red packet</button><button class="ad-opt" data-act="hist">📜 Salary &amp; loan history</button></div><button class="ad-cancel" data-act="close">Close</button>';
   }
   document.getElementById('sm-sheet').innerHTML = h; smShow();
 }
@@ -4202,6 +4218,15 @@ document.getElementById('sm-sheet').addEventListener('click', e => {
   if(a === 'back') return smWorker(wid);
   if(a === 'gross') return smWorker(wid, 'gross');
   if(a === 'gift') return smWorker(wid, 'gift');
+  if(a === 'home') return smWorker(wid, 'home');
+  if(a === 'savehome' || a === 'delhome'){ const hm = homeOnlyInfo(wid, mk), L = (((S.cashout ??= {})[mk] ??= {})[wid] ??= []);
+    if(hm.rec) L.splice(L.indexOf(hm.rec), 1);
+    if(a === 'savehome'){ const x = r2(parseFloat(document.getElementById('sm-home').value)), cash = r2(hm.max - x);
+      if(!(x > 0) || !(cash > 0)){ if(hm.rec) L.push(hm.rec); document.getElementById('sm-err').textContent = 'Type between RM 1 and ' + fmtRM(r2(hm.max - 1)) + '.'; return; }
+      L.push({id:'c_home_' + Date.now(), date:TODAY_KL, note:'Family receives only ' + fmtRM(x) + ' · rest in cash', amount:cash, home:x});
+      toast('Family gets ' + fmtRM(x) + ' · cash ' + fmtRM(cash)); }
+    else toast('Removed · everything goes home');
+    saveAll(); renderSummary(); renderDashboard(); return smWorker(wid); }
   if(a === 'savegift'){ const v = r2(parseFloat(document.getElementById('sm-gift').value)), why = (document.getElementById('sm-giftr').value || '').trim();
     if(!(v > 0)){ document.getElementById('sm-err').textContent = 'Type the amount.'; return; }
     ((S.gift ??= {})[mk] ??= {})[wid] ??= []; S.gift[mk][wid].push({id:'g_' + Date.now() + '_' + Math.random().toString(36).slice(2,6), amount:v, reason:why, date:new Date().toISOString().slice(0,10)});
@@ -4215,8 +4240,8 @@ document.getElementById('sm-sheet').addEventListener('click', e => {
     if(n === 3 && !(((S.payeeX||{})[mk]||{})[wid]||{}).split){ const pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0); setPayeeX(wid, mk, {split: Math.round(pay / 2)}); }
     renderSummary(); return smWorker(wid); }
   if(b.dataset.from){ setPayeeX(wid, mk, {from: b.dataset.from}); toast('Send from ' + b.dataset.from.toUpperCase() + ' account'); renderSummary(); return smWorker(wid); }
-  if(a === 'savesplit'){ const v = r2(parseFloat(document.getElementById('sm-split').value)), pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0);
-    if(!(v > BANK_CHARGE) || !(pay - v > BANK_CHARGE)){ toast('Each part must be more than RM ' + BANK_CHARGE + ' (between RM ' + (BANK_CHARGE + 0.01).toFixed(2) + ' and ' + fmtRM(r2(pay - BANK_CHARGE - 0.01)) + ')', 3500); return; }
+  if(a === 'savesplit'){ const g = r2(parseFloat(document.getElementById('sm-split').value)), v = r2(g + BANK_CHARGE), pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0);
+    if(!(g > 0) || !(pay - v > BANK_CHARGE)){ toast('Type between RM 1 and ' + fmtRM(Math.floor(r2(pay - 2 * BANK_CHARGE - 0.01))) + ' (both people must get something)', 3500); return; }
     setPayeeX(wid, mk, {split: v}); toast('Saved'); renderSummary(); return smWorker(wid); }
   if(a === 'cashout'){ smClose(); return openCashOut(wid, mk); }
   if(a === 'receipt') return printReceipt(wid, mk);
@@ -4594,9 +4619,17 @@ function rpOne(key){ const mk = monthKey(), i = rpItems(mk).find(x => x.key === 
     + (i.sent ? '<button class="ad-opt" data-act="unsend">Undo sent</button>' : '<button class="ad-opt' + (i.star ? ' on' : '') + '" data-act="star">' + (i.star ? '⭐ Goes first' : '☆ Make it go first') + '</button>'
       + (i.hold && i.hold > TODAY_KL ? '<button class="ad-opt on" data-act="today">Back to today</button>' : '<button class="ad-opt" data-act="hold">Not today → tomorrow</button>'))
     + (rpSaved(i) ? '<button class="ad-opt on" data-act="unsave">📱 Saved in ' + i.acct.toUpperCase() + ' phone</button>' : '<button class="ad-opt" data-act="save">📱 Mark saved in ' + i.acct.toUpperCase() + ' phone</button>')
+    + '<button class="ad-opt" data-act="copycap" style="grid-column:1/-1">📋 Copy message for the receipt</button>'
     + (!i.sent && lock ? '<button class="ad-opt" data-act="send" style="background:var(--grn);color:#fff;border-color:var(--grn)">✓ Sent today</button>' : '') + '</div>'
     + '<button class="ad-cancel" data-act="close">Close</button>';
   document.getElementById('rp-sheet').innerHTML = h; rpShow(); }
+// v122：发 Merchantrade 收据给工人时贴的说明（不放 emoji，WhatsApp 电脑版会变乱码）
+function rpCaption(i, mk){
+  const F = BANK_CHARGE, gets = r2(i.send - F), s = calcWorkerSummary(i.w, mk), cash = i.slot === 9 ? 0 : r2((s.cashOut || 0) + (s.cashPaid || 0));
+  return i.w.name + '\nRM' + gets.toFixed(gets % 1 ? 2 : 0) + ' (ငွေလွှဲခ RM' + F + ' လစာထဲက ဖြတ်ပြီးသား)'
+    + (i.slot === 2 || i.slot === 1 && (s.transfers || []).length === 2 ? '\n→ ' + i.ben : '')
+    + (cash > 0 && i.slot !== 2 ? '\nငွေသား RM' + cash.toFixed(cash % 1 ? 2 : 0) : '');
+}
 function rpStars(){ const mk = monthKey(), items = rpItems(mk).filter(i => !i.sent && i.acc); RP = {mode:'stars'};
   let h = '<div class="ad-grab"></div><h3>Who goes first?</h3><p>Tap to put ⭐. ⭐ workers are sent first; the rest are filled in to use the RM 5,000.</p>';
   ['hx','ad'].forEach(ac => { const L = items.filter(i => i.acct === ac); if(!L.length) return; h += '<div class="fd-farm"><b>' + ac.toUpperCase() + ' ACCOUNT</b></div><div class="fd-chips">' + L.map(i => '<span class="fd-chip' + (i.star ? ' on' : '') + '" data-star="' + i.key + '">' + (i.star ? '⭐ ' : '') + esc(i.w.name) + (i.slot === 2 ? ' (2)' : '') + '</span>').join('') + '</div>'; });
@@ -4640,6 +4673,9 @@ document.getElementById('rp-sheet').addEventListener('click', e => {
   if(a === 'today') rpSet(i, {hold:''});
   if(a === 'save'){ if(!rpMarkSaved(i, true)) return; }
   if(a === 'unsave') rpMarkSaved(i, false);
+  if(a === 'copycap'){ const t = rpCaption(i, mk);
+    (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied · paste it with the receipt'), () => { window.prompt('Copy this:', t); });
+    return; }
   if(a === 'send'){ rpSet(i, {sent:TODAY_KL, hold:''}); toast(i.w.name + ' · sent ' + fmtRM(i.send)); }
   if(a === 'unsend'){ if(!confirm('Undo sent for ' + i.w.name + '?')) return; rpSet(i, {sent:''}); }
   rpRender(); rpOne(i.key);
