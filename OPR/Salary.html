@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v109</title>
+<title>Salary v110</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -613,6 +613,7 @@ const ATT_VALUES = {'':{'hx':0,'ad':0},'hx':{'hx':1,'ad':0},'ad':{'hx':0,'ad':1}
 function attV(v, mk){ return (v === 'both' && mk && mk < NEW_SYS_START) ? {hx:1, ad:1} : (ATT_VALUES[v] || {hx:0, ad:0}); }
 // v107 (Owner 2026-12-11)：寄 KPay 回缅甸，每笔手续费 RM6。2026 年 11 月薪水起用 RM6；10 月（含）以前照旧 RM11。
 const FEE6_START = '2026-11';
+const ROUND_START = '2026-11';
 function bankFee(mk){ return (mk && mk < FEE6_START) ? 11 : 6; }
 // BANK_CHARGE = 现在选的月份的手续费（画面、汇款单用）；算薪水时一律用 bankFee(mk)
 Object.defineProperty(window, 'BANK_CHARGE', { get(){ try{ return bankFee(monthKey()); }catch(e){ return 6; } } });
@@ -652,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 109;
+const APP_VERSION = 110;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2150,7 +2151,16 @@ function calcWorkerSummaryLive(w,mk){
       else transfers=[{slot:slot===2&&w.bankAccount2?2:1,send:payable}];
     }
   }
-  return{hxD,adD,totalD,absentD,gross,hxSalary,adSalary,food,advD,advHX,advAD,persD,totalDed,net,cashOut,cashHX,cashAD,payable,bankChg,toTx,cashPaid,pm,transfers,acct:acctOf(w,mk),rateType:w.rateType,rate:getRateForMonth(w,mk)};
+  // v110 (Owner 2026-12-11)：2026 年 11 月薪水起，工人家里收到的钱一律进位到整数，差额老板补（topUp）。
+  // 每一笔：收到 = 进位(这笔 − 手续费)，Merchantrade 要打的 = 收到 + 手续费。现金：进位(实拿)。
+  let topUp=0;
+  if(mk>=ROUND_START){
+    const up=v=>Math.ceil(r2(v)-1e-9);
+    if(pm==='cash'){ const c=Math.max(0,cashPaid); cashPaid=up(c); topUp=r2(cashPaid-c); }
+    else if(transfers && transfers.length){ let rec=0; transfers=transfers.map(t=>{ const g=Math.max(0,r2(t.send-FEE)), rv=up(g); rec+=rv; topUp=r2(topUp+rv-g); return {...t, send:r2(rv+FEE)}; }); toTx=r2(rec); }
+    else if(toTx>0){ const g=toTx; toTx=up(g); topUp=r2(toTx-g); }
+  }
+  return{hxD,adD,totalD,absentD,gross,hxSalary,adSalary,food,advD,advHX,advAD,persD,totalDed,net,cashOut,cashHX,cashAD,payable,bankChg,toTx,cashPaid,topUp,pm,transfers,acct:acctOf(w,mk),rateType:w.rateType,rate:getRateForMonth(w,mk)};
 }
 
 function setGrossOverride(wid,mk,val){
@@ -2234,8 +2244,8 @@ function slipV2Html(c){
   const line = (my, en, val, o) => { o = o || {};
     return '<tr class="' + (o.cls || '') + '"><td class="l' + (o.ind ? ' ind' : '') + '">' + lbl(my, en) + '</td><td class="v">' + val + '</td></tr>'; };
   const big = c.cash
-    ? lbl('ငွေသား ပေးမယ့်ငွေ', 'PAID IN CASH')
-    : lbl('လွှဲပေးမယ့်ငွေ', 'AMOUNT TO TRANSFER');
+    ? lbl('ငွေသား ရမယ့်ငွေ', 'CASH YOU RECEIVE')
+    : lbl('ရမယ့်ငွေ', 'YOU RECEIVE');
   let rows = '';
   rows += line('အလုပ်ဆင်းရက်', 'Days worked', N(c.days));
   rows += line('နားရက်', 'Off days', N(c.off));
@@ -2245,13 +2255,14 @@ function slipV2Html(c){
   if(c.loan > 0){
     rows += line('ချေးငွေ ဖြတ်', 'Loan repayment', '− ' + RM(c.loan), {ind:1});
   }
-  rows += line('လက်ခံရမယ့်ငွေ', 'Net pay', RM(c.net), {cls:'b hl'});
+  rows += line('လစာ အသားတင်', 'Net pay (after all deductions)', RM(c.net), {cls:'b hl'});
   (c.cashList || []).forEach(x => { rows += line('ငွေသား ကြိုပေးပြီး', 'Cash paid · ' + E(x.date || '') + (x.note ? ' · ' + E(x.note) : ''), '− ' + RM(x.amount), {ind:1}); });
   if(c.cashList && c.cashList.length) rows += line('ကျန်ငွေ', 'Balance after cash', RM(c.payable), {cls:'b'});
-  if(!c.cash) rows += line('လွှဲခ', 'Bank charge', c.bankChg ? '− ' + RM(c.bankChg) : '--', {ind:1});
+  if(!c.cash) rows += line('ငွေလွှဲခ (ငွေလွှဲကုမ္ပဏီ ယူတာ)', 'Transfer fee (taken by the transfer company, not the boss)', c.bankChg ? '− ' + RM(c.bankChg) : '--', {ind:1});
+  if(c.topUp > 0) rows += line('ငွေပြည့်ဖြစ်အောင် သူဌေး ထပ်ပေး', 'Boss adds, rounded up to whole ringgit', '+ ' + RM(c.topUp), {ind:1, cls:'gift-row'});
   if(c.net < 0) rows += line('နောက်လ လစာထဲက ဖြတ်မယ်', 'Minus pay → loan, taken from ' + E(c.nextLabel) + ' salary', RM(-c.net), {ind:1});
-  (c.transfers || []).forEach(t => { rows += line('လွှဲမယ်', 'Transfer to ' + E(t.to) + ' (bank fee RM ' + c.fee + ')', RM(t.amt), {ind:1}); });
-  rows += line(c.cash ? 'ငွေသား ပေးမယ့်ငွေ' : 'လွှဲပေးမယ့်ငွေ', c.cash ? 'Paid in cash' : 'Amount to transfer', RM(c.payOut), {cls:'tot'});
+  (c.transfers || []).forEach(t => { rows += line('ရမယ့်ငွေ', E(t.to) + ' receives (fee RM ' + c.fee + ' each)', RM(t.amt), {ind:1}); });
+  rows += line(c.cash ? 'ငွေသား ရမယ့်ငွေ' : 'ရမယ့်ငွေ', c.cash ? 'Cash you receive' : 'You receive', RM(c.payOut), {cls:'tot'});
 
   let food = '';
   if(c.foodRows && c.foodRows.length){
@@ -2292,7 +2303,7 @@ function slipV2Html(c){
     + '.muted{color:#8a7aa3}'
     + '.det .h1 th{background:' + D + ';color:#fff;text-align:left;padding:7px 10px}.det .h2 th{background:' + M + ';color:#fff;font-size:10px;font-weight:600}'
     + '.det td{border-bottom:1px solid #EEE6F7}.det .a{background:' + A + '}.det .c{text-align:center;white-space:nowrap}.det .r,.det th.r{text-align:right;white-space:nowrap}.det th.t{text-align:left}'
-    + '.det .sub{font-size:9px;color:#8a7aa3}.det .ft{background:' + L + ';font-weight:700}.gift{color:#1e7a3a;font-weight:700;font-size:10px}'
+    + '.det .sub{font-size:9px;color:#8a7aa3}.det .ft{background:' + L + ';font-weight:700}.gift{color:#1e7a3a;font-weight:700;font-size:10px}.sum .gift-row td{color:#1e7a3a;font-weight:700}.sum .gift-row .en{color:#1e7a3a}'
     + '.note{font-size:10.5px;color:#5a4a78;background:#FBF8FE;border-left:3px solid #6A3FA0;padding:6px 10px;margin:-4px 0 12px}.note .my{font-size:11px}.note .en{font-size:9.5px}.foot{margin-top:6px;font-size:9px;color:#9a8db0;text-align:center}'
     + '@page{size:A4;margin:8mm}@media print{body{padding:0}}'
     + '</style></head><body>'
@@ -2324,7 +2335,7 @@ function slipV2Ctx(wid, mk){
   return { title: slipFileName(w, mo, y), name: w.name, monthLabel: monthLabel, paidLabel: MONTHS[Number(nx.slice(5))-1] + ' ' + nx.slice(0,4), nextLabel: MONTHS[Number(nx.slice(5))-1],
     rateTxt: 'RM' + Number(s.rate!=null?s.rate:getRateForMonth(w,mk)).toFixed(2) + ((s.rateType||w.rateType)==='monthly'?' / month':' / day'),
     days: s.totalD, off: absentD, gross: s.gross, food: s.food, pers: s.persD, loan: s.advD, loanBal: advBalance, net: s.net, payable: s.payable,
-    cashList: (s.cashOut||0) > 0 ? cashList : [], bankChg: s.bankChg, fee: bankFee(mk), cash: s.pm==='cash', payOut: s.pm==='cash' ? Number(s.cashPaid||0) : s.toTx,
+    cashList: (s.cashOut||0) > 0 ? cashList : [], bankChg: s.bankChg, fee: bankFee(mk), topUp: s.topUp||0, cash: s.pm==='cash', payOut: s.pm==='cash' ? Number(s.cashPaid||0) : s.toTx,
     transfers: (s.transfers||[]).length === 2 ? s.transfers.map(t => ({ to: (payees[t.slot]||{}).b || ('Payee ' + t.slot), amt: r2(t.send - bankFee(mk)) })) : [],
     foodRows: fr, foodRound: fr.length ? r2(calcFoodDeduct(wid, mk) - shownF) : 0,
     persRows: persItems.map(p => ({ ds: dm(p.date), desc: p.description || '', amount: p.amount, gift: !!p.gift })) };
@@ -2339,7 +2350,7 @@ function waTextConfirm(mk){ const mo = Number(mk.slice(5)), due = (CF_DUE || cfD
   return 'မင်္ဂလာပါ ညီလေး 😊\n' + MY_MON[mo-1] + 'လ လစာ မထုတ်ခင် စစ်ဖို့ ကတ်ပါ။\nကိုယ်ဝယ်ထားတဲ့ ပစ္စည်းနဲ့ ချေးငွေ သေချာ စစ်ကြည့်ပေးပါ။\n✅ မှန်ရင် “OK” ပြန်ပို့ပေးပါ။\n❌ မှားရင် ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်းလင်းလင်း ရေးပို့ပေးပါ။\n'
     + MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် မတိုင်ခင် ပြန်ဖြေပေးပါနော်။ 💰😄'; }
 function waTextSlip(w, mk){ const s = calcWorkerSummary(w, mk), mo = Number(mk.slice(5)), cash = s.pm === 'cash', amt = cash ? Number(s.cashPaid||0) : s.toTx;
-  return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ 😊\n' + (cash ? 'ငွေသား ပေးမယ့်ငွေ' : 'လွှဲပေးမယ့်ငွေ') + ' RM ' + Number(amt||0).toFixed(2) + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
+  return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ 😊\n' + (cash ? 'ငွေသား ရမယ့်ငွေ' : 'ရမယ့်ငွေ') + ' RM ' + Number(amt||0).toFixed(2) + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
 async function toPng(blob){ if(blob.type === 'image/png') return blob; const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return await new Promise(r => c.toBlob(r, 'image/png')); }
 function waChat(w){ const n = waNum(w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; } window.open('https://wa.me/' + n, '_blank'); }
 // blobP = Promise of the image; onSent runs after it was handed to WhatsApp
@@ -2356,12 +2367,23 @@ async function waSend(w, blobP, fname, text, onSent){
   const pngP = Promise.resolve(blobP).then(toPng);
   let copied = false;
   try{ if(navigator.clipboard && window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({'image/png': pngP})]); copied = true; } }catch(e){ console.warn('clipboard', e); }
-  const win = window.open('https://wa.me/' + n + '?text=' + encodeURIComponent(text), '_blank');
-  if(!copied){ try{ cfDownload(await pngP, fname.replace(/\.\w+$/, '.png')); }catch(e){} }
-  if(!win) toast('⚠ Allow popups for this page, then press WhatsApp again', 4000);
-  else toast(copied ? 'Picture copied. In WhatsApp press Ctrl+V, then Send.' : 'Picture saved to Downloads. Drag it into the WhatsApp chat, then Send.', 5000);
-  onSent && onSent();
+  // v110: 电脑上先跳一个步骤框，按「打开 WhatsApp」才开聊天；提醒一定要 Ctrl+V 贴图片
+  WA_PENDING = {url: 'https://wa.me/' + n + '?text=' + encodeURIComponent(text), pngP, fname: fname.replace(/\.\w+$/, '.png'), onSent, done: false};
+  let url = ''; try{ url = URL.createObjectURL(await pngP); }catch(e){}
+  const step = (k, t, sub) => '<div style="display:flex;gap:10px;align-items:flex-start;margin:8px 0"><div style="flex:none;width:28px;height:28px;border-radius:50%;background:#6A3FA0;color:#fff;font-weight:700;display:flex;align-items:center;justify-content:center">' + k + '</div><div style="font-size:14px;line-height:1.4"><b>' + t + '</b>' + (sub ? '<div style="font-size:12px;color:var(--text3)">' + sub + '</div>' : '') + '</div></div>';
+  document.getElementById('modal-title').textContent = 'Send to ' + w.name + ' by WhatsApp';
+  document.getElementById('modal-body').innerHTML = (url ? '<img src="' + url + '" style="width:100%;max-width:260px;display:block;margin:0 auto 8px;border:1px solid var(--border);border-radius:8px;max-height:260px;object-fit:cover;object-position:top">' : '')
+    + (copied ? '<div style="text-align:center;color:#1e7a3a;font-weight:700;margin-bottom:6px">✓ Picture is copied</div>' : '<div style="text-align:center;color:var(--red);font-weight:700;margin-bottom:6px">Could not copy the picture. Press ⬇ Save picture, then drag it into the chat.</div>')
+    + step(1, 'Press 💬 Open WhatsApp', 'His chat opens. The Burmese message is already typed.')
+    + step(2, 'Press Ctrl + V in the chat', 'The picture appears. Without this he only gets the words.')
+    + step(3, 'Press Send');
+  document.getElementById('modal-footer').innerHTML = '<button class="btn" onclick="closeModal()">Close</button><button class="btn" onclick="waSave()">⬇ Save picture</button><button class="btn btn-pri" onclick="waGo()">💬 Open WhatsApp</button>';
+  document.getElementById('modal-overlay').classList.add('on');
 }
+let WA_PENDING = null;
+function waGo(){ const p = WA_PENDING; if(!p) return; const win = window.open(p.url, '_blank'); if(!win){ toast('⚠ Allow popups for this page, then press again', 4000); return; }
+  if(!p.done){ p.done = true; p.onSent && p.onSent(); } toast('Now press Ctrl+V in the chat, then Send', 6000); }
+async function waSave(){ const p = WA_PENDING; if(!p) return; try{ cfDownload(await p.pngP, p.fname); toast('Saved. Drag it into the WhatsApp chat.'); }catch(e){ toast('⚠ Could not save'); } }
 // purple slip → picture (for WhatsApp). Uses the browser's own text drawing, so Burmese stays correct.
 let H2I = null;
 function loadH2I(){ return H2I || (H2I = new Promise((ok, no) => { if(window.htmlToImage) return ok(); const sc = document.createElement('script'); sc.src = 'https://cdn.jsdelivr.net/npm/html-to-image@1.11.11/dist/html-to-image.js'; sc.onload = () => ok(); sc.onerror = () => { H2I = null; no(new Error('html-to-image')); }; document.head.appendChild(sc); })); }
@@ -4279,7 +4301,7 @@ document.addEventListener('click', async e => {
   if(a === 'card') return cfOpen(wid);
   if(a === 'all') return cfSaveAll();
   if(a === 'wa'){ const w = getWorker(wid);
-    return waSend(w, cfBlob(w, mk), cfFileName(w, mk), waTextConfirm(mk), () => { if(CAN_EDIT && !['OK','ISSUE'].includes((cfState(wid, mk)||{}).st)) cfSet(wid, mk, {st:'SENT', sent:TODAY_KL}); closeModal(); renderConfirm(); }); }
+    return waSend(w, cfBlob(w, mk), cfFileName(w, mk), waTextConfirm(mk), () => { if(CAN_EDIT && !['OK','ISSUE'].includes((cfState(wid, mk)||{}).st)) cfSet(wid, mk, {st:'SENT', sent:TODAY_KL}); if(isPhoneDev()) closeModal(); renderConfirm(); }); }
   if(!CAN_EDIT) return;
   if(a === 'ok'){ cfSet(wid, mk, {st:'OK', note:''}); toast(getWorker(wid).name + ': confirmed'); return renderConfirm(); }
   if(a === 'issue'){ const cur = (cfState(wid, mk)||{}).note || ''; const n = prompt('What does ' + getWorker(wid).name + ' say is wrong?', cur); if(n === null) return; if(!n.trim()) return toast('Write what is wrong'); cfSet(wid, mk, {st:'ISSUE', note:n.trim()}); return renderConfirm(); }
