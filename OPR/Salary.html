@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v113</title>
+<title>Salary v114</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 113;
+const APP_VERSION = 114;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4273,19 +4273,26 @@ const CF_LBL = {SENT:['Sent','var(--text3)'], OK:['Confirmed','var(--green, #2e7
 function cfLeft(w){ return !!(w.stopDate && w.stopDate <= TODAY_KL); }
 function cfEmpty(d){ return !d.items.length && !d.loan; }
 function cfToSend(mk){ return workersInMonth(mk).filter(w => !cfLeft(w) && !cfEmpty(cfData(w, mk))).sort((a, b) => (a.name||'').localeCompare(b.name||'')); }
+var CF_FARM = '';
 function renderConfirm(){
   const el = document.getElementById('cf-app'); if(!el) return;
   const mk = monthKey(), all = workersInMonth(mk).slice().sort((a, b) => (a.name||'').localeCompare(b.name||''));
   if(!CF_DUE) CF_DUE = cfDueDefault();
-  const active = all.filter(w => !cfLeft(w)), left = all.filter(cfLeft);
+  // v114 (Owner 2026-12-11)：上面加园区筛选（看这个月在哪个园）
+  const fOk = (w, m) => !CF_FARM || homeFarm(w, m || mk) === CF_FARM;
+  const farms = [...new Set(all.filter(w => !cfLeft(w)).map(w => homeFarm(w, mk)).filter(f => f && f !== 'ALL'))].sort();
+  if(CF_FARM && !farms.includes(CF_FARM)) CF_FARM = '';
+  const fbar = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px">' + [['', 'All farms', all.filter(w => !cfLeft(w)).length]].concat(farms.map(f => [f, f, all.filter(w => !cfLeft(w) && homeFarm(w, mk) === f).length]))
+    .map(x => '<button class="ad-opt' + (CF_FARM === x[0] ? ' on' : '') + '" data-cff="' + x[0] + '">' + x[1] + ' · ' + x[2] + '</button>').join('') + '</div>';
+  const active = all.filter(w => !cfLeft(w) && fOk(w)), left = all.filter(w => cfLeft(w) && fOk(w));
   const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0};
   active.forEach(w => { if(cfEmpty(cfData(w, mk))) cnt.OK++; else cnt[(cfState(w.id, mk)||{}).st || 'NONE']++; });
   let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Tap the card picture or the name to see the card and send it by 💬 WhatsApp. Send each worker his own card before making payslips. He replies <b>OK</b> if everything is right, or writes which day and which item is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:12px">Reply by <input type="date" id="cf-due" value="' + CF_DUE + '" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px"></label>'
-    + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>'
+    + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>' + fbar
     + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
     + [['Not sent', cnt.NONE], ['Sent, no reply', cnt.SENT], ['Confirmed', cnt.OK], ['Problem', cnt.ISSUE]].map(x => '<div style="text-align:center"><div class="l">' + x[0] + '</div><div class="b">' + x[1] + '</div></div>').join('') + '</div>'
-    + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && active.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '');
+    + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && active.length && !CF_FARM ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '');
   const row = (w, gone, rm) => { rm = rm || mk;
     const d = cfData(w, rm), s = cfState(w.id, rm), lb = s && CF_LBL[s.st], empty = cfEmpty(d), dm = ' data-m="' + rm + '"';
     let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '"' + dm + ' alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" data-cf="card" data-w="' + w.id + '"' + dm + ' style="flex:1;cursor:pointer">' + esc(w.name)
@@ -4301,13 +4308,14 @@ function renderConfirm(){
   h += '<div class="ad-list">' + toSend.map(w => row(w, false)).join('') + nothing.map(w => row(w, false)).join('') + '</div>';
   // v113 (Owner 2026-12-11)：这个月还没有工资、但已经买了东西的新人（东西记在下个月），也放在这里发卡，讯息不一样
   const nx = nextMk(mk), inM = new Set(all.map(w => w.id));
-  const fresh = workersInMonth(nx).filter(w => !inM.has(w.id) && !cfLeft(w) && !cfEmpty(cfData(w, nx))).sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  const fresh = workersInMonth(nx).filter(w => !inM.has(w.id) && !cfLeft(w) && fOk(w, nx) && !cfEmpty(cfData(w, nx))).sort((a, b) => (a.name||'').localeCompare(b.name||''));
   if(fresh.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:#6A3FA0">New workers · no salary yet (' + fresh.length + ') · their items go to ' + mShort(nx) + ' salary · not counted above</div><div class="ad-list">' + fresh.map(w => row(w, false, nx)).join('') + '</div>';
   if(left.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text3)">Already left (' + left.length + ') · not counted</div><div class="ad-list">' + left.map(w => row(w, true)).join('') + '</div>';
   el.innerHTML = h;
   cfThumbs(mk);
 }
 document.addEventListener('change', e => { if(e.target && e.target.id === 'cf-due') CF_DUE = e.target.value; });
+document.addEventListener('click', e => { const f = e.target.closest('[data-cff]'); if(!f) return; CF_FARM = f.dataset.cff; renderConfirm(); });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-cf]'); if(!b) return;
   const a = b.dataset.cf, mk = b.dataset.m || monthKey(), wid = b.dataset.w;
