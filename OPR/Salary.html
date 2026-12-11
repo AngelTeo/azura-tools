@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v107</title>
+<title>Salary v108</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -652,7 +652,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 107;
+const APP_VERSION = 108;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2223,6 +2223,90 @@ function pushToRemittance(){
 // v88 薪水单 PDF 档名：工人全名_薪水月份_下载日（Owner 2026-10-15，例：KYAW MIM HTET_Sep 2026_15-10-2026）
 function slipFileName(w, mo, y){ const d = new Date().toLocaleDateString('en-CA', {timeZone:'Asia/Kuala_Lumpur'}).split('-');
   return (w.name || '').trim().replace(/[\\/:*?"<>|]+/g, ' ') + '_' + MONTHS[mo-1].slice(0,3) + ' ' + y + '_' + d[2] + '-' + d[1] + '-' + d[0]; }
+// v108 (Owner 2026-12-11): 2026 年 11 月起的薪水单改紫色新版：最上面先写要转多少；重要的字加缅文。10 月（含）以前照旧绿色。
+const SLIP_V2_START = '2026-11';
+function slipV2Html(c){
+  const E = v => String(v == null ? '' : v).replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+  const RM = v => 'RM ' + Number(v || 0).toFixed(2);
+  const N = v => (Math.round(Number(v || 0) * 10) / 10).toString();
+  const D = '#3E1F6B', M = '#6A3FA0', L = '#F3EDFA', A = '#FBF8FE', T = '#2B1745';
+  const lbl = (my, en) => '<div class="my">' + my + '</div><div class="en">' + en + '</div>';
+  const line = (my, en, val, o) => { o = o || {};
+    return '<tr class="' + (o.cls || '') + '"><td class="l' + (o.ind ? ' ind' : '') + '">' + lbl(my, en) + '</td><td class="v">' + val + '</td></tr>'; };
+  const big = c.cash
+    ? lbl('ငွေသား ပေးမယ့်ငွေ', 'PAID IN CASH')
+    : lbl('လွှဲပေးမယ့်ငွေ', 'AMOUNT TO TRANSFER');
+  let rows = '';
+  rows += line('အလုပ်ဆင်းရက်', 'Days worked', N(c.days));
+  rows += line('နားရက်', 'Off days', N(c.off));
+  rows += line('လစာ စုစုပေါင်း', 'Gross salary', RM(c.gross), {cls:'b'});
+  rows += line('စားစရိတ်', 'Food', '− ' + RM(c.food), {ind:1});
+  rows += line('ကိုယ်ဝယ်တဲ့ပစ္စည်း', 'Personal purchases', '− ' + RM(c.pers), {ind:1});
+  if(c.loan > 0){
+    rows += line('ချေးငွေ ဖြတ်', 'Loan repayment', '− ' + RM(c.loan), {ind:1});
+  }
+  rows += line('လက်ခံရမယ့်ငွေ', 'Net pay', RM(c.net), {cls:'b hl'});
+  (c.cashList || []).forEach(x => { rows += line('ငွေသား ကြိုပေးပြီး', 'Cash paid · ' + E(x.date || '') + (x.note ? ' · ' + E(x.note) : ''), '− ' + RM(x.amount), {ind:1}); });
+  if(c.cashList && c.cashList.length) rows += line('ကျန်ငွေ', 'Balance after cash', RM(c.payable), {cls:'b'});
+  if(!c.cash) rows += line('လွှဲခ', 'Bank charge', c.bankChg ? '− ' + RM(c.bankChg) : '--', {ind:1});
+  if(c.net < 0) rows += line('နောက်လ လစာထဲက ဖြတ်မယ်', 'Minus pay → loan, taken from ' + E(c.nextLabel) + ' salary', RM(-c.net), {ind:1});
+  (c.transfers || []).forEach(t => { rows += line('လွှဲမယ်', 'Transfer to ' + E(t.to) + ' (bank fee RM ' + c.fee + ')', RM(t.amt), {ind:1}); });
+  rows += line(c.cash ? 'ငွေသား ပေးမယ့်ငွေ' : 'လွှဲပေးမယ့်ငွေ', c.cash ? 'Paid in cash' : 'Amount to transfer', RM(c.payOut), {cls:'tot'});
+
+  let food = '';
+  if(c.foodRows && c.foodRows.length){
+    const CAT = [['pork', /PORK|BABI|ဝက်/i, 'ဝက်သား', 'Pork'], ['gas', /GAS|ဂတ်/i, 'ဂတ်စ်', 'Cooking gas'], ['groc', /GROCER/i, 'ကုန်စုံ', 'Groceries'], ['veg', /HUAT|TIONG|FOOD|SAYUR/i, 'ဟင်းသီးဟင်းရွက် နဲ့ အစားအစာ', 'Vegetables & food']];
+    const sums = {}, order = [];
+    c.foodRows.forEach(r => { const k = (CAT.find(x => x[1].test(r.desc || '')) || ['other', null, 'အခြား', 'Other'])[0];
+      if(!(k in sums)){ sums[k] = 0; order.push(k); } sums[k] += Number(r.share || 0); });
+    if(c.foodRound){ const top = order.reduce((a, k) => sums[k] > (sums[a] || -1) ? k : a, order[0]); sums[top] += c.foodRound; }
+    const name = k => { const x = CAT.find(y => y[0] === k) || ['other', null, 'အခြား', 'Other']; return lbl(x[2], x[3]); };
+    const ord = ['veg', 'groc', 'pork', 'gas', 'other'].filter(k => k in sums);
+    food = '<table class="det"><thead><tr class="h1"><th colspan="2">' + lbl('စားစရိတ် အသေးစိတ်', 'FOOD DETAIL') + '</th></tr>'
+      + '<tr class="h2"><th class="t">Item</th><th class="r">Your share</th></tr></thead><tbody>';
+    ord.forEach((k, i) => { food += '<tr class="' + (i % 2 ? 'a' : '') + '"><td>' + name(k) + '</td><td class="r">' + RM(Math.round(sums[k] * 100) / 100) + '</td></tr>'; });
+    food += '<tr class="ft"><td>' + lbl('စားစရိတ် စုစုပေါင်း', 'Food total') + '</td><td class="r">' + RM(c.food) + '</td></tr></tbody></table>';
+  }
+  let pers = '';
+  if(c.persRows && c.persRows.length){
+    pers = '<table class="det"><thead><tr class="h1"><th colspan="3">' + lbl('ကိုယ်ဝယ်တဲ့ပစ္စည်း အသေးစိတ်', 'PERSONAL PURCHASES DETAIL') + '</th></tr>'
+      + '<tr class="h2"><th>Date</th><th class="t">Item</th><th class="r">Amount</th></tr></thead><tbody>';
+    c.persRows.forEach((p, i) => { pers += '<tr class="' + (i % 2 ? 'a' : '') + '"><td class="c">' + E(p.ds) + '</td>'
+      + (p.gift ? '<td>&#127873; ' + E(p.desc) + ' <span class="gift">လက်ဆောင် · free</span></td><td class="r">&mdash;</td>' : '<td>' + E(p.desc) + '</td><td class="r">' + RM(p.amount) + '</td>') + '</tr>'; });
+    pers += '<tr class="ft"><td></td><td>' + lbl('စုစုပေါင်း', 'Total') + '</td><td class="r">' + RM(c.pers) + '</td></tr></tbody></table>';
+  }
+  return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + E(c.title) + '</title><style>'
+    + '*{box-sizing:border-box;margin:0;padding:0}html,body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
+    + 'body{font-family:Arial,Helvetica,"Noto Sans Myanmar","Myanmar Text",Pyidaungsu,sans-serif;font-size:11px;color:' + T + ';padding:16px 20px;max-width:780px;margin:0 auto}'
+    + '.my{font-size:12px;line-height:1.5}.en{font-size:9.5px;opacity:.75;line-height:1.2}'
+    + '.top{background:' + D + ';color:#fff;border-radius:10px 10px 0 0;padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-end}'
+    + '.top .t1{font-size:17px;font-weight:700;letter-spacing:.04em}.top .t2{font-size:10.5px;opacity:.85;margin-top:2px}.top .my{font-size:13px}'
+    + '.who{background:' + L + ';padding:10px 16px;display:flex;justify-content:space-between;font-size:11px}.who b{font-size:13px;color:' + D + '}'
+    + '.big{background:' + M + ';color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-radius:0 0 10px 10px;margin-bottom:12px}'
+    + '.big .my{font-size:15px;font-weight:700}.big .en{font-size:10.5px;opacity:.9}.big .amt{font-size:26px;font-weight:700;letter-spacing:.02em}'
+    + 'table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{padding:5px 10px;vertical-align:middle}'
+    + '.sum{border:1px solid #DCCFEE;border-radius:8px;overflow:hidden}.sum tr{border-bottom:1px solid #EEE6F7}.sum tr:nth-child(even){background:' + A + '}'
+    + '.sum .v{text-align:right;font-size:12px;white-space:nowrap;width:150px}.sum .ind{padding-left:26px}.sum .b td{font-weight:700}'
+    + '.sum .hl{background:' + L + '!important}.sum .hl .v{color:' + D + ';font-size:13px}'
+    + '.sum .tot{background:' + D + '!important;color:#fff}.sum .tot td{font-weight:700}.sum .tot .v{font-size:14px}.sum .tot .en{opacity:.85}'
+    + '.muted{color:#8a7aa3}'
+    + '.det .h1 th{background:' + D + ';color:#fff;text-align:left;padding:7px 10px}.det .h2 th{background:' + M + ';color:#fff;font-size:10px;font-weight:600}'
+    + '.det td{border-bottom:1px solid #EEE6F7}.det .a{background:' + A + '}.det .c{text-align:center;white-space:nowrap}.det .r,.det th.r{text-align:right;white-space:nowrap}.det th.t{text-align:left}'
+    + '.det .sub{font-size:9px;color:#8a7aa3}.det .ft{background:' + L + ';font-weight:700}.gift{color:#1e7a3a;font-weight:700;font-size:10px}'
+    + '.note{font-size:10.5px;color:#5a4a78;background:#FBF8FE;border-left:3px solid #6A3FA0;padding:6px 10px;margin:-4px 0 12px}.note .my{font-size:11px}.note .en{font-size:9.5px}.foot{margin-top:6px;font-size:9px;color:#9a8db0;text-align:center}'
+    + '@page{size:A4;margin:8mm}@media print{body{padding:0}}'
+    + '</style></head><body>'
+    + '<div class="top"><div><div class="t1">SALARY RECEIPT</div><div class="t2">' + E(c.monthLabel) + ' salary · paid in ' + E(c.paidLabel) + '</div></div><div class="my" style="text-align:right">လစာစာရွက်</div></div>'
+    + '<div class="who"><div>' + lbl('အမည်', 'Name') + '<b>' + E(c.name) + '</b></div><div style="text-align:right">' + lbl('လုပ်အားခ', 'Rate') + '<b>' + E(c.rateTxt) + '</b></div></div>'
+    + '<div class="big"><div>' + big + '</div><div class="amt">' + RM(c.payOut) + '</div></div>'
+    + '<table class="sum">' + rows + '</table>'
+    + (c.loan > 0 ? '<div class="note"><b>Note</b> · ' + lbl('ချေးငွေ ကျန် (ဒီလ ဖြတ်ပြီးနောက်): RM ' + Number(c.loanBal || 0).toFixed(2), 'Loan balance after this month: RM ' + Number(c.loanBal || 0).toFixed(2) + ' (not part of this month\'s pay)') + '</div>' : '')
+    + food + pers
+    + '<div class="foot">This receipt is auto-generated. For queries, contact management. · ' + E(c.monthLabel) + ' · ' + E(c.name) + '</div>'
+    + (c.noPrint ? '' : '<script>window.print();window.onafterprint=function(){window.close();}<\/script>')
+    + '</body></html>';
+}
+
 function printReceipt(wid, mk){
   const w = getWorker(wid);
   if(!w){ toast('Worker not found'); return; }
@@ -2300,6 +2384,22 @@ function printReceipt(wid, mk){
     + '<td style="padding:7px 8px;text-align:right">RM' + s.persD.toFixed(2) + '</td></tr>'
     + '</tbody></table>'
     : '';
+
+  if(mk >= SLIP_V2_START){
+    const nx = nextMk(mk), fr = foodPurchases.map(r => ({ ds: r.date ? r.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2') : '', desc: [r.vendor, r.description].filter(Boolean).join(' -- '), total: r.total, cnt: foodIds(r, mk).length || 1, share: foodShare(r, mk) }));
+    const shownF = fr.reduce((t, r) => t + r2(r.share), 0);
+    const payees = s.payees || {1:{b:w.beneficiary}, 2:{b:w.beneficiary2}};
+    const html2 = slipV2Html({ title: slipFileName(w, mo, y), name: w.name, monthLabel: monthLabel, paidLabel: MONTHS[Number(nx.slice(5))-1] + ' ' + nx.slice(0,4), nextLabel: MONTHS[Number(nx.slice(5))-1],
+      rateTxt: 'RM' + Number(s.rate!=null?s.rate:getRateForMonth(w,mk)).toFixed(2) + ((s.rateType||w.rateType)==='monthly'?' / month':' / day'),
+      days: s.totalD, off: absentD, gross: s.gross, food: s.food, pers: s.persD, loan: s.advD, loanBal: advBalance, net: s.net, payable: s.payable,
+      cashList: (s.cashOut||0) > 0 ? cashList : [], bankChg: s.bankChg, fee: bankFee(mk), cash: s.pm==='cash', payOut: s.pm==='cash' ? Number(s.cashPaid||0) : s.toTx,
+      transfers: (s.transfers||[]).length === 2 ? s.transfers.map(t => ({ to: (payees[t.slot]||{}).b || ('Payee ' + t.slot), amt: r2(t.send - bankFee(mk)) })) : [],
+      foodRows: fr, foodRound: fr.length ? r2(calcFoodDeduct(wid, mk) - shownF) : 0,
+      persRows: persItems.map(p => ({ ds: p.date ? p.date.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2') : '', desc: p.description || '', amount: p.amount, gift: !!p.gift })) });
+    const win2 = window.open('', '_blank', 'width=860,height=1200');
+    if(!win2){ toast('⚠ Allow popups to print receipts'); return; }
+    win2.document.write(html2); win2.document.close(); return;
+  }
 
   const html = '<!DOCTYPE html><html><head>'
     + '<meta charset="UTF-8">'
