@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v111</title>
+<title>Salary v112</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 111;
+const APP_VERSION = 112;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2347,14 +2347,14 @@ const myNum = v => String(v).replace(/\d/g, d => '၀၁၂၃၄၅၆၇၈၉
 function waNum(p){ let d = String(p||'').replace(/\D/g, ''); if(!d) return ''; if(d.startsWith('60')) return d; if(d.startsWith('0')) d = d.slice(1); return '60' + d; }
 function isPhoneDev(){ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); }
 function waTextConfirm(mk){ const mo = Number(mk.slice(5)), dueS = CF_DUE || cfDueDefault(), due = dueS.split('-').map(Number);
-  // v111 (Owner 2026-12-11)：老板自己写的版本。截止日 = 今天 → 「今晚 12 点前」；否则写日期
+  // v112: WhatsApp 电脑版预填文字会把 emoji 变乱码，所以讯息里不放 emoji。v111 (Owner 2026-12-11)：老板自己写的版本。截止日 = 今天 → 「今晚 12 点前」；否则写日期
   const by = dueS === TODAY_KL ? 'ဒီည ၁၂ နာရီ' : MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် ည ၁၂ နာရီ';
-  return 'အားလုံး မင်္ဂလာပါ 😊\n' + myNum(mo) + ' လပိုင်း လစာ မထုတ်ခင်၊ စစ်ဆေးရန် ကတ်တွေ အရင် ပို့ပေးမယ်။\n\n'
+  return 'အားလုံး မင်္ဂလာပါ\n' + myNum(mo) + ' လပိုင်း လစာ မထုတ်ခင်၊ စစ်ဆေးရန် ကတ်တွေ အရင် ပို့ပေးမယ်။\n\n'
     + 'အခု လစာကိစ္စကို ကျွန်မ ကိုယ်တိုင် လုပ်နေပါပြီ။\nကိုယ်ဝယ်ထားတဲ့ ပစ္စည်းနဲ့ ချေးငွေကို သေချာ ကြည့်ပေးပါ။\n'
-    + '✅ မှန်ရင် 「OK」 လို့ ပြန်ပို့ပါ။\n❌ မှားရင် ပြောပါ။ ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်း ရေးပါ။\n\n'
+    + '- မှန်ရင် 「OK」 လို့ ပြန်ပို့ပါ။\n- မှားရင် ပြောပါ။ ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်း ရေးပါ။\n\n'
     + by + ' မတိုင်ခင် ပြန်ဖြေပေးပါနော်။'; }
 function waTextSlip(w, mk){ const s = calcWorkerSummary(w, mk), mo = Number(mk.slice(5)), cash = s.pm === 'cash', amt = cash ? Number(s.cashPaid||0) : s.toTx;
-  return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ 😊\n' + (cash ? 'ငွေသား ရမယ့်ငွေ' : 'ရမယ့်ငွေ') + ' RM ' + Number(amt||0).toFixed(2) + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
+  return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ\n' + (cash ? 'ငွေသား ရမယ့်ငွေ' : 'ရမယ့်ငွေ') + ' RM ' + Number(amt||0).toFixed(2) + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
 async function toPng(blob){ if(blob.type === 'image/png') return blob; const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return await new Promise(r => c.toBlob(r, 'image/png')); }
 function waChat(w){ const n = waNum(w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; } window.open('https://wa.me/' + n, '_blank'); }
 // blobP = Promise of the image; onSent runs after it was handed to WhatsApp
