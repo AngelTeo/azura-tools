@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v120</title>
+<title>Salary v121</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 120;
+const APP_VERSION = 121;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2170,7 +2170,7 @@ function calcWorkerSummaryLive(w,mk){
     }
   }
   // v110 (Owner 2026-12-11)：2026 年 11 月薪水起，工人家里收到的钱一律进位到整数，差额老板补（topUp）。
-  // 每一笔：收到 = 进位(这笔 − 手续费)，Merchantrade 要打的 = 收到 + 手续费。现金：进位(实拿)。
+  // 每一笔：收到 = 进位(这笔 − 手续费)。v121：Merchantrade「You Send」打的 = 收到；手续费 Merchantrade 另外加，Total Payable = 收到 + 手续费（= t.send）。现金：进位(实拿)。
   let topUp=0;
   if(mk>=ROUND_START){
     const up=v=>Math.ceil(r2(v)-1e-9);
@@ -4569,7 +4569,7 @@ function rpRender(){
   if(!lock) h += '<div class="ad-lock">' + salName(mk) + ' is not locked. You can see the plan, but lock the month (Check & lock month) before you start sending.</div>';
   h += '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-bottom:6px"><button class="ad-opt" data-act="stars">⭐ Pick who goes first</button><button class="ad-opt" data-act="phone">📱 Saved in phone</button></div>';
   const row = (i, done) => '<div class="rp-it" data-key="' + i.key + '"><span class="rp-ck' + (done ? ' on' : '') + '" data-tick="' + i.key + '">' + (done ? '✓' : '') + '</span><div class="n">' + (i.star ? '<span style="color:#d49a00">⭐ </span>' : '') + esc(i.w.name) + (i.slot === 2 ? ' <small style="display:inline">· payee 2</small>' : '') + (i.rel ? ' <small style="display:inline;color:var(--amb)">· HOLD from ' + i.rel.map(m => MONTHS[Number(m.slice(5))-1].slice(0,3)).join(', ') + '</small>' : '')
-    + (i.over ? '<span class="rp-warn">over RM 5,000</span>' : '') + '<small>to ' + esc(i.ben) + '</small><small>' + esc(i.acc) + (!done && !rpSaved(i) ? ' · <b style="color:var(--amb)">⚠ not in phone</b>' : '') + '</small></div><div class="fd-amt">' + fmtRM(i.send) + '<small style="color:var(--text3)">gets ' + fmtRM(r2(i.send - BANK_CHARGE)) + '</small></div></div>';
+    + (i.over ? '<span class="rp-warn">over RM 5,000</span>' : '') + '<small>to ' + esc(i.ben) + '</small><small>' + esc(i.acc) + (!done && !rpSaved(i) ? ' · <b style="color:var(--amb)">⚠ not in phone</b>' : '') + '</small></div><div class="fd-amt"><small style="color:var(--text3)">You Send</small>' + fmtRM(r2(i.send - BANK_CHARGE)) + '<small style="color:var(--text3)">total ' + fmtRM(i.send) + '</small></div></div>';
   const acCard = (ac, list, d) => { const sentT = d === 0 ? items.filter(i => i.acct === ac && i.sent === today) : [], all = [...sentT, ...list]; if(!all.length) return '';
     const t = sum(all); return '<div class="rp-acc"><div class="rp-h"><b class="' + ac + '">' + ac.toUpperCase() + ' account</b><span>' + fmtRM(t) + ' / RM 5,000 · left ' + fmtRM(r2(REM_MAX - t)) + '</span></div><div class="av-bar" style="margin:0 12px 6px"><i style="width:' + Math.min(100, t / 50) + '%"></i></div>'
       + sentT.map(i => row(i, true)).join('') + list.map(i => row(i, false)).join('') + '</div>'; };
@@ -4587,7 +4587,8 @@ function rpShow(){ document.getElementById('rp-dim').style.display = 'block'; do
 function rpClose(){ document.getElementById('rp-dim').style.display = 'none'; document.getElementById('rp-sheet').style.display = 'none'; RP = null; rpRender(); }
 function rpOne(key){ const mk = monthKey(), i = rpItems(mk).find(x => x.key === key); if(!i) return; const lock = isLocked(mk); RP = {mode:'one', key};
   let h = '<div class="ad-grab"></div><h3>' + esc(i.w.name) + '</h3><p>' + i.acct.toUpperCase() + ' account · to ' + esc(i.ben) + ' · ' + esc(i.acc) + '</p>'
-    + '<div class="sm-ln"><span>Send</span><span>' + fmtRM(i.send) + '</span></div><div class="sm-ln m"><span>Bank fee (he pays)</span><span>− ' + fmtRM(BANK_CHARGE) + '</span></div><div class="sm-ln t"><span>' + esc(i.ben) + ' gets</span><span>' + fmtRM(r2(i.send - BANK_CHARGE)) + '</span></div>'
+    + '<div class="sm-ln t"><span>Type in Merchantrade «You Send»</span><span>' + fmtRM(r2(i.send - BANK_CHARGE)) + '</span></div><p style="margin:2px 0 6px">' + esc(i.ben) + ' gets this full amount.</p>'
+    + '<div class="sm-ln m"><span>Service fee (Merchantrade adds it · already taken from his salary)</span><span>+ ' + fmtRM(BANK_CHARGE) + '</span></div><div class="sm-ln"><span>Total payable (check the red bar)</span><span>' + fmtRM(i.send) + '</span></div>'
     + (i.sent ? '<div class="ad-lock" style="margin-top:8px;background:var(--grnl);color:var(--grn)">Sent on ' + fmtDay(i.sent) + '</div>' : '')
     + '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-top:10px">'
     + (i.sent ? '<button class="ad-opt" data-act="unsend">Undo sent</button>' : '<button class="ad-opt' + (i.star ? ' on' : '') + '" data-act="star">' + (i.star ? '⭐ Goes first' : '☆ Make it go first') + '</button>'
