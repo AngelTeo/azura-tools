@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v105</title>
+<title>Salary v107</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -611,10 +611,14 @@ const ATT_LABELS = {'':{lbl:'·',cls:'st-empty'},'hx':{lbl:'H',cls:'st-hx'},'ad'
 const ATT_VALUES = {'':{'hx':0,'ad':0},'hx':{'hx':1,'ad':0},'ad':{'hx':0,'ad':1},'both':{'hx':0.5,'ad':0.5},'hx_half':{'hx':0.5,'ad':0},'ad_half':{'hx':0,'ad':0.5},'split':{'hx':0.5,'ad':0.5},'off':{'hx':0,'ad':0}};
 // 8 月（含）以前照 v56 已发的薪水：Both = 1 天 HX + 1 天 AD；9 月起 Both = 各半天（共 1 天）
 function attV(v, mk){ return (v === 'both' && mk && mk < NEW_SYS_START) ? {hx:1, ad:1} : (ATT_VALUES[v] || {hx:0, ad:0}); }
-const BANK_CHARGE = 11;
+// v107 (Owner 2026-12-11)：寄 KPay 回缅甸，每笔手续费 RM6。2026 年 11 月薪水起用 RM6；10 月（含）以前照旧 RM11。
+const FEE6_START = '2026-11';
+function bankFee(mk){ return (mk && mk < FEE6_START) ? 11 : 6; }
+// BANK_CHARGE = 现在选的月份的手续费（画面、汇款单用）；算薪水时一律用 bankFee(mk)
+Object.defineProperty(window, 'BANK_CHARGE', { get(){ try{ return bankFee(monthKey()); }catch(e){ return 6; } } });
 const FEE_RULE_START = '2026-09';
 function calcRecordCharges(r){
-  // RM11 per TRANSACTION (record), regardless of how many workers share it
+  // one fee per TRANSACTION (record), regardless of how many workers share it
   if(typeof r.charges === "number") return BANK_CHARGE;
   return BANK_CHARGE;
 }
@@ -648,7 +652,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 106;
+const APP_VERSION = 107;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2130,18 +2134,19 @@ function calcWorkerSummaryLive(w,mk){
   const payable=r2(net-cashOut);
   // 9 月起：现金付的人、没钱可转的人，不收银行手续费，也不算转账（9 月以前照 v56）
   const pm=getPayMethod(w.id,mk);
-  let bankChg=BANK_CHARGE, toTx=Math.max(0,payable-bankChg), cashPaid=0;
+  const FEE=bankFee(mk);
+  let bankChg=FEE, toTx=Math.max(0,payable-bankChg), cashPaid=0;
   if(mk>=FEE_RULE_START){
     if(pm==='cash'){bankChg=0;toTx=0;cashPaid=Math.max(0,payable);}
-    else if(payable<=BANK_CHARGE){bankChg=0;toTx=Math.max(0,payable);}
+    else if(payable<=FEE){bankChg=0;toTx=Math.max(0,payable);}
   }
-  // 要寄几笔：拆两个收款人 = 两笔，各扣 RM 11（工人自己出）
+  // 要寄几笔：拆两个收款人 = 两笔，各扣一笔手续费（工人自己出）
   const slot=payeeSlot(w.id,mk), px=((S.payeeX||{})[mk]||{})[w.id]||{}, sp=r2(Number(px.split)||0);
   let transfers=null;
   if(mk>=FEE_RULE_START){
     transfers=[];
-    if(pm==='transfer' && payable>BANK_CHARGE){
-      if(slot===3 && w.bankAccount2 && sp>BANK_CHARGE && payable-sp>BANK_CHARGE){ bankChg=2*BANK_CHARGE; toTx=r2(payable-bankChg); transfers=[{slot:1,send:sp},{slot:2,send:r2(payable-sp)}]; }
+    if(pm==='transfer' && payable>FEE){
+      if(slot===3 && w.bankAccount2 && sp>FEE && payable-sp>FEE){ bankChg=2*FEE; toTx=r2(payable-bankChg); transfers=[{slot:1,send:sp},{slot:2,send:r2(payable-sp)}]; }
       else transfers=[{slot:slot===2&&w.bankAccount2?2:1,send:payable}];
     }
   }
@@ -2357,7 +2362,7 @@ function printReceipt(wid, mk){
         + '<tr class="star1"><td style="text-align:center">★</td><td style="text-align:right">BALANCE AFTER CASH OUT</td><td style="text-align:right">RM ' + Number(s.payable).toFixed(2) + '</td></tr>' : '')
     + '<tr class="star2"><td style="text-align:center">★</td><td style="text-align:right">BANK CHARGES</td><td style="text-align:right">' + (s.bankChg?'RM '+s.bankChg.toFixed(2):'--') + '</td></tr>'
     + (s.net < 0 ? '<tr class="row-alt"><td></td><td style="text-align:right">Minus pay → loan, taken from ' + MONTHS[Number(nextMk(mk).slice(5))-1] + ' salary</td><td style="text-align:right">RM ' + (-s.net).toFixed(2) + '</td></tr>' : '')
-    + ((s.transfers||[]).length === 2 ? s.transfers.map(t => '<tr class="row-alt"><td></td><td style="text-align:right">Transfer to ' + esc(((s.payees||{1:{b:w.beneficiary},2:{b:w.beneficiary2}})[t.slot]||{}).b || ('Payee ' + t.slot)) + ' (bank fee RM 11)</td><td style="text-align:right">RM ' + (t.send - BANK_CHARGE).toFixed(2) + '</td></tr>').join('') : '')
+    + ((s.transfers||[]).length === 2 ? s.transfers.map(t => '<tr class="row-alt"><td></td><td style="text-align:right">Transfer to ' + esc(((s.payees||{1:{b:w.beneficiary},2:{b:w.beneficiary2}})[t.slot]||{}).b || ('Payee ' + t.slot)) + ' (bank fee RM ' + bankFee(mk) + ')</td><td style="text-align:right">RM ' + (t.send - bankFee(mk)).toFixed(2) + '</td></tr>').join('') : '')
     + '<tr class="star3"><td style="text-align:center;font-size:13px">★</td><td style="text-align:right;font-size:12px;font-weight:700">' + (s.pm==='cash' ? 'PAID IN CASH' : 'AMOUNT TO TRANSFER') + '</td><td style="text-align:right;font-size:13px;font-weight:700">RM ' + (s.pm==='cash' ? Number(s.cashPaid||0) : s.toTx).toFixed(2) + '</td></tr>'
     + '</table>'
 
@@ -2593,7 +2598,7 @@ function renderRemList(records,m,y){
         <td></td>
         <td colspan="5" style="padding:4px 12px 5px 18px;font-size:10px;color:var(--text3);">
           Total salaries: <strong style="color:var(--grn);">${fmtRM(totalSal)}</strong>${footNote}
-          &nbsp;&nbsp;·&nbsp;&nbsp; Bank charges: <strong style="color:var(--amb);">+RM11 (1 transaction)</strong>
+          &nbsp;&nbsp;·&nbsp;&nbsp; Bank charges: <strong style="color:var(--amb);">+RM${BANK_CHARGE} (1 transaction)</strong>
         </td>
         <td class="num" style="font-size:10px;color:var(--text3);">${fmtRM(r.transfer)}</td>
         <td class="num" style="font-weight:700;color:var(--acc);">${fmtRM(r.transfer+charges)}</td>
@@ -2855,7 +2860,7 @@ function remConfirmAdd(m,y){
       salary+=calcWorkerSummary(match,mk).toTx;
     }
   });
-  var charges=BANK_CHARGE; // RM11 per transaction regardless of worker count
+  var charges=BANK_CHARGE; // one fee per transaction regardless of worker count
   REM.records.push({id:genId('r'),month:m,year:y,workers,beneficiary:bene,accountNo:acct,
     beneficiaryFix:beneficiaryFix,accountNoFix:accountNoFix,
     salary:salary,charges:charges,
@@ -3972,7 +3977,7 @@ document.getElementById('sm-sheet').addEventListener('click', e => {
     renderSummary(); return smWorker(wid); }
   if(b.dataset.from){ setPayeeX(wid, mk, {from: b.dataset.from}); toast('Send from ' + b.dataset.from.toUpperCase() + ' account'); renderSummary(); return smWorker(wid); }
   if(a === 'savesplit'){ const v = r2(parseFloat(document.getElementById('sm-split').value)), pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0);
-    if(!(v > BANK_CHARGE) || !(pay - v > BANK_CHARGE)){ toast('Each part must be more than RM 11 (between RM 11.01 and ' + fmtRM(r2(pay - 11.01)) + ')', 3500); return; }
+    if(!(v > BANK_CHARGE) || !(pay - v > BANK_CHARGE)){ toast('Each part must be more than RM ' + BANK_CHARGE + ' (between RM ' + (BANK_CHARGE + 0.01).toFixed(2) + ' and ' + fmtRM(r2(pay - BANK_CHARGE - 0.01)) + ')', 3500); return; }
     setPayeeX(wid, mk, {split: v}); toast('Saved'); renderSummary(); return smWorker(wid); }
   if(a === 'cashout'){ smClose(); return openCashOut(wid, mk); }
   if(a === 'receipt') return printReceipt(wid, mk);
@@ -4199,7 +4204,7 @@ function holdMoveForm(kind, wid, m){
   if(kind === 'rel') h += '<div class="ad-lbl">Send it with which month\'s salary?</div><input class="fd-in" type="month" id="hf-month" value="' + def + '" min="' + nextMk(m) + '" style="padding:8px"><p style="margin-top:4px">e.g. pick Oct 2026 = sent together with Oct 2026 salary, in Nov 2026.</p>'
     + '<div class="ad-lbl">How</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)">' + [['transfer','Bank'],['cash','Cash']].map(o => '<button class="ad-opt' + (HF.how === o[0] ? ' on' : '') + '" data-hact="how" data-how="' + o[0] + '">' + o[1] + '</button>').join('') + '</div>'
     + (HF.how === 'transfer' && !(x.w.bankAccount && x.w.beneficiary) ? '<div class="ad-lock" style="margin-top:8px">No bank account. Add it in Workers, or pick Cash.</div>' : '')
-    + '<p style="margin-top:6px">' + (HF.how === 'transfer' ? 'It shows in that month\'s Remittance as its own transfer. Bank fee RM 11 is taken from it.' : 'Pay him the cash yourself; it is only recorded here.') + '</p>';
+    + '<p style="margin-top:6px">' + (HF.how === 'transfer' ? 'It shows in that month\'s Remittance as its own transfer. Bank fee RM ' + BANK_CHARGE + ' is taken from it.' : 'Pay him the cash yourself; it is only recorded here.') + '</p>';
   else h += '<p style="margin-top:6px">This amount will not be paid. It stays in the history.</p>';
   h += '<div class="ad-lbl">Why? *</div><input class="fd-in" id="hf-note" placeholder="' + (kind === 'rel' ? 'e.g. He came back to collect' : 'e.g. Ran away, never came back') + '"><div class="fd-err" id="hf-err"></div>'
     + '<button class="fd-save" data-hact="savemove">' + (kind === 'rel' ? 'Release' : 'Don\'t pay') + '</button><button class="ad-cancel" data-hact="list">Back</button>';
@@ -4233,7 +4238,7 @@ function holdAct(b){
     const L = (S.holds ??= {})[HF.wid] ??= [];
     if(HF.act === 'rel'){ const pm = (document.getElementById('hf-month').value || '').slice(0,7);
       if(!/^\d{4}-\d{2}$/.test(pm) || pm <= HF.m) return err('Pick a month after ' + mName(HF.m) + '.');
-      if(HF.how === 'transfer' && amt <= BANK_CHARGE) return err('By bank it must be more than RM 11. Pick Cash for small amounts.');
+      if(HF.how === 'transfer' && amt <= BANK_CHARGE) return err('By bank it must be more than RM ' + BANK_CHARGE + '. Pick Cash for small amounts.');
       if(HF.how === 'transfer' && !(x.w.bankAccount && x.w.beneficiary)) return err('No bank account. Add it in Workers, or pick Cash.');
       L.push({id:uid(), from:HF.m, kind:'RELEASE', amount:amt, payMonth:pm, how:HF.how, note:r, by:MY_NAME, at:TODAY_KL}); toast('Released ' + fmtRM(amt) + ' with ' + salName(pm)); }
     else { L.push({id:uid(), from:HF.m, kind:'WRITE_OFF', amount:amt, payMonth:'', how:'', note:r, by:MY_NAME, at:TODAY_KL}); toast('Marked not paid: ' + fmtRM(amt)); }
