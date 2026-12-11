@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v110</title>
+<title>Salary v111</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 110;
+const APP_VERSION = 111;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2346,9 +2346,13 @@ const MY_MON = ['ဇန်နဝါရီ','ဖေဖော်ဝါရီ','မ
 const myNum = v => String(v).replace(/\d/g, d => '၀၁၂၃၄၅၆၇၈၉'[d]);
 function waNum(p){ let d = String(p||'').replace(/\D/g, ''); if(!d) return ''; if(d.startsWith('60')) return d; if(d.startsWith('0')) d = d.slice(1); return '60' + d; }
 function isPhoneDev(){ return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent || ''); }
-function waTextConfirm(mk){ const mo = Number(mk.slice(5)), due = (CF_DUE || cfDueDefault()).split('-').map(Number);
-  return 'မင်္ဂလာပါ ညီလေး 😊\n' + MY_MON[mo-1] + 'လ လစာ မထုတ်ခင် စစ်ဖို့ ကတ်ပါ။\nကိုယ်ဝယ်ထားတဲ့ ပစ္စည်းနဲ့ ချေးငွေ သေချာ စစ်ကြည့်ပေးပါ။\n✅ မှန်ရင် “OK” ပြန်ပို့ပေးပါ။\n❌ မှားရင် ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်းလင်းလင်း ရေးပို့ပေးပါ။\n'
-    + MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် မတိုင်ခင် ပြန်ဖြေပေးပါနော်။ 💰😄'; }
+function waTextConfirm(mk){ const mo = Number(mk.slice(5)), dueS = CF_DUE || cfDueDefault(), due = dueS.split('-').map(Number);
+  // v111 (Owner 2026-12-11)：老板自己写的版本。截止日 = 今天 → 「今晚 12 点前」；否则写日期
+  const by = dueS === TODAY_KL ? 'ဒီည ၁၂ နာရီ' : MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် ည ၁၂ နာရီ';
+  return 'အားလုံး မင်္ဂလာပါ 😊\n' + myNum(mo) + ' လပိုင်း လစာ မထုတ်ခင်၊ စစ်ဆေးရန် ကတ်တွေ အရင် ပို့ပေးမယ်။\n\n'
+    + 'အခု လစာကိစ္စကို ကျွန်မ ကိုယ်တိုင် လုပ်နေပါပြီ။\nကိုယ်ဝယ်ထားတဲ့ ပစ္စည်းနဲ့ ချေးငွေကို သေချာ ကြည့်ပေးပါ။\n'
+    + '✅ မှန်ရင် 「OK」 လို့ ပြန်ပို့ပါ။\n❌ မှားရင် ပြောပါ။ ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်း ရေးပါ။\n\n'
+    + by + ' မတိုင်ခင် ပြန်ဖြေပေးပါနော်။'; }
 function waTextSlip(w, mk){ const s = calcWorkerSummary(w, mk), mo = Number(mk.slice(5)), cash = s.pm === 'cash', amt = cash ? Number(s.cashPaid||0) : s.toTx;
   return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ 😊\n' + (cash ? 'ငွေသား ရမယ့်ငွေ' : 'ရမယ့်ငွေ') + ' RM ' + Number(amt||0).toFixed(2) + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
 async function toPng(blob){ if(blob.type === 'image/png') return blob; const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return await new Promise(r => c.toBlob(r, 'image/png')); }
@@ -4270,7 +4274,7 @@ function renderConfirm(){
   const active = all.filter(w => !cfLeft(w)), left = all.filter(cfLeft);
   const cnt = {NONE:0, SENT:0, OK:0, ISSUE:0};
   active.forEach(w => { if(cfEmpty(cfData(w, mk))) cnt.OK++; else cnt[(cfState(w.id, mk)||{}).st || 'NONE']++; });
-  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Send each worker his own card before making payslips. He replies <b>OK</b> if everything is right, or writes which day and which item is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
+  let h = '<p style="font-size:12px;color:var(--text3);margin:0 0 10px">Tap the card picture or the name to see the card and send it by 💬 WhatsApp. Send each worker his own card before making payslips. He replies <b>OK</b> if everything is right, or writes which day and which item is wrong. Mark his answer here. Food is not on the card (everyone shares it the same way). Workers with nothing to deduct count as confirmed. Workers who already left are at the bottom and not counted.</p>'
     + '<div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px"><label style="font-size:12px">Reply by <input type="date" id="cf-due" value="' + CF_DUE + '" style="padding:5px 8px;border:1px solid var(--border);border-radius:6px"></label>'
     + '<button class="btn" data-cf="all">⬇ Save all cards</button></div>'
     + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
@@ -4278,12 +4282,11 @@ function renderConfirm(){
     + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && active.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '');
   const row = (w, gone) => {
     const d = cfData(w, mk), s = cfState(w.id, mk), lb = s && CF_LBL[s.st], empty = cfEmpty(d);
-    let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" style="flex:1">' + esc(w.name)
+    let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" data-cf="card" data-w="' + w.id + '" style="flex:1;cursor:pointer">' + esc(w.name)
       + '<small>Items ' + fmtRM(d.total) + ' (' + d.items.length + ')' + (d.loan ? ' · Loan this month ' + fmtRM(d.loan.thisMonth) : '') + '</small>'
       + (gone ? '<small>Left ' + fmtDay(w.stopDate) + ' · not counted</small>' : empty ? '<small style="color:var(--green, #2e7d32)">Nothing to deduct · no card needed</small>' : '')
       + (s && !gone && !empty ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
-      + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end"><button class="ad-opt" data-cf="card" data-w="' + w.id + '">Card</button>'
-      + (!gone && !empty ? '<button class="ad-opt" style="color:#1e7a3a" data-cf="wa" data-w="' + w.id + '">💬 WhatsApp</button>' : '')
+      + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
       + (CAN_EDIT && !gone && !empty ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '">✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '">Problem</button>' : '')
       + '</div></div>';
     return r;
