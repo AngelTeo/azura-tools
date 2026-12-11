@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v112</title>
+<title>Salary v113</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 112;
+const APP_VERSION = 113;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2351,6 +2351,12 @@ function waTextConfirm(mk){ const mo = Number(mk.slice(5)), dueS = CF_DUE || cfD
   const by = dueS === TODAY_KL ? 'ဒီည ၁၂ နာရီ' : MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် ည ၁၂ နာရီ';
   return 'အားလုံး မင်္ဂလာပါ\n' + myNum(mo) + ' လပိုင်း လစာ မထုတ်ခင်၊ စစ်ဆေးရန် ကတ်တွေ အရင် ပို့ပေးမယ်။\n\n'
     + 'အခု လစာကိစ္စကို ကျွန်မ ကိုယ်တိုင် လုပ်နေပါပြီ။\nကိုယ်ဝယ်ထားတဲ့ ပစ္စည်းနဲ့ ချေးငွေကို သေချာ ကြည့်ပေးပါ။\n'
+    + '- မှန်ရင် 「OK」 လို့ ပြန်ပို့ပါ။\n- မှားရင် ပြောပါ။ ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်း ရေးပါ။\n\n'
+    + by + ' မတိုင်ခင် ပြန်ဖြေပေးပါနော်။'; }
+function waTextNew(mk){ const mo = Number(mk.slice(5)), pay = nextMk(mk), dueS = CF_DUE || cfDueDefault(), due = dueS.split('-').map(Number);
+  const by = dueS === TODAY_KL ? 'ဒီည ၁၂ နာရီ' : MY_MON[due[1]-1] + ' ' + myNum(due[2]) + ' ရက် ည ၁၂ နာရီ';
+  return 'မင်္ဂလာပါ\nအလုပ် စဝင်တာ မကြာသေးလို့ လစာ မရသေးဘူးနော်။\nယူထားတဲ့ ပစ္စည်းတွေ ဒီကတ်ထဲမှာ ရှိတယ်။\n'
+    + 'ဒါတွေကို ' + myNum(mo) + ' လပိုင်း လစာထဲက ဖြတ်မယ်။ (' + MY_MON[Number(pay.slice(5))-1] + 'လမှာ လစာထုတ်မယ်)\n\n'
     + '- မှန်ရင် 「OK」 လို့ ပြန်ပို့ပါ။\n- မှားရင် ပြောပါ။ ဘယ်ရက်၊ ဘာပစ္စည်း မှားတယ်ဆိုတာ ရှင်းရှင်း ရေးပါ။\n\n'
     + by + ' မတိုင်ခင် ပြန်ဖြေပေးပါနော်။'; }
 function waTextSlip(w, mk){ const s = calcWorkerSummary(w, mk), mo = Number(mk.slice(5)), cash = s.pm === 'cash', amt = cash ? Number(s.cashPaid||0) : s.toTx;
@@ -4254,9 +4260,9 @@ function cfImg(url){ return CF_IMG[url] ??= new Promise(res => { const im = new 
 async function cfThumbs(mk){
   for(const im of [...document.querySelectorAll('img.cf-th')]){
     if(monthKey() !== mk || !im.isConnected) return;
-    const w = getWorker(im.dataset.w); if(!w) continue;
-    const key = mk + '|' + w.id + '|' + CF_DUE + '|' + JSON.stringify(cfData(w, mk));
-    if(!CF_THUMB[key]){ const b = await cfBlob(w, mk); CF_THUMB[key] = URL.createObjectURL(b); }
+    const w = getWorker(im.dataset.w); if(!w) continue; const m = im.dataset.m || mk;
+    const key = m + '|' + w.id + '|' + CF_DUE + '|' + JSON.stringify(cfData(w, m));
+    if(!CF_THUMB[key]){ const b = await cfBlob(w, m); CF_THUMB[key] = URL.createObjectURL(b); }
     im.src = CF_THUMB[key]; im.style.visibility = 'visible';
   }
 }
@@ -4280,19 +4286,23 @@ function renderConfirm(){
     + '<div class="sm-top" style="grid-template-columns:repeat(4,1fr);display:grid;gap:6px">'
     + [['Not sent', cnt.NONE], ['Sent, no reply', cnt.SENT], ['Confirmed', cnt.OK], ['Problem', cnt.ISSUE]].map(x => '<div style="text-align:center"><div class="l">' + x[0] + '</div><div class="b">' + x[1] + '</div></div>').join('') + '</div>'
     + (cnt.NONE + cnt.SENT + cnt.ISSUE === 0 && active.length ? '<div class="ad-lock" style="background:#e8f5e9;color:#2e7d32;margin:8px 0">Everyone confirmed. You can make the payslips.</div>' : '');
-  const row = (w, gone) => {
-    const d = cfData(w, mk), s = cfState(w.id, mk), lb = s && CF_LBL[s.st], empty = cfEmpty(d);
-    let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '" alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" data-cf="card" data-w="' + w.id + '" style="flex:1;cursor:pointer">' + esc(w.name)
+  const row = (w, gone, rm) => { rm = rm || mk;
+    const d = cfData(w, rm), s = cfState(w.id, rm), lb = s && CF_LBL[s.st], empty = cfEmpty(d), dm = ' data-m="' + rm + '"';
+    let r = '<div class="ad-row" style="cursor:default;align-items:flex-start;gap:10px' + (gone ? ';opacity:.5' : '') + '"><img class="cf-th" data-cf="card" data-w="' + w.id + '"' + dm + ' alt="" style="width:56px;height:72px;object-fit:cover;object-position:top;border:1px solid var(--border);border-radius:6px;cursor:pointer;flex:none;visibility:hidden;background:#f4f1ea"><div class="n" data-cf="card" data-w="' + w.id + '"' + dm + ' style="flex:1;cursor:pointer">' + esc(w.name)
       + '<small>Items ' + fmtRM(d.total) + ' (' + d.items.length + ')' + (d.loan ? ' · Loan this month ' + fmtRM(d.loan.thisMonth) : '') + '</small>'
       + (gone ? '<small>Left ' + fmtDay(w.stopDate) + ' · not counted</small>' : empty ? '<small style="color:var(--green, #2e7d32)">Nothing to deduct · no card needed</small>' : '')
       + (s && !gone && !empty ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
       + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
-      + (CAN_EDIT && !gone && !empty ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '">✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '">Problem</button>' : '')
+      + (CAN_EDIT && !gone && !empty ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '"' + dm + '>✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '"' + dm + '>Problem</button>' : '')
       + '</div></div>';
     return r;
   };
   const toSend = active.filter(w => !cfEmpty(cfData(w, mk))), nothing = active.filter(w => cfEmpty(cfData(w, mk)));
   h += '<div class="ad-list">' + toSend.map(w => row(w, false)).join('') + nothing.map(w => row(w, false)).join('') + '</div>';
+  // v113 (Owner 2026-12-11)：这个月还没有工资、但已经买了东西的新人（东西记在下个月），也放在这里发卡，讯息不一样
+  const nx = nextMk(mk), inM = new Set(all.map(w => w.id));
+  const fresh = workersInMonth(nx).filter(w => !inM.has(w.id) && !cfLeft(w) && !cfEmpty(cfData(w, nx))).sort((a, b) => (a.name||'').localeCompare(b.name||''));
+  if(fresh.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:#6A3FA0">New workers · no salary yet (' + fresh.length + ') · their items go to ' + mShort(nx) + ' salary · not counted above</div><div class="ad-list">' + fresh.map(w => row(w, false, nx)).join('') + '</div>';
   if(left.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text3)">Already left (' + left.length + ') · not counted</div><div class="ad-list">' + left.map(w => row(w, true)).join('') + '</div>';
   el.innerHTML = h;
   cfThumbs(mk);
@@ -4300,11 +4310,11 @@ function renderConfirm(){
 document.addEventListener('change', e => { if(e.target && e.target.id === 'cf-due') CF_DUE = e.target.value; });
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-cf]'); if(!b) return;
-  const a = b.dataset.cf, mk = monthKey(), wid = b.dataset.w;
-  if(a === 'card') return cfOpen(wid);
+  const a = b.dataset.cf, mk = b.dataset.m || monthKey(), wid = b.dataset.w;
+  if(a === 'card') return cfOpen(wid, mk);
   if(a === 'all') return cfSaveAll();
   if(a === 'wa'){ const w = getWorker(wid);
-    return waSend(w, cfBlob(w, mk), cfFileName(w, mk), waTextConfirm(mk), () => { if(CAN_EDIT && !['OK','ISSUE'].includes((cfState(wid, mk)||{}).st)) cfSet(wid, mk, {st:'SENT', sent:TODAY_KL}); if(isPhoneDev()) closeModal(); renderConfirm(); }); }
+    return waSend(w, cfBlob(w, mk), cfFileName(w, mk), mk === monthKey() ? waTextConfirm(mk) : waTextNew(mk), () => { if(CAN_EDIT && !['OK','ISSUE'].includes((cfState(wid, mk)||{}).st)) cfSet(wid, mk, {st:'SENT', sent:TODAY_KL}); if(isPhoneDev()) closeModal(); renderConfirm(); }); }
   if(!CAN_EDIT) return;
   if(a === 'ok'){ cfSet(wid, mk, {st:'OK', note:''}); toast(getWorker(wid).name + ': confirmed'); return renderConfirm(); }
   if(a === 'issue'){ const cur = (cfState(wid, mk)||{}).note || ''; const n = prompt('What does ' + getWorker(wid).name + ' say is wrong?', cur); if(n === null) return; if(!n.trim()) return toast('Write what is wrong'); cfSet(wid, mk, {st:'ISSUE', note:n.trim()}); return renderConfirm(); }
@@ -4316,12 +4326,12 @@ document.addEventListener('click', async e => {
 });
 function cfFileName(w, mk){ return (w.name||'worker').replace(/[^A-Za-z0-9 ]/g,'').trim().replace(/\s+/g,'_') + '_' + mk + '_confirm.jpg'; }
 function cfDownload(blob, name){ const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); }
-async function cfOpen(wid){
-  const w = getWorker(wid), mk = monthKey(), blob = await cfBlob(w, mk), url = URL.createObjectURL(blob);
+async function cfOpen(wid, m){
+  const w = getWorker(wid), mk = m || monthKey(), blob = await cfBlob(w, mk), url = URL.createObjectURL(blob), dm = ' data-m="' + mk + '"';
   document.getElementById('modal-title').textContent = w.name + ' · ' + mShort(mk);
   document.getElementById('modal-body').innerHTML = '<img src="' + url + '" style="width:100%;max-width:420px;display:block;margin:0 auto;border:1px solid var(--border);border-radius:8px">';
-  document.getElementById('modal-footer').innerHTML = '<button class="btn" onclick="closeModal()">Close</button><button class="btn" data-cf="save" data-w="' + wid + '">⬇ Save</button>'
-    + '<button class="btn btn-pri" data-cf="wa" data-w="' + wid + '">💬 WhatsApp</button>';
+  document.getElementById('modal-footer').innerHTML = '<button class="btn" onclick="closeModal()">Close</button><button class="btn" data-cf="save" data-w="' + wid + '"' + dm + '>⬇ Save</button>'
+    + '<button class="btn btn-pri" data-cf="wa" data-w="' + wid + '"' + dm + '>💬 WhatsApp</button>';
   document.getElementById('modal-overlay').classList.add('on');
 }
 async function cfSaveAll(){
