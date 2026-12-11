@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v114</title>
+<title>Salary v115</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 114;
+const APP_VERSION = 115;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4300,7 +4300,7 @@ function renderConfirm(){
       + (gone ? '<small>Left ' + fmtDay(w.stopDate) + ' · not counted</small>' : empty ? '<small style="color:var(--green, #2e7d32)">Nothing to deduct · no card needed</small>' : '')
       + (s && !gone && !empty ? '<small style="color:' + lb[1] + '">' + lb[0] + (s.sent ? ' · sent ' + fmtDay(s.sent) : '') + (s.note ? ' · ' + esc(s.note) : '') + ' · ' + esc(s.by||'') + '</small>' : '') + '</div>'
       + '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">'
-      + (CAN_EDIT && !gone && !empty ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '"' + dm + '>✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '"' + dm + '>Problem</button>' : '')
+      + (CAN_EDIT && !gone && !empty && rm === mk ? '<button class="ad-opt' + (s && s.st === 'OK' ? ' on' : '') + '" data-cf="ok" data-w="' + w.id + '"' + dm + '>✓ OK</button><button class="ad-opt' + (s && s.st === 'ISSUE' ? ' on' : '') + '" style="color:var(--red)" data-cf="issue" data-w="' + w.id + '"' + dm + '>Problem</button>' : '')
       + '</div></div>';
     return r;
   };
@@ -4308,6 +4308,7 @@ function renderConfirm(){
   h += '<div class="ad-list">' + toSend.map(w => row(w, false)).join('') + nothing.map(w => row(w, false)).join('') + '</div>';
   // v113 (Owner 2026-12-11)：这个月还没有工资、但已经买了东西的新人（东西记在下个月），也放在这里发卡，讯息不一样
   const nx = nextMk(mk), inM = new Set(all.map(w => w.id));
+  // v115 (Owner 2026-12-11)：新人这个月不用回答 → 不放 OK / Problem（到他那个月的页面再确认）
   const fresh = workersInMonth(nx).filter(w => !inM.has(w.id) && !cfLeft(w) && fOk(w, nx) && !cfEmpty(cfData(w, nx))).sort((a, b) => (a.name||'').localeCompare(b.name||''));
   if(fresh.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:#6A3FA0">New workers · no salary yet (' + fresh.length + ') · their items go to ' + mShort(nx) + ' salary · not counted above</div><div class="ad-list">' + fresh.map(w => row(w, false, nx)).join('') + '</div>';
   if(left.length) h += '<div style="margin:14px 0 6px;font-size:12px;font-weight:600;color:var(--text3)">Already left (' + left.length + ') · not counted</div><div class="ad-list">' + left.map(w => row(w, true)).join('') + '</div>';
