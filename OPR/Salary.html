@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v117</title>
+<title>Salary v118</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 117;
+const APP_VERSION = 118;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -729,7 +729,7 @@ async function loadData(){
     const farm = !comp ? 'hx' : comp.company_id ? (CO_CODE[comp.company_id]==='AD' ? 'ad' : 'hx') : 'both';
     return { id:w.id, no:w.worker_no, name:w.name, title:w.title||'',
       rateType: last && last.rate_type==='MONTHLY' ? 'monthly' : 'daily', rate: last ? Number(last.rate) : 0,
-      rateHistory: rates.map(r => ({from:r.effective_from, rate:Number(r.rate)})),
+      rateHistory: rates.map(r => ({from:r.effective_from, rate:Number(r.rate), type:r.rate_type==='MONTHLY'?'monthly':'daily'})),
       farm, phone:w.phone||'', bankAccount: pay ? pay.account_no : '', beneficiary: pay ? pay.beneficiary_name : '', bankAccount2: pay2 ? pay2.account_no : '', beneficiary2: pay2 ? pay2.beneficiary_name : '',
       passport: pas ? pas.passport_no : '', joinDate:w.join_date||'', stopDate:w.stop_date||'',
       stopReason:w.stop_reason||'', stopNotes:w.stop_note||notes[w.id]||'', status: w.stop_date ? 'stopped' : 'active', sharesFood: w.shares_food !== false, costCo: w.cost_co || '' };
@@ -1187,7 +1187,7 @@ function renderWorkers(){
         ${stoppedThisMonth?`<br><span style="font-size:10px;color:var(--red);font-family:'IBM Plex Mono',monospace;">${w.stopDate}</span>`:''}
         ${stoppedThisMonth&&w.stopReason?`<span class="badge-reason-${w.stopReason}" style="display:inline-block;margin-top:2px;">${reasonLabel(w.stopReason)}</span>`:''}
       </td>
-      <td>${w.rateType==='monthly'?'<span style="color:var(--text3);font-size:10px;">Monthly</span> ':'<span style="color:var(--text3);font-size:10px;">Daily</span> '}<strong style="font-family:'IBM Plex Mono',monospace;">${fmtRM(getRateForMonth(w,monthKey()))}</strong>${getRateForMonth(w,monthKey())!==w.rate?'<span style="font-size:9px;color:var(--amb);margin-left:3px;">★</span>':''}</td>
+      <td>${rateTypeFor(w,monthKey())==='monthly'?'<span style="color:var(--text3);font-size:10px;">Monthly</span> ':'<span style="color:var(--text3);font-size:10px;">Daily</span> '}<strong style="font-family:'IBM Plex Mono',monospace;">${fmtRM(getRateForMonth(w,monthKey()))}</strong>${getRateForMonth(w,monthKey())!==w.rate?'<span style="font-size:9px;color:var(--amb);margin-left:3px;">★</span>':''}</td>
       <td><span class="badge badge-${w.farm||'hx'}">${(w.farm||'HX').toUpperCase()}</span></td>
       <td class="m-hide" style="font-family:'IBM Plex Mono',monospace;font-size:11px;">${mask4(w.bankAccount)}</td>
       <td class="m-hide" style="font-size:11px;">${w.beneficiary||'--'}</td>
@@ -1236,7 +1236,7 @@ function openWorkerCard(id){
     + kv('Status', active ? '<span class="badge badge-active">active</span>' : '<span class="badge badge-stopped">stopped</span>')
     + kv('Position', esc(w.title || '--'))
     + kv('Company', farm)
-    + kv('Rate', (w.rateType === 'monthly' ? 'Monthly ' : 'Daily ') + fmtRM(getRateForMonth(w, mk)))
+    + kv('Rate', (rateTypeFor(w, mk) === 'monthly' ? 'Monthly ' : 'Daily ') + fmtRM(getRateForMonth(w, mk)))
     + kv('Join date', esc(w.joinDate || '--'))
     + kv('Stop date', esc(w.stopDate || '--') + (w.stopDate && w.stopReason ? ' · ' + esc(reasonLabel(w.stopReason)) : ''))
     + kv('Phone', esc(w.phone || '--'))
@@ -2075,6 +2075,11 @@ function getAdvancePaidUpToV56(wid, mk){
   }
   return totalPaid;
 }
+// v118: 日薪 / 月薪 跟着月份走（例如 Thaw Tar Win 11 月起才是月薪，之前几个月照日薪算）
+function rateTypeFor(w, mk){
+  const hist = (w.rateHistory || []).filter(h => h.from <= mk && h.type).sort((a,b) => a.from < b.from ? 1 : -1);
+  return hist.length ? hist[0].type : w.rateType;
+}
 function getRateForMonth(w, mk){
   // Check rateHistory for an override at or before mk
   const hist=w.rateHistory;
@@ -2085,6 +2090,7 @@ function getRateForMonth(w, mk){
   return match?match.rate:w.rate;
 }
 function calcWorkerSummaryLive(w,mk){
+  const RTYPE=rateTypeFor(w,mk);
   const m=parseInt(mk.split('-')[1]);const y=parseInt(mk.split('-')[0]);
   const days=daysInMonth(y,m);
   const att=S.attendance[mk]?.[w.id]||{};
@@ -2094,12 +2100,12 @@ function calcWorkerSummaryLive(w,mk){
   const absentD=days-totalD;
   let gross;
   const effRate=getRateForMonth(w,mk);
-  if(w.rateType==='daily'){gross=effRate*totalD;}
+  if(RTYPE==='daily'){gross=effRate*totalD;}
   else{gross=S.grossOverride?.[mk]?.[w.id]??effRate;}
 
   // HX / AD salary split
   let hxSalary=0,adSalary=0;
-  if(w.rateType==='daily'){
+  if(RTYPE==='daily'){
     // Daily workers: paid by actual days at each farm
     hxSalary=effRate*hxD; adSalary=effRate*adD;
   } else {
@@ -2160,7 +2166,7 @@ function calcWorkerSummaryLive(w,mk){
     else if(transfers && transfers.length){ let rec=0; transfers=transfers.map(t=>{ const g=Math.max(0,r2(t.send-FEE)), rv=up(g); rec+=rv; topUp=r2(topUp+rv-g); return {...t, send:r2(rv+FEE)}; }); toTx=r2(rec); }
     else if(toTx>0){ const g=toTx; toTx=up(g); topUp=r2(toTx-g); }
   }
-  return{hxD,adD,totalD,absentD,gross,hxSalary,adSalary,food,advD,advHX,advAD,persD,totalDed,net,cashOut,cashHX,cashAD,payable,bankChg,toTx,cashPaid,topUp,pm,transfers,acct:acctOf(w,mk),rateType:w.rateType,rate:getRateForMonth(w,mk)};
+  return{hxD,adD,totalD,absentD,gross,hxSalary,adSalary,food,advD,advHX,advAD,persD,totalDed,net,cashOut,cashHX,cashAD,payable,bankChg,toTx,cashPaid,topUp,pm,transfers,acct:acctOf(w,mk),rateType:RTYPE,rate:getRateForMonth(w,mk)};
 }
 
 function setGrossOverride(wid,mk,val){
@@ -3560,7 +3566,7 @@ function lockChecks(mk){
     const s = calcWorkerSummaryLive(w, mk);
     const rate = getRateForMonth(w, mk);
     if(!rate) out.push([w, 'No rate (RM 0)']);
-    if(w.rateType==='daily' && s.totalD===0) out.push([w, '0 days worked this month']);
+    if(rateTypeFor(w,mk)==='daily' && s.totalD===0) out.push([w, '0 days worked this month']);
     if(s.net < 0) out.push([w, 'Net pay is negative: ' + fmtRM(s.net)]);
     if(s.gross > 0 && s.totalDed > s.gross*0.5) out.push([w, 'Deductions over half of gross: ' + fmtRM(s.totalDed) + ' / ' + fmtRM(s.gross)]);
     const pm = getPayMethod(w.id, mk);
@@ -3611,7 +3617,7 @@ async function doLockMonth(mk){
   const slips = workersInMonthLive(mk).map(w => {
     const s = calcWorkerSummaryLive(w, mk);
     return {worker_id: w.id, data: Object.assign({}, s, {
-      name: w.name, no: w.no, farm: w.farm, rateType: w.rateType, rate: getRateForMonth(w, mk),
+      name: w.name, no: w.no, farm: w.farm, rateType: rateTypeFor(w, mk), rate: getRateForMonth(w, mk),
       payees: {1:{b:w.beneficiary||'', a:w.bankAccount||''}, 2:{b:w.beneficiary2||'', a:w.bankAccount2||''}},
       payMethod: getPayMethod(w.id, mk), beneficiary: payeeOf(w,mk).beneficiary, bankAccount: payeeOf(w,mk).bankAccount, payeeSlot: payeeOf(w,mk).slot, lockedMonth: mk })};
   });
@@ -4026,7 +4032,7 @@ function renderSummary(){
     const show = rows.filter(r => SM.filter==='all' || (SM.filter==='transfer' && r.tx>0) || (SM.filter==='cash' && r.cash>0) || (SM.filter==='unpaid' && r.pm==='unpaid') || (SM.filter==='nobank' && r.noBank) || (SM.filter==='minus' && r.minus>0));
     h += '<div class="ad-fm"><span>WORKER</span><span>GETS</span></div><div class="ad-list">' + show.map(r => {
       const tag = (r.pm==='cash' ? '<span class="sm-tag c">CASH</span>' : '') + (r.pm==='unpaid' ? '<span class="sm-tag u">HOLD</span>' : '') + (r.noBank ? '<span class="sm-tag n">NO BANK</span>' : '');
-      const sub = esc(homeFarm(r.w, mk) || 'Farm not set') + ' · ' + (r.w.rateType==='monthly' ? 'monthly' : fmtNum(r.s.totalD) + (r.s.totalD === 1 ? ' day' : ' days')) + ' · salary ' + fmtRM(r.s.gross);
+      const sub = esc(homeFarm(r.w, mk) || 'Farm not set') + ' · ' + (rateTypeFor(r.w, mk)==='monthly' ? 'monthly' : fmtNum(r.s.totalD) + (r.s.totalD === 1 ? ' day' : ' days')) + ' · salary ' + fmtRM(r.s.gross);
       const right = r.minus && showMinus ? 'RM 0.00<small style="color:var(--red)">minus ' + fmtRM(r.minus) + ' → loan</small>' : fmtRM(r.gets) + '<small style="color:var(--red)">− ' + fmtRM(r.s.totalDed) + ' deducted</small>';
       return '<div class="ad-row" data-wid="' + r.w.id + '"><div class="n">' + esc(r.w.name) + tag + '<small>' + sub + '</small></div><div class="fd-amt"' + (r.pm==='unpaid'?' style="text-decoration:line-through;color:var(--text3)"':'') + '>' + right + '</div>'
         + '<button class="sm-slip" data-slip="' + r.w.id + '" title="Salary slip">🧾<span>Slip</span></button>'
@@ -4126,13 +4132,13 @@ function smWorker(wid, mode){
   SM.hist = null;
   const mk = monthKey(), w = getWorker(wid), r = smRow(w, mk), s = r.s, lock = isLocked(mk) || !CAN_EDIT; SM.wid = wid;
   const ln = (a, b, cls) => '<div class="sm-ln' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
-  let h = '<div class="ad-grab"></div><h3>' + esc(w.name) + '</h3><p>' + esc(homeFarm(w, mk) || 'Farm not set') + ' · ' + (w.rateType==='monthly' ? 'monthly salary' : fmtNum(s.totalD) + (s.totalD === 1 ? ' day × ' : ' days × ') + fmtRM(getRateForMonth(w, mk))) + '</p>';
+  let h = '<div class="ad-grab"></div><h3>' + esc(w.name) + '</h3><p>' + esc(homeFarm(w, mk) || 'Farm not set') + ' · ' + (rateTypeFor(w, mk)==='monthly' ? 'monthly salary' : fmtNum(s.totalD) + (s.totalD === 1 ? ' day × ' : ' days × ') + fmtRM(getRateForMonth(w, mk))) + '</p>';
   if(mode === 'gross'){
     h += '<div class="ad-lbl">' + MONTHS[Number(mk.slice(5))-1] + ' salary (now ' + fmtRM(s.gross) + ')</div><input class="fd-in big" id="sm-gross" inputmode="decimal" value="' + s.gross + '">'
       + '<p style="margin-top:6px">Only for ' + MONTHS[Number(mk.slice(5))-1] + '. His normal monthly salary is ' + fmtRM(getRateForMonth(w, mk)) + ' (change that in Workers).</p>'
       + '<div class="fd-err" id="sm-err"></div><button class="fd-save" data-act="savegross">Save</button><button class="ad-cancel" data-act="back">Cancel</button>';
   } else {
-    h += '<div style="margin-top:8px">' + ln('Salary' + (w.rateType==='monthly' && !lock ? ' <a data-act="gross">Change</a>' : ''), fmtRM(s.gross))
+    h += '<div style="margin-top:8px">' + ln('Salary' + (rateTypeFor(w, mk)==='monthly' && !lock ? ' <a data-act="gross">Change</a>' : ''), fmtRM(s.gross))
       + ln('Food', '− ' + fmtRM(s.food), 'm') + ln('Loan', '− ' + fmtRM(s.advD), 'm') + ln('Personal', '− ' + fmtRM(s.persD), 'm')
       + ln('Net pay', r.minus ? '<b style="color:var(--red)">− ' + fmtRM(r.minus) + '</b>' : fmtRM(r.net));
     if(r.minus) h += ln('Minus becomes a loan', '<span style="color:var(--grn)">+ ' + fmtRM(r.minus) + '</span>');
