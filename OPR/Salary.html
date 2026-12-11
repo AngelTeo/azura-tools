@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v116</title>
+<title>Salary v117</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 116;
+const APP_VERSION = 117;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2241,10 +2241,10 @@ function slipV2Html(c){
   const N = v => (Math.round(Number(v || 0) * 10) / 10).toString();
   const D = '#3E1F6B', M = '#6A3FA0', L = '#F3EDFA', A = '#FBF8FE', T = '#2B1745';
   const lbl = (my, en) => '<div class="my">' + my + '</div><div class="en">' + en + '</div>';
-  // v116: 表格里缅文和英文放同一行，省位置，一张 A4 放得下
-  const lbi = (my, en) => '<span class="my">' + my + '</span><span class="en"> · ' + en + '</span>';
+  // v117: 缅文一栏、英文一栏（灰色小字、对齐）、金额一栏 —— 整齐又省位置
+  const hd = (my, en) => '<span class="my">' + my + '</span><span class="hen">' + en + '</span>';
   const line = (my, en, val, o) => { o = o || {};
-    return '<tr class="' + (o.cls || '') + '"><td class="l' + (o.ind ? ' ind' : '') + '">' + lbi(my, en) + '</td><td class="v">' + val + '</td></tr>'; };
+    return '<tr class="' + (o.cls || '') + '"><td class="l' + (o.ind ? ' ind' : '') + '"><span class="my">' + my + '</span></td><td class="e">' + en + '</td><td class="v">' + val + '</td></tr>'; };
   // v116 (Owner 2026-12-11)：最上面 = 这个月的薪水（扣完＋老板补到整数）；下面小字 = 户口收到（转账公司收手续费后）
   const salary = Math.round((Number(c.net || 0) + Number(c.topUp || 0)) * 100) / 100;
   const big = c.cash
@@ -2260,12 +2260,12 @@ function slipV2Html(c){
     rows += line('ချေးငွေ ဖြတ်', 'Loan repayment', '− ' + RM(c.loan), {ind:1});
   }
   rows += line('ဖြတ်ပြီး လစာ', 'Pay after deductions', RM(c.net), {cls:'b'});
-  if(c.topUp > 0) rows += line('ငွေပြည့်ဖြစ်အောင် သူဌေး ထပ်ပေး', 'Boss rounds up to whole ringgit', '+ ' + RM(c.topUp), {ind:1, cls:'gift-row'});
+  if(c.topUp > 0) rows += line('ငွေပြည့်ဖြစ်အောင် သူဌေး ထပ်ပေး', 'Boss top-up to whole ringgit', '+ ' + RM(c.topUp), {ind:1, cls:'gift-row'});
   rows += line('ဒီလ ရမယ့် လစာ', 'Your salary this month', RM(salary), {cls:'b hl'});
   (c.cashList || []).forEach(x => { rows += line('ငွေသား ကြိုပေးပြီး', 'Cash paid · ' + E(x.date || '') + (x.note ? ' · ' + E(x.note) : ''), '− ' + RM(x.amount), {ind:1}); });
   if(c.net < 0) rows += line('နောက်လ လစာထဲက ဖြတ်မယ်', 'Minus pay → loan, taken from ' + E(c.nextLabel) + ' salary', RM(-c.net), {ind:1});
   if(!c.cash){
-    rows += line('ငွေလွှဲခ (ငွေလွှဲကုမ္ပဏီ ယူတာ)', 'Transfer fee (taken by the transfer company, not the boss)', c.bankChg ? '− ' + RM(c.bankChg) : '--', {ind:1});
+    rows += line('ငွေလွှဲခ (ငွေလွှဲကုမ္ပဏီ ယူတာ)', 'Transfer fee (transfer company)', c.bankChg ? '− ' + RM(c.bankChg) : '--', {ind:1});
     (c.transfers || []).forEach(t => { rows += line('အကောင့်ထဲ ဝင်မယ့်ငွေ', E(t.to) + ' (fee RM ' + c.fee + ' each)', RM(t.amt), {ind:1}); });
     rows += line('အကောင့်ထဲ ဝင်မယ့်ငွေ', 'Arrives in the account', RM(c.payOut), {cls:'tot'});
   } else rows += line('ငွေသား ပေးမယ့်ငွေ', 'Paid in cash', RM(c.payOut), {cls:'tot'});
@@ -2277,25 +2277,27 @@ function slipV2Html(c){
     c.foodRows.forEach(r => { const k = (CAT.find(x => x[1].test(r.desc || '')) || ['other', null, 'အခြား', 'Other'])[0];
       if(!(k in sums)){ sums[k] = 0; order.push(k); } sums[k] += Number(r.share || 0); });
     if(c.foodRound){ const top = order.reduce((a, k) => sums[k] > (sums[a] || -1) ? k : a, order[0]); sums[top] += c.foodRound; }
-    const name = k => { const x = CAT.find(y => y[0] === k) || ['other', null, 'အခြား', 'Other']; return lbi(x[2], x[3]); };
+    const name = k => { const x = CAT.find(y => y[0] === k) || ['other', null, 'အခြား', 'Other']; return '<td><span class="my">' + x[2] + '</span></td><td class="e">' + x[3] + '</td>'; };
     const ord = ['veg', 'groc', 'pork', 'gas', 'other'].filter(k => k in sums);
-    food = '<table class="det"><thead><tr class="h1"><th colspan="2">' + lbi('စားစရိတ် အသေးစိတ်', 'FOOD DETAIL') + '</th></tr>'
-      + '<tr class="h2"><th class="t">Item</th><th class="r">Your share</th></tr></thead><tbody>';
-    ord.forEach((k, i) => { food += '<tr class="' + (i % 2 ? 'a' : '') + '"><td>' + name(k) + '</td><td class="r">' + RM(Math.round(sums[k] * 100) / 100) + '</td></tr>'; });
-    food += '<tr class="ft"><td>' + lbi('စားစရိတ် စုစုပေါင်း', 'Food total') + '</td><td class="r">' + RM(c.food) + '</td></tr></tbody></table>';
+    food = '<table class="det"><thead><tr class="h1"><th colspan="3">' + hd('စားစရိတ် အသေးစိတ်', 'FOOD DETAIL') + '</th></tr>'
+      + '<tr class="h2"><th class="t" colspan="2">Item</th><th class="r">Your share</th></tr></thead><tbody>';
+    ord.forEach((k, i) => { food += '<tr class="' + (i % 2 ? 'a' : '') + '">' + name(k) + '<td class="r">' + RM(Math.round(sums[k] * 100) / 100) + '</td></tr>'; });
+    food += '<tr class="ft"><td><span class="my">စားစရိတ် စုစုပေါင်း</span></td><td class="e">Food total</td><td class="r">' + RM(c.food) + '</td></tr></tbody></table>';
   }
   let pers = '';
   if(c.persRows && c.persRows.length){
-    pers = '<table class="det"><thead><tr class="h1"><th colspan="3">' + lbi('ကိုယ်ဝယ်တဲ့ပစ္စည်း အသေးစိတ်', 'PERSONAL PURCHASES DETAIL') + '</th></tr>'
+    pers = '<table class="det"><thead><tr class="h1"><th colspan="3">' + hd('ကိုယ်ဝယ်တဲ့ပစ္စည်း အသေးစိတ်', 'PERSONAL PURCHASES DETAIL') + '</th></tr>'
       + '<tr class="h2"><th>Date</th><th class="t">Item</th><th class="r">Amount</th></tr></thead><tbody>';
     c.persRows.forEach((p, i) => { pers += '<tr class="' + (i % 2 ? 'a' : '') + '"><td class="c">' + E(p.ds) + '</td>'
       + (p.gift ? '<td>&#127873; ' + E(p.desc) + ' <span class="gift">လက်ဆောင် · free</span></td><td class="r">&mdash;</td>' : '<td>' + E(p.desc) + '</td><td class="r">' + RM(p.amount) + '</td>') + '</tr>'; });
-    pers += '<tr class="ft"><td></td><td>' + lbi('စုစုပေါင်း', 'Total') + '</td><td class="r">' + RM(c.pers) + '</td></tr></tbody></table>';
+    pers += '<tr class="ft"><td></td><td><span class="my">စုစုပေါင်း</span> <span class="e2">Total</span></td><td class="r">' + RM(c.pers) + '</td></tr></tbody></table>';
   }
   return '<!DOCTYPE html><html><head><meta charset="UTF-8"><title>' + E(c.title) + '</title><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700&display=swap"><style>'
     + '*{box-sizing:border-box;margin:0;padding:0}html,body{-webkit-print-color-adjust:exact!important;print-color-adjust:exact!important}'
     + 'body{font-family:Arial,Helvetica,"Noto Sans Myanmar","Myanmar Text",Pyidaungsu,sans-serif;font-size:11px;color:' + T + ';padding:16px 20px;max-width:780px;margin:0 auto}'
-    + '.my{font-size:12px;line-height:1.45}.en{font-size:9.5px;opacity:.75;line-height:1.2}td .en{font-size:10px}'
+    + '.my{font-size:12px;line-height:1.45}.en{font-size:9.5px;opacity:.75;line-height:1.2}'
+    + 'td.e{font-size:10px;color:#8a7aa3;width:210px;line-height:1.25}.det td.r{width:150px}.e2{font-size:10px;color:#8a7aa3}.hen{float:right;font-size:10px;opacity:.85;font-weight:400;letter-spacing:.04em;line-height:1.9}'
+    + '.sum .tot td.e,.det .h1 .hen{color:#fff}.sum .tot td.e{opacity:.85}.sum .gift-row td.e{color:#1e7a3a;font-weight:400}.sum .b td.e,.det .ft td.e{font-weight:400}'
     + '.top{background:' + D + ';color:#fff;border-radius:10px 10px 0 0;padding:12px 16px;display:flex;justify-content:space-between;align-items:flex-end}'
     + '.top .t1{font-size:17px;font-weight:700;letter-spacing:.04em}.top .t2{font-size:10.5px;opacity:.85;margin-top:2px}.top .my{font-size:13px}'
     + '.who{background:' + L + ';padding:10px 16px;display:flex;justify-content:space-between;font-size:11px}.who b{font-size:13px;color:' + D + '}'
