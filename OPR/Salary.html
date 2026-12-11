@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Salary v118</title>
+<title>Salary v119</title>
 <style>
 @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=DM+Sans:wght@300;400;500;600;700&family=Noto+Sans+Myanmar:wght@400;700&display=swap');
 :root{
@@ -653,7 +653,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 118;
+const APP_VERSION = 119;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -2309,7 +2309,7 @@ function slipV2Html(c){
     + '.who{background:' + L + ';padding:10px 16px;display:flex;justify-content:space-between;font-size:11px}.who b{font-size:13px;color:' + D + '}'
     + '.big{background:' + M + ';color:#fff;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-radius:0 0 10px 10px;margin-bottom:12px}'
     + '.big .my{font-size:15px;font-weight:700}.big .en{font-size:10.5px;opacity:.9}.big .amt{font-size:26px;font-weight:700;letter-spacing:.02em}'
-    + 'table{width:100%;border-collapse:collapse;margin-bottom:12px}td,th{padding:3px 10px;vertical-align:middle}'
+    + 'table{width:100%;border-collapse:collapse;margin-bottom:14px}td,th{padding:7px 10px;vertical-align:middle}body.dense td,body.dense th{padding:3px 10px}'
     + '.sum{border:1px solid #DCCFEE;border-radius:8px;overflow:hidden}.sum tr{border-bottom:1px solid #EEE6F7}.sum tr:nth-child(even){background:' + A + '}'
     + '.sum .v{text-align:right;font-size:12px;white-space:nowrap;width:150px}.sum .ind{padding-left:26px}.sum .b td{font-weight:700}'
     + '.sum .hl{background:' + L + '!important}.sum .hl .v{color:' + D + ';font-size:13px}'
@@ -2319,8 +2319,8 @@ function slipV2Html(c){
     + '.det td{border-bottom:1px solid #EEE6F7}.det .a{background:' + A + '}.det .c{text-align:center;white-space:nowrap}.det .r,.det th.r{text-align:right;white-space:nowrap}.det th.t{text-align:left}'
     + '.det .sub{font-size:9px;color:#8a7aa3}.det .ft{background:' + L + ';font-weight:700}.gift{color:#1e7a3a;font-weight:700;font-size:10px}.sum .gift-row td{color:#1e7a3a;font-weight:700}.sum .gift-row .en{color:#1e7a3a}'
     + '.note{font-size:10.5px;color:#5a4a78;background:#FBF8FE;border-left:3px solid #6A3FA0;padding:6px 10px;margin:-4px 0 12px}.note .my{font-size:11px}.note .en{font-size:9.5px}.foot{margin-top:6px;font-size:9px;color:#9a8db0;text-align:center}'
-    + '@page{size:A4;margin:8mm}@media print{body{padding:0}td,th{padding:2px 8px}.my{font-size:11px;line-height:1.35}.en{font-size:9px}.top{padding:8px 14px}.who{padding:6px 14px}.big{padding:9px 14px;margin-bottom:8px}.big .amt{font-size:22px}table{margin-bottom:8px}}'
-    + '</style></head><body>'
+    + '@page{size:A4;margin:8mm}@media print{body{padding:0}td,th{padding:5px 8px}body.dense td,body.dense th{padding:2px 8px}.my{font-size:11px;line-height:1.35}.en{font-size:9px}.top{padding:8px 14px}.who{padding:6px 14px}.big{padding:9px 14px;margin-bottom:8px}.big .amt{font-size:22px}table{margin-bottom:8px}}'
+    + '</style></head><body' + ((c.persRows && c.persRows.length > 10) ? ' class="dense"' : '') + '>'
     + '<div class="top"><div><div class="t1">SALARY RECEIPT</div><div class="t2">' + E(c.monthLabel) + ' salary · paid in ' + E(c.paidLabel) + '</div></div><div class="my" style="text-align:right">လစာစာရွက်</div></div>'
     + '<div class="who"><div>' + lbl('အမည်', 'Name') + '<b>' + E(c.name) + '</b></div><div style="text-align:right">' + lbl('လုပ်အားခ', 'Rate') + '<b>' + E(c.rateTxt) + '</b></div></div>'
     + '<div class="big"><div>' + big + '</div><div class="amt">' + RM(c.cash ? c.payOut : salary) + '</div></div>'
