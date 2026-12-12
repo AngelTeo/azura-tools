@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 185;
+const APP_VERSION = 186;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1334,11 +1334,11 @@ const Owner = (() => {
       try{
         const w=await rpc('shop_owner_wh_board',{});
         if(!w||!Array.isArray(w.links)||!Array.isArray(w.orders)||!Array.isArray(w.policy)||!Array.isArray(w.stock)||!Array.isArray(w.batches))throw Error('Invalid Warehouse response');
-        const [b,m,phones,acct]=await Promise.all([rpc('shop_owner_board',{}),rpc('shop_owner_money',{}),rpc('shop_owner_wh_phones',{}),rpc('shop_owner_account_board',{})]);
+        const [b,m,phones,acct,tg]=await Promise.all([rpc('shop_owner_board',{}),rpc('shop_owner_money',{}),rpc('shop_owner_wh_phones',{}),rpc('shop_owner_account_board',{}),rpc('topupgo_v1',{mode:'owner',action:'read'}).catch(()=>null)]);
         if(!b||!Array.isArray(b.lines)||!Array.isArray(b.items)||!validMoney(m))throw Error('Invalid official purchase / payment response');
         if(!Array.isArray(phones))throw Error('Invalid instalment response');
         if(seq!==ReloadSeq)return ReloadLatest;
-        WH={...w,phones};WHError='';B=b;B.money=m;B.acct=acct&&Array.isArray(acct.stores)&&Array.isArray(acct.pending)?{orders:[],...acct}:{stores:[],pending:[],orders:[]};
+        WH={...w,phones};WHError='';B=b;B.money=m;B.simjob=Object.fromEntries(((tg&&tg.jobs)||[]).filter(j=>j.kind==='SIM'&&j.request_id).map(j=>[j.request_id,j.status]));B.acct=acct&&Array.isArray(acct.stores)&&Array.isArray(acct.pending)?{orders:[],...acct}:{stores:[],pending:[],orders:[]};
       }catch(e){
         if(seq!==ReloadSeq)return ReloadLatest;
         WH=null;WHError=e.message;throw e;
@@ -1353,7 +1353,7 @@ const Owner = (() => {
   const sellOf = (l, v) => l.existing_sell??(l.bottle_id ? whiskeyRate(l.bottle_n) : (whFixed(l)??l.sell_price??v??null));
   const buyRef = it => null;   // v21: personal buy price is typed every time
   const payPills = (cur, fn) => `<div class="pills" style="flex-wrap:wrap">${BUYERS.map(p => `<button class="pill ${cur===p?'on':''}" onclick="${fn}('${p}')">${esc(p)}</button>`).join('')}</div><div class="hint">${Z('TBF / LEX / LZF = paid first, company pays back later · Petty Cash = company cash','TBF / LEX / LZF = 自己先垫，之后公司报销 · Petty Cash = 公司备用金')}</div>`;
-  const ERR_ZH = [[/^Enter actual payment date/,'请填实际付款日期'],[/^Payment reference already recorded/,'这个收据号码已经记过一次，请先核对'],[/^Original salary expense is protected/,'原有工资扣款受保护；如需撤回，请先由负责人核实原账'],[/^Confirm lawful salary deduction authorisation/,'请先核实合法扣薪授权，再确认个人物品入账'],[/^Operation was reset/,'旧操作已撤回，请刷新并重新开始'],[/^Original salary expense still exists/,'原工资扣款仍存在，请先核对工资再取消申请'],[/^Available stock exists/,'有可用库存，请刷新并先调货'],[/^Pick who paid.*/, '要选谁付钱：TBF、LEX、LZF 或 Petty Cash'], [/^Set the sell price for (.*)/, '$1 还没有卖价 — 先到「物品和价钱」填卖价'], [/^This payment was already reimbursed.*/, '这笔已经报销过，不能撤回'], [/^TOP UP is confirmed on the TOP UP page/, 'TOP UP 要在 TOP UP 页按「充值成功」'], [/^Pick the supplier/, '要选供应商'], [/^Already paid to the supplier.*/, '已经付了供应商，先撤回那次付款'], [/^Some top-ups are already paid or undone.*/, '有几笔已经付过或撤回了，重新整理再选'], [/^Pay one supplier at a time/, '一次只能付一个供应商'], [/^Some payments are already reimbursed, undone or not (.*)/, '有几笔已经报销、撤回，或不是 $1 垫的'], [/^One bottle is for 1 to 3 people/, '一瓶只能 1 到 3 个人'], [/^A shared bottle cannot be moved.*/, '分摊的那瓶不能单独搬，先拿掉再重新加'], [/^This is a TOP UP.*/, '这是 TOP UP，要在 TOP UP 页撤回'], [/^(\d{4}-\d{2}) is closed/, '$1 的薪水已锁，不能再改'], [/^Buy price is only for personal items/, '只有个人物品分买价和卖价'], [/^Name 1 to 30 letters/, '名字要 1 到 30 个字'], [/^Buy and hand over, or take away, its open lines first/, '这样东西还有没买或没交货的单，先处理好才能删除'], [/^Hand over or take away its open lines first/, '这样东西还有没交货的单，先交货或拿掉再换类'], [/^That list already has (.*)/, '那一类已经有 $1'], [/^Not allowed/, '没有权限'], [/^Bad photo/, '照片有问题，再试一次']];
+  const ERR_ZH = [[/^Enter actual payment date/,'请填实际付款日期'],[/^Payment reference already recorded/,'这个收据号码已经记过一次，请先核对'],[/^Original salary expense is protected/,'原有工资扣款受保护；如需撤回，请先由负责人核实原账'],[/^Confirm lawful salary deduction authorisation/,'请先核实合法扣薪授权，再确认个人物品入账'],[/^Operation was reset/,'旧操作已撤回，请刷新并重新开始'],[/^Original salary expense still exists/,'原工资扣款仍存在，请先核对工资再取消申请'],[/^Available stock exists/,'有可用库存，请刷新并先调货'],[/^Pick who paid.*/, '要选谁付钱：TBF、LEX、LZF 或 Petty Cash'], [/^Set the sell price for (.*)/, '$1 还没有卖价 — 先到「物品和价钱」填卖价'], [/^This payment was already reimbursed.*/, '这笔已经报销过，不能撤回'], [/^TOP UP is confirmed on the TOP UP page/, 'TOP UP 要在 TOP UP 页按「充值成功」'], [/^SIM card is with the TopUpGo phone shop.*/, '这张 SIM 卡已交给 TopUpGo 充值店；要自己买，先到 TopUpGo 按取消'], [/^Pick the supplier/, '要选供应商'], [/^Already paid to the supplier.*/, '已经付了供应商，先撤回那次付款'], [/^Some top-ups are already paid or undone.*/, '有几笔已经付过或撤回了，重新整理再选'], [/^Pay one supplier at a time/, '一次只能付一个供应商'], [/^Some payments are already reimbursed, undone or not (.*)/, '有几笔已经报销、撤回，或不是 $1 垫的'], [/^One bottle is for 1 to 3 people/, '一瓶只能 1 到 3 个人'], [/^A shared bottle cannot be moved.*/, '分摊的那瓶不能单独搬，先拿掉再重新加'], [/^This is a TOP UP.*/, '这是 TOP UP，要在 TOP UP 页撤回'], [/^(\d{4}-\d{2}) is closed/, '$1 的薪水已锁，不能再改'], [/^Buy price is only for personal items/, '只有个人物品分买价和卖价'], [/^Name 1 to 30 letters/, '名字要 1 到 30 个字'], [/^Buy and hand over, or take away, its open lines first/, '这样东西还有没买或没交货的单，先处理好才能删除'], [/^Hand over or take away its open lines first/, '这样东西还有没交货的单，先交货或拿掉再换类'], [/^That list already has (.*)/, '那一类已经有 $1'], [/^Not allowed/, '没有权限'], [/^Bad photo/, '照片有问题，再试一次']];
   function errZ(m){ if(OL !== 'zh') return m; for(const [re, z] of ERR_ZH) if(re.test(m)) return m.replace(re, z); return m; }
   async function act(name, p, ok){
     busy(1);
@@ -1877,7 +1877,7 @@ const Owner = (() => {
   function purchaseEntryRows(ls){
     return whPhysicalRows(sortL(ls.filter(l=>l.status==='REQUESTED'))).map(l=>{
       const members=l.bottle_id?ls.filter(x=>x.bottle_id===l.bottle_id):[l],qty=l.bottle_id?1:l.qty,people=l.kind==='PERSONAL'?members.map(x=>who(x)||Z('Choose worker','待选工人')).join(' / '):l.kind==='FARM'?(l.farm_recipients||''):'';
-      return '<div style="display:flex;align-items:stretch;gap:5px;margin:7px 0"><button class="btn light" style="flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;text-align:left;white-space:normal;padding:10px 12px;margin:0;gap:8px" data-key="'+esc(lkey(l))+'" data-id="'+esc(l.id)+'" onclick="Owner.go(\'item\',{key:this.dataset.key,request:this.dataset.id})"><span style="flex:1;min-width:0"><b>'+esc(l.farm)+(people?' · '+esc(people):'')+'</b>'+(lineHidden(l)?'<span style="display:inline-block;margin:2px 0;padding:1px 7px;border-radius:6px;background:#96282314;color:#962823;font-size:12px;font-weight:700">🙈 '+Z('Hidden from Leaders','工头看不到')+'</span>':'')+'<span class="hint" style="display:block;overflow-wrap:anywhere">'+esc(l.detail||'')+' '+askTag(l)+'</span>'+(l.salary_already_recorded?'<span class="hint" style="display:block">'+Z('Record purchase only','只补采购记录')+'</span>':'')+'</span><span style="flex:none;font-weight:700">× '+qty+' ›</span></button>'+purchaseRowActions(l)+'</div>';
+      return '<div style="display:flex;align-items:stretch;gap:5px;margin:7px 0"><button class="btn light" style="flex:1;min-width:0;display:flex;align-items:center;justify-content:space-between;text-align:left;white-space:normal;padding:10px 12px;margin:0;gap:8px" data-key="'+esc(lkey(l))+'" data-id="'+esc(l.id)+'" onclick="Owner.go(\'item\',{key:this.dataset.key,request:this.dataset.id})"><span style="flex:1;min-width:0"><b>'+esc(l.farm)+(people?' · '+esc(people):'')+'</b>'+(lineHidden(l)?'<span style="display:inline-block;margin:2px 0;padding:1px 7px;border-radius:6px;background:#96282314;color:#962823;font-size:12px;font-weight:700">🙈 '+Z('Hidden from Leaders','工头看不到')+'</span>':'')+'<span class="hint" style="display:block;overflow-wrap:anywhere">'+esc(l.detail||'')+' '+askTag(l)+'</span>'+(simAtShop(l)?'<span class="tag ok" style="display:inline-block;margin-top:2px">📶 '+Z('TopUpGo phone shop','TopUpGo 充值店')+'</span>':'')+(l.salary_already_recorded?'<span class="hint" style="display:block">'+Z('Record purchase only','只补采购记录')+'</span>':'')+'</span><span style="flex:none;font-weight:700">× '+qty+' ›</span></button>'+purchaseRowActions(l)+'</div>';
     }).join('');
   }
   function itemPage(){
@@ -2068,7 +2068,8 @@ const Owner = (() => {
     finally{DetailBusy=false;busy(0);detailBuyTotal();}
   }
   function drawDetailBuy(){
-    const p=detailBatchPlan(),l=p.l;if(!l)return;const it=p.it,ls=p.ls,personal=l.kind==='PERSONAL',fixed=l.existing_sell??whPolicy(l.item_id).fixed_sell;
+    const p=detailBatchPlan(),l=p.l;if(!l)return;
+    if(simAtShop(l)){const inline=document.getElementById('detail-buy-form');if(inline)inline.innerHTML='<div class="card" style="border-color:#bfe3cc;background:#e9f7ee"><b>📶 '+esc(Z('With the TopUpGo phone shop','已交给 TopUpGo 充值店'))+'</b><div class="hint" style="margin-top:6px">'+esc(Z('No need to confirm here. When the shop presses Done: prepaid balance is deducted, Kedai records it and deducts salary once. To buy it yourself, cancel it in TopUpGo first.','这里不用按确认。充值店按完成后：扣预付余额，Kedai 自动记录并扣薪一次。要改成自己买，先到 TopUpGo 按取消。'))+'</div><a class="btn small light" style="margin-top:10px" href="TopUpGo.html">TopUpGo ›</a></div>';return;}const it=p.it,ls=p.ls,personal=l.kind==='PERSONAL',fixed=l.existing_sell??whPolicy(l.item_id).fixed_sell;
     const label=(en,zh)=>esc(Z(en,zh)),field=(name,html)=>'<div class="field" style="min-width:0;margin:0"><label>'+name+'</label>'+html+'</div>';
     const number=(value,handler,step='0.01',max='5000')=>'<input style="width:100%;min-width:0" type="number" min="'+(step==='1'?'1':'0.01')+'" max="'+max+'" step="'+step+'" inputmode="'+(step==='1'?'numeric':'decimal')+'" value="'+esc(value??'')+'" oninput="'+handler+'">';
     const buy=field(label(p.factor===3?'Buy price / PACK RM':l.bottle_id?'Buy price / bottle RM':'Buy price / unit RM',p.factor===3?'买价／包 RM':l.bottle_id?'每瓶买价 RM':'购入买价／件 RM'),number(DBuy.price,"Owner.detailSetPrice('',this.value)"));
@@ -2153,6 +2154,7 @@ const Owner = (() => {
 }
   /* ---------- v18 TOP UP: success and payment are two separate steps ---------- */
   const TOPKEY = () => (B.items.find(i => i.code === 'TOP UP') || {}).id;
+  const simAtShop = l => !!(l && B && B.simjob && B.simjob[l.id] === 'PENDING');
   const MONEY0 = {payments:[], topups:[], settles:[], reimbs:[], suppliers:[], unpaid_buys:[],refunds:[],refund_promises:[],refund_remittances:[]};
   const reimbDue=p=>Number(p.reimbursement_due);
   const reimbPaid=p=>Number(p.reimbursed_amount);

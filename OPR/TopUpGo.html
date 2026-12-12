@@ -20,7 +20,7 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 9;
+const APP_VERSION = 10;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
@@ -45,6 +45,9 @@ const ZH = {
   'Today is already closed': '今天已结账 · Today is closed'
 };
 const zh = m => ZH[m] || m;
+ZH['Enter the SIM card price'] = '请填 SIM 卡价钱 · Enter the SIM card price';
+const isSim = j => j && j.kind === 'SIM';
+const label = j => isSim(j) ? 'SIM 卡' + (j.telco && j.telco !== '-' ? ' · ' + j.telco : '') : j.phone;
 
 // one ledger: records before 05/12 (history table) + TopUpGo from 05/12; the first TopUpGo deposit is the carried-over balance
 function ledger() {
@@ -52,7 +55,7 @@ function ledger() {
   for (const x of (hist?.lines || [])) if (!x.voided_at) rows.push({day: x.day, kind: x.kind, amount: Number(x.amount), worker: x.worker, farm: x.farm, phone: x.phone, telco: x.telco, old: true});
   const funds = (data.funds || []).slice(0, -1);
   for (const f of funds) rows.push({day: f.day, kind: 'FUND', amount: Number(f.amount)});
-  for (const j of (data.jobs || [])) if (j.status === 'DONE') rows.push({day: j.done_on, kind: 'RECHARGE', amount: Number(j.amount), worker: j.worker, farm: j.farm, phone: j.phone, telco: j.telco});
+  for (const j of (data.jobs || [])) if (j.status === 'DONE') rows.push({day: j.done_on, kind: 'RECHARGE', amount: Number(j.amount), worker: j.worker, farm: j.farm, phone: isSim(j) ? 'SIM 卡' : j.phone, telco: j.telco});
   return rows.sort((a, b) => String(b.day).localeCompare(String(a.day)));
 }
 function historyHTML() {
@@ -74,7 +77,7 @@ function reportHTML() {
 }
 
 function waDoneText(list) {
-  return '*TOP UP 已完成 ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + j.phone + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2)).join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
+  return '*TOP UP 已完成 ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + (isSim(j) ? 'SIM 卡' : j.phone) + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2)).join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
 }
 function jobCard(j, mode) {
   const head = owner ? '<div class="who">' + E(j.worker || '—') + ' <small>' + E(j.farm || '') + '</small></div>' : '';
@@ -82,11 +85,13 @@ function jobCard(j, mode) {
   if (j.status === 'PENDING') {
     foot = owner
       ? '<div class="row" style="margin-top:8px"><span class="tag warn">等充值店完成</span>' + b('取消', 'small danger', 'cancel', j.id) + '</div>'
-      : '<div class="btnrow">' + b('复制号码 · Copy', '', 'copy', j.id) + b('✓ 已充值成功 · Done', 'primary', 'done', j.id) + '</div>';
+      : isSim(j)
+        ? '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="SIM 卡价钱 RM · Price"><div class="btnrow">' + b('✓ SIM 卡已给 · Done', 'primary', 'done', j.id) + '</div>'
+        : '<div class="btnrow">' + b('复制号码 · Copy', '', 'copy', j.id) + b('✓ 已充值成功 · Done', 'primary', 'done', j.id) + '</div>';
   } else if (j.status === 'DONE') {
     foot = '<div class="row" style="margin-top:6px"><span class="tag ok">✓ 已完成 ' + E(dm(j.done_on)) + '</span>' + (owner ? '<small>' + (j.kedai_status === 'CONFIRMED' ? 'Kedai 已记录 · 已扣薪' : 'Kedai 待处理（薪水月份已锁）') + '</small>' : '') + '</div>';
   } else foot = '<div style="margin-top:6px"><span class="tag bad">已取消 · 改在 Kedai 处理</span></div>';
-  return '<div class="card job">' + head + '<div class="row"><div class="grow"><div class="phone">' + E(j.phone) + '</div><small>' + E(j.telco) + (j.date ? ' · ' + E(dm(j.date)) : '') + '</small></div><div class="amt">' + rm(j.amount) + '</div></div>' + foot + '</div>';
+  return '<div class="card job">' + head + '<div class="row"><div class="grow"><div class="phone">' + (isSim(j) ? '📶 SIM 卡' : E(j.phone)) + '</div><small>' + (isSim(j) ? (j.telco && j.telco !== '-' ? E(j.telco) + ' · ' : '') + '新 SIM 卡' : E(j.telco)) + (j.date ? ' · ' + E(dm(j.date)) : '') + '</small></div><div class="amt">' + (isSim(j) && j.amount == null ? '<small>店填价钱</small>' : rm(j.amount)) + '</div></div>' + foot + '</div>';
 }
 
 function render() {
@@ -96,16 +101,16 @@ function render() {
   const histMonth = (hist?.lines || []).filter(x => !x.voided_at && x.kind === 'RECHARGE' && String(x.day).slice(0, 7) === month).reduce((a, x) => a + Number(x.amount), 0);
   const monthSpent = jobs.filter(j => j.status === 'DONE' && String(j.done_on).slice(0, 7) === month).reduce((a, j) => a + Number(j.amount), 0) + histMonth;
   let h = '<div class="card balance"><div class="label">' + (owner ? 'Petty Cash · 预付余额' : 'AVAILABLE BALANCE · 预付余额') + '</div><div class="big">' + rm(data.balance) + '</div><div class="split"><div><small>今日已充</small><strong>' + rm(doneToday.reduce((a, j) => a + Number(j.amount), 0)) + '</strong></div><div><small>' + (owner ? '本月已充' : '今日笔数') + '</small><strong>' + (owner ? rm(monthSpent) : doneToday.length) + '</strong></div></div></div>';
-  h += '<div class="sectionhead">未完成 Top Up (' + pend.length + ')' + (owner ? '<small>工头送出就自动出现</small>' : '<small>Pending</small>') + '</div>';
+  h += '<div class="sectionhead">未完成 Top Up / SIM 卡 (' + pend.length + ')' + (owner ? '<small>工头送出就自动出现</small>' : '<small>Pending</small>') + '</div>';
   h += pend.length ? pend.map(j => jobCard(j)).join('') : '<div class="empty">' + (owner ? '没有未完成的 Top Up' : '没有要充的 · Nothing to top up') + '</div>';
-  if (!owner && justDone) h += '<div class="card" style="border-color:#bfe3cc;background:#e9f7ee"><b>✓ 已完成 ' + E(justDone.phone) + ' · ' + rm(justDone.amount) + '</b><p class="muted">传回给老板 · Send back to the owner</p>' + b('📲 WhatsApp 传给老板 · Send to owner', 'primary full', 'waback', justDone.id) + '</div>';
+  if (!owner && justDone) h += '<div class="card" style="border-color:#bfe3cc;background:#e9f7ee"><b>✓ 已完成 ' + E(label(justDone)) + ' · ' + rm(justDone.amount) + '</b><p class="muted">传回给老板 · Send back to the owner</p>' + b('📲 WhatsApp 传给老板 · Send to owner', 'primary full', 'waback', justDone.id) + '</div>';
   h += '<div class="sectionhead">今天已完成 (' + doneToday.length + ')' + (!owner && doneToday.length ? b('📲 传今天全部', 'small', 'waall') : '') + '</div>';
   h += doneToday.length ? doneToday.map(j => jobCard(j)).join('') : '<div class="empty">今天还没有 · None yet</div>';
   if (owner) {
     h += '<div class="homequickgrid"><a class="homequick" href="#" data-act="report"><span class="ico">📊</span><b>月度报告</b><small>每日及工人汇总</small></a><a class="homequick" href="#" data-act="history"><span class="ico">🕓</span><b>历史记录</b><small>' + ledger().length + ' 笔已记录</small></a></div><div id="more"></div>';
     h += '<div class="card"><b>加预付款</b><p class="muted">只记已经实际转给充值店的钱。</p><input id="fund" type="number" inputmode="decimal" min="0.01" max="100000" step="0.01" placeholder="例 800.00" value="' + E(pendingDeposit?.amount ?? depositText) + '" ' + (pendingDeposit ? 'readonly' : '') + '>' + b(pendingDeposit ? '重试 · 加预付款' : '加预付款', 'primary full', 'fund') + '</div>';
-    h += '<div class="card"><b>给充值店的链接</b><p class="muted">充值店打开这个链接，就看得到上面「未完成」的电话和金额，充好一笔按一笔「已充值成功」。只要传一次，以后一直用同一个。</p><div class="btnrow">' + b('📲 WhatsApp 传给充值店', 'primary', 'walink') + b('复制链接', '', 'link') + '</div><details style="margin-top:12px"><summary class="muted">链接外流了？换新链接</summary><p class="muted">换了以后旧链接马上失效，要把新链接再传给充值店。</p>' + b('换新链接', 'danger full', 'rotate') + '</details></div>';
-    h += '<p class="muted" style="margin-top:14px">充值店按「已充值成功」：扣预付余额，Kedai 自动记录并扣工人薪水一次。不要另外记付款。</p>';
+    h += '<div class="card"><b>给充值店的链接</b><p class="muted">充值店打开这个链接，就看得到上面「未完成」的电话和金额（SIM 卡由店填价钱），做好一笔按一笔完成。只要传一次，以后一直用同一个。</p><div class="btnrow">' + b('📲 WhatsApp 传给充值店', 'primary', 'walink') + b('复制链接', '', 'link') + '</div><details style="margin-top:12px"><summary class="muted">链接外流了？换新链接</summary><p class="muted">换了以后旧链接马上失效，要把新链接再传给充值店。</p>' + b('换新链接', 'danger full', 'rotate') + '</details></div>';
+    h += '<p class="muted" style="margin-top:14px">充值店按完成：扣预付余额，Kedai 自动记录并扣工人薪水一次（TOP UP 和 SIM 卡都一样）。不要在 Kedai 另外记付款。</p>';
   } else {
     h += '<p class="muted" style="margin-top:14px">只在真的充值成功后才按。按错了请联络老板 · Press only after a successful top-up. Mistake? Contact the owner.</p>';
   }
@@ -150,8 +155,12 @@ $('#app').addEventListener('click', async e => {
   busy = true; btn.disabled = true; notice('');
   try {
     if (act === 'login') { const r = await sb.auth.signInWithPassword({email: $('#email').value.trim(), password: $('#password').value}); if (r.error) throw Error(r.error.message); busy = false; return load(); }
-    if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return; if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
-    if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + rm(j?.amount) + '？\n充值店那边会消失，这一笔回到 Kedai「等待充值」由你处理。')) return; data = await rpc('cancel', {id}); }
+    if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return;
+      if (isSim(j)) { const v = Number(($('#sim-' + CSS.escape(id)) || {}).value); if (!Number.isFinite(v) || v <= 0 || v > 500 || Math.round(v * 100) !== Math.round(v * 100 * 1e6) / 1e6) throw Error('Enter the SIM card price');
+        if (!confirm('SIM 卡 · ' + rm(v) + '\n\nSIM 卡已经给了吗？\nSIM card handed over?')) return; data = await rpc('done', {id, confirmed: true, amount: v}); }
+      else { if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); }
+      justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
+    if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + (isSim(j) ? 'SIM 卡' : rm(j?.amount)) + '？\n充值店那边会消失，这一笔回到 Kedai 由你处理。')) return; data = await rpc('cancel', {id}); }
     if (act === 'rotate') { if (!confirm('换新链接？旧链接马上失效。')) return; data = await rpc('rotate'); notice('已换新链接，记得把新链接传给充值店', true); }
     if (act === 'fund') {
       const amount = Number(pendingDeposit?.amount ?? $('#fund').value);
