@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 184;
+const APP_VERSION = 185;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1415,7 +1415,7 @@ const Owner = (() => {
   function shopPage(){const f=foodRound(B.today),nb=purchaseQueue().length,nf=foodAll().filter(l=>l.status==='REQUESTED').length,big=x=>x.replace('homequick mg-tile','homequick mg-tile mg-span');
     return '<div class="hero"><div><h1>🛒 '+Z('Buy buy buy','买买买')+'</h1><div class="sub">'+Z('Everything waiting to be bought','所有要去买的东西')+'</div></div><button class="btn small" onclick="Owner.go(\'buyhub\')">‹ BUY</button></div>'+workGrid([
     big(workCard('🛒',Z('Buying list','采购清单'),'',Z('Farm items · personal · shared · extra groceries · medicine','园里用品 · 个人想买 · 大家共用 · 加买菜 · 买药'),"Owner.go('buy',{tab:'buy'})",String(nb))),
-    big(workCard('🥬',Z('Huat Tiong groceries','Huat Tiong 买菜'),'',Z('Order by','订菜截止')+' '+dm(addD(f.deliver,-4))+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(nf))),
+    workCard('🥬',Z('Huat Tiong groceries','Huat Tiong 买菜'),'',Z('Order by','订菜截止')+' '+dm(addD(f.deliver,-4))+' · '+Z('Delivery','送菜')+' '+dm(f.deliver),"Owner.go('food')",String(nf)),
     workCard('🐖',Z('Pork · monthly','买猪肉 · 每月一次'),'',Z('With the month-end Huat Tiong delivery','跟月尾那轮 Huat Tiong 一起送'),"Owner.porkOpen()",'')]);}
   /* v178: 买猪肉 — monthly pork order, manager only; arrival = price per kg + 开单 store or cash payer → shared by all in Salary food */
   let PK=null;
