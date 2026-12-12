@@ -20,7 +20,7 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 11;
+const APP_VERSION = 12;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
@@ -46,6 +46,8 @@ const ZH = {
 };
 const zh = m => ZH[m] || m;
 ZH['Enter the SIM card price'] = '请填 SIM 卡价钱 · Enter the SIM card price';
+ZH['Enter a valid new phone number'] = '新号码不对（9 到 12 个数字）· Check the new number';
+const simInputs = j => '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="新 SIM 卡价钱 RM · SIM card price"><input id="simtel-' + E(j.id) + '" type="tel" inputmode="numeric" maxlength="14" placeholder="新号码（可不填）· New number (optional)">';
 const isSim = j => j && j.kind === 'SIM';
 const label = j => isSim(j) ? '买新 SIM 卡' + (j.telco && j.telco !== '-' ? ' · ' + j.telco : '') : j.phone;
 
@@ -84,14 +86,16 @@ function jobCard(j, mode) {
   let foot = '';
   if (j.status === 'PENDING') {
     foot = owner
-      ? '<div class="row" style="margin-top:8px"><span class="tag warn">等充值店完成</span>' + b('取消', 'small danger', 'cancel', j.id) + '</div>'
+      ? (isSim(j)
+        ? simInputs(j) + '<div class="btnrow">' + b('✓ 已买好 · 完成', 'primary', 'done', j.id) + b('取消', 'danger', 'cancel', j.id) + '</div><p class="muted">已经买好的话，填价钱按完成：扣预付余额，Kedai 记录并扣薪一次。如果是自己付现金，不是从充值店预付款扣，就按取消，回 Kedai 选付款人。</p>'
+        : '<div class="row" style="margin-top:8px"><span class="tag warn">等充值店完成</span>' + b('取消', 'small danger', 'cancel', j.id) + '</div>')
       : isSim(j)
-        ? '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="新 SIM 卡价钱 RM · SIM card price"><div class="btnrow">' + b('✓ 新 SIM 卡已给 · SIM given', 'primary', 'done', j.id) + '</div>'
+        ? simInputs(j) + '<div class="btnrow">' + b('✓ 新 SIM 卡已给 · SIM given', 'primary', 'done', j.id) + '</div>'
         : '<div class="btnrow">' + b('复制号码 · Copy', '', 'copy', j.id) + b('✓ 已充值成功 · Done', 'primary', 'done', j.id) + '</div>';
   } else if (j.status === 'DONE') {
     foot = '<div class="row" style="margin-top:6px"><span class="tag ok">✓ 已完成 ' + E(dm(j.done_on)) + '</span>' + (owner ? '<small>' + (j.kedai_status === 'CONFIRMED' ? 'Kedai 已记录 · 已扣薪' : 'Kedai 待处理（薪水月份已锁）') + '</small>' : '') + '</div>';
   } else foot = '<div style="margin-top:6px"><span class="tag bad">已取消 · 改在 Kedai 处理</span></div>';
-  return '<div class="card job">' + head + '<div class="row"><div class="grow"><div class="phone">' + (isSim(j) ? '🆕 买新 SIM 卡' : E(j.phone)) + '</div><small>' + (isSim(j) ? '<b style="color:#945d0c">New SIM card · 不是充值 / NOT a top-up</b>' + (j.telco && j.telco !== '-' ? ' · ' + E(j.telco) : '') : E(j.telco)) + (j.date ? ' · ' + E(dm(j.date)) : '') + '</small></div><div class="amt">' + (isSim(j) && j.amount == null ? '<small>店填价钱</small>' : rm(j.amount)) + '</div></div>' + foot + '</div>';
+  return '<div class="card job">' + head + '<div class="row"><div class="grow"><div class="phone">' + (isSim(j) ? '🆕 买新 SIM 卡' : E(j.phone)) + '</div><small>' + (isSim(j) ? (j.status === 'DONE' ? (j.phone ? '新号码 ' + E(j.phone) : '新 SIM 卡') : '<b style="color:#945d0c">New SIM card · 不是充值 / NOT a top-up</b>') + (j.telco && j.telco !== '-' ? ' · ' + E(j.telco) : '') : E(j.telco)) + (j.date ? ' · ' + E(dm(j.date)) : '') + '</small></div><div class="amt">' + (isSim(j) && j.amount == null ? '<small>店填价钱</small>' : rm(j.amount)) + '</div></div>' + foot + '</div>';
 }
 
 function render() {
@@ -157,7 +161,8 @@ $('#app').addEventListener('click', async e => {
     if (act === 'login') { const r = await sb.auth.signInWithPassword({email: $('#email').value.trim(), password: $('#password').value}); if (r.error) throw Error(r.error.message); busy = false; return load(); }
     if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return;
       if (isSim(j)) { const v = Number(($('#sim-' + CSS.escape(id)) || {}).value); if (!Number.isFinite(v) || v <= 0 || v > 500 || Math.round(v * 100) !== Math.round(v * 100 * 1e6) / 1e6) throw Error('Enter the SIM card price');
-        if (!confirm('买新 SIM 卡 · ' + rm(v) + '\n\n新 SIM 卡已经给了吗？（不是充值）\nNew SIM card handed over? (not a top-up)')) return; data = await rpc('done', {id, confirmed: true, amount: v}); }
+        const tel = (($('#simtel-' + CSS.escape(id)) || {}).value || '').replace(/\D/g, ''); if (tel && (tel.length < 9 || tel.length > 12)) throw Error('Enter a valid new phone number');
+        if (!confirm('买新 SIM 卡 · ' + rm(v) + (tel ? '\n新号码 ' + tel : '') + '\n\n新 SIM 卡已经' + (owner ? '买好' : '给了') + '吗？会扣预付余额，并扣工人薪水 ' + rm(v) + '。\nNew SIM card ' + (owner ? 'bought' : 'handed over') + '?')) return; data = await rpc('done', {id, confirmed: true, amount: v, phone: tel}); }
       else { if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); }
       justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
     if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + (isSim(j) ? '新 SIM 卡' : rm(j?.amount)) + '？\n充值店那边会消失，这一笔回到 Kedai 由你处理。')) return; data = await rpc('cancel', {id}); }
