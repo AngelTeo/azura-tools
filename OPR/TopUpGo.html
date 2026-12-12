@@ -20,7 +20,7 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 12;
+const APP_VERSION = 13;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
@@ -47,7 +47,9 @@ const ZH = {
 const zh = m => ZH[m] || m;
 ZH['Enter the SIM card price'] = '请填 SIM 卡价钱 · Enter the SIM card price';
 ZH['Enter a valid new phone number'] = '新号码不对（9 到 12 个数字）· Check the new number';
-const simInputs = j => '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="新 SIM 卡价钱 RM · SIM card price"><input id="simtel-' + E(j.id) + '" type="tel" inputmode="numeric" maxlength="14" placeholder="新号码（可不填）· New number (optional)">';
+ZH['Choose the telco'] = '请选电讯台 · Choose the telco';
+const TELCOS = [['UMOBILE','U Mobile'],['DIGI','Digi'],['TUNETALK','Tune Talk'],['REDONE','redONE'],['HOTLINK','Hotlink']];
+const simInputs = j => '<select id="simtelco-' + E(j.id) + '" style="display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit"><option value="">电讯台（必选）· Telco (required)</option>' + TELCOS.map(([c, l]) => '<option value="' + c + '">' + l + '</option>').join('') + '</select>' + '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="新 SIM 卡价钱 RM · SIM card price"><input id="simtel-' + E(j.id) + '" type="tel" inputmode="numeric" maxlength="14" placeholder="新号码（会存进工人资料）· New number">';
 const isSim = j => j && j.kind === 'SIM';
 const label = j => isSim(j) ? '买新 SIM 卡' + (j.telco && j.telco !== '-' ? ' · ' + j.telco : '') : j.phone;
 
@@ -162,7 +164,8 @@ $('#app').addEventListener('click', async e => {
     if (act === 'done') { const j = data.jobs.find(x => x.id === id); if (!j || j.status !== 'PENDING') return;
       if (isSim(j)) { const v = Number(($('#sim-' + CSS.escape(id)) || {}).value); if (!Number.isFinite(v) || v <= 0 || v > 500 || Math.round(v * 100) !== Math.round(v * 100 * 1e6) / 1e6) throw Error('Enter the SIM card price');
         const tel = (($('#simtel-' + CSS.escape(id)) || {}).value || '').replace(/\D/g, ''); if (tel && (tel.length < 9 || tel.length > 12)) throw Error('Enter a valid new phone number');
-        if (!confirm('买新 SIM 卡 · ' + rm(v) + (tel ? '\n新号码 ' + tel : '') + '\n\n新 SIM 卡已经' + (owner ? '买好' : '给了') + '吗？会扣预付余额，并扣工人薪水 ' + rm(v) + '。\nNew SIM card ' + (owner ? 'bought' : 'handed over') + '?')) return; data = await rpc('done', {id, confirmed: true, amount: v, phone: tel}); }
+        const telco = (($('#simtelco-' + CSS.escape(id)) || {}).value || ''); if (!telco) throw Error('Choose the telco'); const tlab = (TELCOS.find(t => t[0] === telco) || [, telco])[1];
+        if (!confirm('买新 SIM 卡 · ' + tlab + ' · ' + rm(v) + (tel ? '\n新号码 ' + tel : '') + '\n\n新 SIM 卡已经' + (owner ? '买好' : '给了') + '吗？会扣预付余额，并扣工人薪水 ' + rm(v) + '。\nNew SIM card ' + (owner ? 'bought' : 'handed over') + '?')) return; data = await rpc('done', {id, confirmed: true, amount: v, phone: tel, telco}); }
       else { if (!confirm(j.phone + ' · ' + rm(j.amount) + '\n\n真的充值成功了吗？\nTop-up really successful?')) return; data = await rpc('done', {id, confirmed: true}); }
       justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
     if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + (isSim(j) ? '新 SIM 卡' : rm(j?.amount)) + '？\n充值店那边会消失，这一笔回到 Kedai 由你处理。')) return; data = await rpc('cancel', {id}); }
