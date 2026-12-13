@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 187;
+const APP_VERSION = 188;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1338,7 +1338,7 @@ const Owner = (() => {
         if(!b||!Array.isArray(b.lines)||!Array.isArray(b.items)||!validMoney(m))throw Error('Invalid official purchase / payment response');
         if(!Array.isArray(phones))throw Error('Invalid instalment response');
         if(seq!==ReloadSeq)return ReloadLatest;
-        WH={...w,phones};WHError='';B=b;B.money=m;B.simjob=Object.fromEntries(((tg&&tg.jobs)||[]).filter(j=>j.kind==='SIM'&&j.request_id).map(j=>[j.request_id,j.status]));B.acct=acct&&Array.isArray(acct.stores)&&Array.isArray(acct.pending)?{orders:[],...acct}:{stores:[],pending:[],orders:[]};
+        WH={...w,phones};WHError='';B=b;B.money=m;B.simjob=Object.fromEntries(((tg&&tg.jobs)||[]).filter(j=>j.kind==='SIM'&&j.request_id).map(j=>[j.request_id,j.status]));B.topjob=Object.fromEntries(((tg&&tg.jobs)||[]).filter(j=>(j.kind||'TOPUP')==='TOPUP'&&j.request_id).map(j=>[j.request_id,j.status]));B.acct=acct&&Array.isArray(acct.stores)&&Array.isArray(acct.pending)?{orders:[],...acct}:{stores:[],pending:[],orders:[]};
       }catch(e){
         if(seq!==ReloadSeq)return ReloadLatest;
         WH=null;WHError=e.message;throw e;
@@ -2155,6 +2155,8 @@ const Owner = (() => {
   /* ---------- v18 TOP UP: success and payment are two separate steps ---------- */
   const TOPKEY = () => (B.items.find(i => i.code === 'TOP UP') || {}).id;
   const simAtShop = l => !!(l && B && B.simjob && B.simjob[l.id] === 'PENDING');
+  /* v188: TOP UP already queued in TopUpGo — the phone shop finishes it, Kedai must not confirm it by hand */
+  const topAtShop = l => !!(l && B && B.topjob && B.topjob[l.id] === 'PENDING');
   const MONEY0 = {payments:[], topups:[], settles:[], reimbs:[], suppliers:[], unpaid_buys:[],refunds:[],refund_promises:[],refund_remittances:[]};
   const reimbDue=p=>Number(p.reimbursement_due);
   const reimbPaid=p=>Number(p.reimbursed_amount);
@@ -2176,7 +2178,8 @@ const Owner = (() => {
       <div class="sectionhead">1 · ${Z('Waiting for top-up','等待充值')} (${w.length})</div>`;
     if(!w.length) h += `<div class="empty">${Z('No TOP UP waiting.','没有要充值的。')}</div>`;
     else h += `<div class="card" style="padding:8px 12px"><table class="mx"><thead><tr><th></th><th>${Z('Phone','电话')}</th><th class="num">RM</th><th>${Z('Who','谁')}</th></tr></thead><tbody>${w.map(l => { const d = topDetail(l.detail);
-        return `<tr><td><input type="checkbox" style="width:22px;height:22px;min-height:22px" ${d?'':'disabled'} ${TU.sel[l.id]?'checked':''} onchange="Owner.tuSel('${l.id}',this.checked)"></td><td>${d ? `<b>${esc(d.phone)}</b>${d.telco ? `<div class="hint">${esc(d.telco)}</div>` : ''}` : `<b style="color:var(--red)">${Z('No phone / amount','没有电话或金额')}</b> <button class="btn small light" onclick="Owner.editLine('${l.id}')">✎ ${Z('Edit','改')}</button>`}</td><td class="num"><b>${d ? d.amount : '—'}</b></td><td>${esc(l.worker||'')}<div class="hint">${esc(l.farm)}${l.trip>1?' · '+waitTag(l):''}</div><div>${askTag(l)}</div>${l.salary_already_recorded?`<div class="hint" style="color:var(--warn)">${Z('Salary already recorded; verify actual top-up','原工资已扣；核实实际充值')}</div>`:''}${!l.asked?`<button class="btn small light" onclick="Owner.purchaseEditOpen('${l.id}')">${Z('Edit request date','补要求日期')}</button>`:''}${d ? `<button class="btn small primary" style="margin-top:4px" onclick="Owner.tuOne('${l.id}')">✓ ${l.salary_already_recorded?Z('Record verified top-up…','补录实际充值…'):Z('Succeeded…','充值成功…')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table>
+        const shop = topAtShop(l);
+        return `<tr><td><input type="checkbox" style="width:22px;height:22px;min-height:22px" ${d&&!shop?'':'disabled'} ${TU.sel[l.id]&&!shop?'checked':''} onchange="Owner.tuSel('${l.id}',this.checked)"></td><td>${d ? `<b>${esc(d.phone)}</b>${d.telco ? `<div class="hint">${esc(d.telco)}</div>` : ''}` : `<b style="color:var(--red)">${Z('No phone / amount','没有电话或金额')}</b> <button class="btn small light" onclick="Owner.editLine('${l.id}')">✎ ${Z('Edit','改')}</button>`}</td><td class="num"><b>${d ? d.amount : '—'}</b></td><td>${esc(l.worker||'')}<div class="hint">${esc(l.farm)}${l.trip>1?' · '+waitTag(l):''}</div><div>${askTag(l)}</div>${l.salary_already_recorded?`<div class="hint" style="color:var(--warn)">${Z('Salary already recorded; verify actual top-up','原工资已扣；核实实际充值')}</div>`:''}${!l.asked?`<button class="btn small light" onclick="Owner.purchaseEditOpen('${l.id}')">${Z('Edit request date','补要求日期')}</button>`:''}${shop ? `<div class="tag" style="margin-top:4px;background:#e9f7ee;color:#1d6b45">📶 ${Z('Sent to TopUpGo · phone shop will top up','已传 TopUpGo · 等手机店充')}</div>` : d ? `<button class="btn small primary" style="margin-top:4px" onclick="Owner.tuOne('${l.id}')">✓ ${l.salary_already_recorded?Z('Record verified top-up…','补录实际充值…'):Z('Succeeded…','充值成功…')}</button>` : ''}</td></tr>`; }).join('')}</tbody></table>
         <div class="btnrow" style="margin-top:8px"><button class="btn small light" onclick="Owner.tuAll()">${Z('Tick all','全选')}</button><button class="btn small light" ${nsel?'':'disabled'} onclick="Owner.tuWa()">📲 WhatsApp (${nsel})</button><button class="btn small light" onclick="Owner.nobuyTop()" ${nsel===1?'':'disabled'}>${Z("Won't top up",'不充')}</button></div>
         <div class="hint">${Z('WhatsApp sends only phone + amount. Opening WhatsApp does not mark anything as done or paid.','WhatsApp 只传电话和金额。打开 WhatsApp 不等于已经充值或已经付款。')}</div></div>
         <div class="hint">${Z('Tick boxes are only for WhatsApp / won\'t top up. Each top-up is confirmed on its own row — its own method, payer and date.','勾选只用来传 WhatsApp / 不充。每一笔在自己那一行按「充值成功」，各自选怎么充、谁付钱、日期。')}</div>`;
@@ -2187,12 +2190,12 @@ const Owner = (() => {
     return h;
   }
   const payerOfPay = id => { const p = money().payments.find(x => x.id === id); return p ? (p.source === 'PETTY' ? 'Petty Cash' : p.payer) : ''; };
-  function tuSel(id, on){ TU.sel[id] = on; render(); }
-  function tuAll(){ const w = topWait().filter(l => topDetail(l.detail)); const all = w.every(l => TU.sel[l.id]); for(const l of w) TU.sel[l.id] = !all; render(); }
+  function tuSel(id, on){ if(on && topAtShop(topWait().find(x=>x.id===id))) return; TU.sel[id] = on; render(); }
+  function tuAll(){ const w = topWait().filter(l => topDetail(l.detail) && !topAtShop(l)); const all = w.every(l => TU.sel[l.id]); for(const l of w) TU.sel[l.id] = !all; render(); }
   function tuWa(){ const selected=topWait().filter(l=>TU.sel[l.id]);if(selected.some(l=>l.salary_already_recorded)&&!confirm(Z('Some selected amounts are already in salary. Verify they have NOT already been topped up before sending a new order. Continue?','所选包含已扣薪记录。请先确认尚未实际充值，才发送新的充值要求。继续？')))return;const rows = selected.map(l => topDetail(l.detail)).filter(Boolean);
     if(!rows.length) return; const t = 'TOP UP\n' + rows.map(d => `${d.phone}  RM ${d.amount}`).join('\n'); window.__waLast = t; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
   async function nobuyTop(){ const l = topWait().find(x => TU.sel[x.id]); if(l){ delete TU.sel[l.id]; await nobuy(l.id); } }
-  function tuOne(id){ const l = topWait().find(x => x.id === id && topDetail(x.detail)); if(!l) return;
+  function tuOne(id){ const l = topWait().find(x => x.id === id && topDetail(x.detail)); if(!l || topAtShop(l)) return;
     TD = {ids: [id], method: {[id]: null}, supplier: money().suppliers[0] || '', by: null, date: B.today, newSup: '', op:uuid()}; drawTuDone(); }
   function tuDone(){ const ls = topWait().filter(l => TU.sel[l.id] && topDetail(l.detail)); if(!ls.length) return;
     TD = {ids: ls.map(l => l.id), method: Object.fromEntries(ls.map(l => [l.id, 'SUPPLIER'])), supplier: money().suppliers[0] || '', by: null, date: B.today, newSup: '', op:uuid()}; drawTuDone(); }
