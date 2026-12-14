@@ -656,7 +656,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 123;
+const APP_VERSION = 124;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -760,6 +760,9 @@ async function loadData(){
   let cfr = []; try { cfr = await fetchAll('salary_confirm','worker_id,month,status,note,sent_on,updated_at,by_name'); } catch(e){ console.warn('salary_confirm', e); }
   // v120 (Owner 2026-12-12) 老板红包：加在薪水上（例如工人生孩子）
   let gfr = []; try { gfr = await fetchAll('salary_gift','id,worker_id,month,data', q=>q.is('voided_at',null).order('created_at')); } catch(e){ console.warn('salary_gift', e); }
+  // v124 (Owner 2026-12-15) 工钱里要给的现金：哪一笔已经交到他手上（提醒也显示在 Kedai）
+  let chr = []; try { chr = await fetchAll('salary_cash_hand','cashout_id,given_on'); } catch(e){ console.warn('salary_cash_hand', e); }
+  S.cashHand = {}; chr.forEach(r => S.cashHand[r.cashout_id] = r.given_on);
   S.gift = {}; gfr.forEach(r => ((S.gift[r.month] ??= {})[r.worker_id] ??= []).push(Object.assign({}, r.data, {id:r.id})));
   S.confirm = {}; cfr.forEach(r => (S.confirm[r.month] ??= {})[r.worker_id] = {st:r.status, note:r.note||'', sent:r.sent_on||'', at:(r.updated_at||'').slice(0,10), by:r.by_name||''});
   S.loans = {};
@@ -3722,22 +3725,39 @@ function setPayeeX(wid, mk, patch){ S.payeeX ??= {}; S.payeeX[mk] ??= {}; const 
 
 // ---------- 先付现金 ----------
 function cashOutOf(wid, mk){ return sumBy(((S.cashout||{})[mk]||{})[wid], x => x.amount); }
+// v124：要交到工人手上的现金（家里只收 X 剩下的，或 Pay part in cash 选「还没给」）
+function cashToHand(x){ return !!x && Number(x.amount) > 0 && (x.home != null || x.to_hand === true); }
+function cashGivenOn(x){ return (S.cashHand||{})[x.id] || ''; }
+function cashHandState(wid, mk){ const L = (((S.cashout||{})[mk]||{})[wid] || []).filter(cashToHand); return {n:L.length, todo:L.filter(x => !cashGivenOn(x))}; }
+function cashHandCell(x, wid, mk){
+  if(!cashToHand(x)) return '<span style="color:var(--text3)">given</span>';
+  const g = cashGivenOn(x);
+  return g ? '<span style="color:var(--grn)">✓ Given ' + fmtDay(g) + '</span> <a style="font-size:11px;cursor:pointer;color:var(--text3)" onclick="cashMarkGiven(\'' + x.id + '\',\'' + wid + '\',\'' + mk + '\',true)">undo</a>'
+    : '<span style="color:var(--amb)">⏳ To give</span> <button class="btn btn-sm" onclick="cashMarkGiven(\'' + x.id + '\',\'' + wid + '\',\'' + mk + '\')">Mark given</button>';
+}
+async function cashMarkGiven(id, wid, mk, undo){
+  const {error} = await sb.rpc(undo ? 'salary_cash_ungiven' : 'salary_cash_given', {p_id: id});
+  if(error){ toast('⚠ ' + (/not found/i.test(error.message) ? 'Save first, then try again' : error.message), 3500); return; }
+  S.cashHand ??= {}; if(undo) delete S.cashHand[id]; else S.cashHand[id] = TODAY_KL;
+  toast(undo ? 'Back to «to give»' : 'Marked as given'); openCashOut(wid, mk); refreshCurrentPage();
+}
 function openCashOut(wid, mk){
   mk = mk || monthKey(); const w = getWorker(wid);
   const list = ((S.cashout||{})[mk]||{})[wid] || [];
   const locked = isLocked(mk);
   document.getElementById('modal-title').textContent = 'Cash out: ' + w.name + ' · ' + mk;
   document.getElementById('modal-body').innerHTML =
-    '<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Cash paid during the month is deducted in full from this month\'s net pay and shown on the payslip.</div>'
+    '<div style="font-size:12px;color:var(--text3);margin-bottom:10px;">Cash is deducted in full from this month\'s net pay and shown on the payslip. Cash still to give also shows in Kedai Runcit until you mark it given.</div>'
     + (list.length ? '<table style="width:100%;font-size:12px;border-collapse:collapse;margin-bottom:10px;">'
-        + list.map(x => '<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px;">' + esc(x.date||'') + '</td><td style="padding:6px;">' + esc(x.note||'') + '</td><td style="padding:6px;text-align:right;font-family:monospace;">' + fmtRM(x.amount) + '</td><td style="padding:6px;width:60px;">'
+        + list.map(x => '<tr style="border-bottom:1px solid var(--border);"><td style="padding:6px;">' + esc(x.date||'') + '</td><td style="padding:6px;">' + esc(x.note||'') + '</td><td style="padding:6px;text-align:right;font-family:monospace;">' + fmtRM(x.amount) + '</td><td style="padding:6px;white-space:nowrap;">' + cashHandCell(x, wid, mk) + '</td><td style="padding:6px;width:60px;">'
           + (locked ? '' : '<button class="btn btn-sm btn-red" onclick="voidCashOut(\'' + wid + '\',\'' + mk + '\',\'' + x.id + '\')">Remove</button>') + '</td></tr>').join('')
-        + '<tr><td colspan="2" style="padding:6px;font-weight:700;">Total</td><td style="padding:6px;text-align:right;font-weight:700;font-family:monospace;">' + fmtRM(cashOutOf(wid,mk)) + '</td><td></td></tr></table>'
+        + '<tr><td colspan="2" style="padding:6px;font-weight:700;">Total</td><td style="padding:6px;text-align:right;font-weight:700;font-family:monospace;">' + fmtRM(cashOutOf(wid,mk)) + '</td><td></td><td></td></tr></table>'
       : '<div style="font-size:12px;margin-bottom:10px;">No cash out this month.</div>')
     + (locked ? '<div style="font-size:12px;color:var(--red);">This month is locked.</div>' :
       '<div class="form-grid"><div class="form-row"><label>Date *</label><input id="co-date" type="date" value="' + (TODAY_KL.slice(0,7)===mk ? TODAY_KL : mk + '-01') + '"></div>'
       + '<div class="form-row"><label>Amount RM *</label><input id="co-amt" type="number" step="0.01"></div>'
-      + '<div class="form-row" style="grid-column:1/-1;"><label>Note</label><input id="co-note"></div></div>');
+      + '<div class="form-row" style="grid-column:1/-1;"><label>Note</label><input id="co-note"></div>'
+      + '<div class="form-row" style="grid-column:1/-1;"><label>Cash</label><select id="co-hand"><option value="to">Still to give him (reminder in Kedai Runcit)</option><option value="done">Already given</option></select></div></div>');
   document.getElementById('modal-footer').innerHTML = '<button class="btn" onclick="closeModal()">Close</button>'
     + (locked ? '' : '<button class="btn btn-pri" onclick="addCashOut(\'' + wid + '\',\'' + mk + '\')">Add</button>');
   document.getElementById('modal-overlay').classList.add('on');
@@ -3747,7 +3767,8 @@ function addCashOut(wid, mk){
   if(!d || a <= 0){ toast('⚠ Date and amount are required'); return; }
   if(d.slice(0,7) !== mk){ toast('⚠ Date must be in ' + mk); return; }
   S.cashout ??= {}; S.cashout[mk] ??= {}; S.cashout[mk][wid] ??= [];
-  S.cashout[mk][wid].push({id:'c_' + uid(), date:d, amount:a, note:(document.getElementById('co-note').value||'').trim()});
+  const toHand = (document.getElementById('co-hand')||{}).value !== 'done';
+  S.cashout[mk][wid].push(Object.assign({id:'c_' + uid(), date:d, amount:a, note:(document.getElementById('co-note').value||'').trim()}, toHand ? {to_hand:true} : {}));
   saveAll(); openCashOut(wid, mk); refreshCurrentPage();
 }
 function voidCashOut(wid, mk, id){
@@ -4167,7 +4188,7 @@ function smWorker(wid, mode){
     h += '<div class="ad-lbl">🏠 Send home only · ' + MONTHS[Number(mk.slice(5))-1] + ' salary</div>'
       + '<p>Now: family can get up to <b>' + fmtRM(hm.max) + '</b>' + (hm.rec ? ' · set to <b>' + fmtRM(hm.rec.home) + '</b>, cash to him <b>' + fmtRM(hm.rec.amount) + '</b>' : '') + '</p>'
       + '<input class="fd-in big" id="sm-home" inputmode="decimal" placeholder="Family receives (RM)" value="' + (hm.rec ? hm.rec.home : '') + '">'
-      + '<p style="margin-top:6px">The rest is given to him in cash. It shows on his payslip as cash paid.</p><div class="fd-err" id="sm-err"></div><button class="fd-save" data-act="savehome">Save</button>'
+      + '<p style="margin-top:6px">The rest is given to him in cash. It shows on his payslip as cash paid, and in Kedai Runcit as cash to give until you mark it given.</p><div class="fd-err" id="sm-err"></div><button class="fd-save" data-act="savehome">Save</button>'
       + (hm.rec ? '<button class="ad-opt" data-act="delhome" style="width:100%;margin-top:8px">Send everything home (remove)</button>' : '')
       + '<button class="ad-cancel" data-act="back">Back</button>';
   } else if(mode === 'gift'){
@@ -4183,7 +4204,7 @@ function smWorker(wid, mode){
       + (s.gift ? ln('&#129511; Red packet', '<span style="color:var(--grn)">+ ' + fmtRM(s.gift) + '</span>') : '')
       + ln('Net pay', r.minus ? '<b style="color:var(--red)">− ' + fmtRM(r.minus) + '</b>' : fmtRM(r.net));
     if(r.minus) h += ln('Minus becomes a loan', '<span style="color:var(--grn)">+ ' + fmtRM(r.minus) + '</span>');
-    else h += ln('Cash out', s.cashOut ? '− ' + fmtRM(s.cashOut) : '—', 'm') + (r.pm==='cash' ? ln('Paid in cash', '− ' + fmtRM(s.cashPaid||0), 'm') : '') + ln('Bank fee', r.fee ? '− ' + fmtRM(r.fee) : '—', 'm');
+    else h += ln('Cash out' + (() => { const c = cashHandState(wid, mk); return !c.n ? '' : c.todo.length ? ' <small style="color:var(--amb)">⏳ ' + fmtRM(c.todo.reduce((t, x) => t + Number(x.amount), 0)) + ' to give</small>' : ' <small style="color:var(--grn)">✓ given</small>'; })(), s.cashOut ? '− ' + fmtRM(s.cashOut) : '—', 'm') + (r.pm==='cash' ? ln('Paid in cash', '− ' + fmtRM(s.cashPaid||0), 'm') : '') + ln('Bank fee', r.fee ? '− ' + fmtRM(r.fee) : '—', 'm');
     h += ln(r.pm==='unpaid' ? 'HOLD (not sent)' : 'He gets', fmtRM(r.gets), 't') + '</div>';
     if(r.pm === 'unpaid'){ const hr = holdsOf(wid).find(t => t.kind === 'HOLD' && t.from === mk); h += '<div class="ad-lock" style="margin-top:8px">HOLD' + (hr ? ': ' + esc(hr.note) + ' <small>· ' + esc(hr.by || '—') + ' · ' + fmtDay(hr.at) + '</small>' : '') + '<br><small>See it in HOLD at the top of Summary.</small></div>'; }
     if(r.minus) h += '<div class="ad-lock" style="margin-top:8px">Food, loan and personal are more than his salary. ' + (isLocked(mk) ? 'The minus was added to his loan.' : 'When you lock ' + MONTHS[Number(mk.slice(5))-1] + ', ' + fmtRM(r.minus) + ' is added to his loan and taken from his ' + MONTHS[Number(nextMk(mk).slice(5))-1] + ' salary (you can change it in Advance).') + '</div>';
