@@ -53,11 +53,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v18</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v20</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
 <script src="cropcare_engine.js?v=3"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
-const APP_VERSION=19;
+const APP_VERSION=20;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',COLS=['products','suppliers','ledger','cfg','recipe','farmplan','finding'];
 const S={};COLS.forEach(c=>S[c]=[]);S.old_sprays=[];
@@ -82,7 +82,12 @@ const unit=p=>p&&p.unit==='g'?'g':'ml';
 const leftTxt=(p,l)=>{if(l.untracked)return '';if(l.nocount)return '没点';const v=l.left;if(v==null)return '没点';if(p&&p.sub)return '剩 '+fmt(v/1000)+' L';const pb=packBase(p);return '剩 '+(pb?fmt(v/pb)+' '+packWord(p):fmt(v)+' '+unit(p))};
 const pic=p=>`<div class="pic"><img src="storego_img/${h(p?.id)}.jpg" alt="" onerror="this.replaceWith(document.createTextNode('🧴'))"></div>`;
 function sheet(html){if(!$('#modal').innerHTML){sheet.y=scrollY;document.body.style.top=`-${sheet.y}px`;document.body.classList.add('lock')}$('#modal').innerHTML=`<div class="modal" data-act="close-bg"><div class="sheet">${html}</div></div>`}
-function closeSheet(){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';document.body.classList.remove('lock');document.body.style.top='';scrollTo(0,sheet.y||0)}
+function closeSheet(){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';document.body.classList.remove('lock');document.body.style.top='';scrollTo(0,sheet.y||0);if(cfBack){cfBack=false;dayOff=0;setTimeout(render,0)}}
+let cfBack=false;const CF_DAYS=7,CF_FROM='2026-12-10';
+/* v20：隔天问「喷了没」——今天以前、最近 7 天、有配方但没记喷好了/没喷的日子 */
+function unconfirmed(f){const out=[];const t=todayStr();for(let k=CF_DAYS;k>=1;k--){const d=addDays(t,-k);if(d<CF_FROM)continue;if(!planOn(S,f,d))continue;if(recOn(S,f,d))continue;out.push({d,k})}return out}
+function cfCard(){const rows=[];for(const f of [farmSel])for(const u of unconfirmed(f)){const r=plan(f,u.d);if(!r)continue;rows.push({f,...u,r})}if(!rows.length)return '';rows.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:a.f<b.f?-1:1);
+  return `<div class="card" style="border:2px solid #ea580c;background:#fff7ed;margin:8px 0;padding:10px 12px"><b style="color:#9a3412;font-size:16px">${farmSel} 前几天喷了没？（${rows.length} 天还没回答）</b><div class="tiny">没回答的日子，库存先照配方估；回答了就照实际改。</div>${rows.map(x=>`<div class="row" style="gap:6px;padding:7px 0;border-top:1px solid #fed7aa;align-items:center"><span class="mixtag" style="background:${MIXC[x.r.mix]||'#176448'};color:#fff">${h(x.r.mix)}</span><div class="grow"><b>${dd(x.d)} ${relDay(x.d)||''}</b><div class="tiny">Mix ${h(x.r.mix)} · ${fmt(x.r.tanks)} 桶</div></div><button class="btn p sm neededit" data-act="cf-done" data-f="${x.f}" data-k="${x.k}">喷了</button><button class="btn sm neededit" data-act="cf-skip" data-f="${x.f}" data-k="${x.k}">没喷</button></div>`).join('')}</div>`}
 function before(d){return stockAt(S,d,{last:'none'}).st}
 function extrasOf(f,d){const L=S.ledger.filter(x=>x.t==='plan'&&x.farm===f&&x.date===d&&!x.void).sort((a,b)=>(a.at||'')<(b.at||'')?1:-1);return L[0]?.extras||[]}
 function plan(f,d,opts={}){const st={...before(d)[f]};const ex=opts.ex??extrasOf(f,d);const condIds=ex.filter(x=>x.cond).map(x=>x.pid);
@@ -93,7 +98,7 @@ function plan(f,d,opts={}){const st={...before(d)[f]};const ex=opts.ex??extrasOf
 /* ---------------- TODAY ---------------- */
 function vToday(){const d=day();const seg=[[-1,'昨天'],[0,'今天'],[1,'明天']].map(([k,l])=>`<button class="${dayOff===k?'on':''}" data-day="${k}">${l} ${dd(addDays(todayStr(),k))}</button>`).join('');
   if(!FARMS.includes(farmSel))farmSel=FARMS[0];
-  const ftab=FARMS.map(f=>{const r=plan(f,d);const rec=recOn(S,f,d);const bad=r&&r.lines.some(l=>l.none&&!l.off);const mk=rec?.t==='spray'?'<span style="color:var(--green)"> ✓</span>':rec?.t==='skip'?' <span class="tiny">'+(rec.makeup?'补喷':'没喷')+'</span>':bad?'<span style="color:var(--red)"> ⚠</span>':'';return `<button class="${farmSel===f?'on':''}" data-farm="${f}">${f}${r?' · '+r.mix:''}${mk}</button>`}).join('');
+  const ftab=FARMS.map(f=>{const r=plan(f,d);const rec=recOn(S,f,d);const bad=r&&r.lines.some(l=>l.none&&!l.off);const mk=rec?.t==='spray'?'<span style="color:var(--green)"> ✓</span>':rec?.t==='skip'?' <span class="tiny">'+(rec.makeup?'补喷':'没喷')+'</span>':bad?'<span style="color:var(--red)"> ⚠</span>':'';const uc=dayOff===0?unconfirmed(f).length:0;return `<button class="${farmSel===f?'on':''}" data-farm="${f}">${f}${r?' · '+r.mix:''}${mk}${uc?`<span class="tiny" style="color:#c2410c;font-weight:800"> · ${uc} 天没回答</span>`:''}</button>`}).join('');
   const cards=[farmSel].map(f=>{const r=plan(f,d);const rec=recOn(S,f,d);if(!r)return `<div class="card"><b>${f}</b> <span class="tiny">还没设定配方（到 StoreGo 设定 → 换版本）</span></div>`;
     const ver=S.recipe.find(x=>x.id===r.ver);const bad=r.lines.filter(l=>l.none&&!l.off);
     const st=rec?.t==='spray'?`<span class="badge green">喷好了 · ${fmt(rec.tanks)} 桶 · ${h(rec.by)}</span>`:rec?.t==='skip'?(rec.makeup?`<span class="badge amber">没喷 · ${h(rec.reason||'')} · ${rec.made?'隔天早上补好了':'隔天早上补喷'}</span>`:`<span class="badge grey">没喷 · ${h(rec.reason||'')} · 配方顺延</span>`):cardSeen[f+d]?'<span class="badge blue">已出卡</span>':'<span class="badge amber">还没记</span>';
@@ -108,9 +113,9 @@ function vToday(){const d=day();const seg=[[-1,'昨天'],[0,'今天'],[1,'明天
       ${mkBanner(f,d)}
       <div class="fbar">${st}${rec?'':`<button class="btn neededit" data-act="mix" data-f="${f}">换 Mix</button>`}<span class="cap" style="background:${C}">每桶</span></div>
       ${rows}${off&&!rec?`<p class="tiny">有病害才加：${off}</p>`:''}
-      <div class="row wrapf acts">${rec?`<button class="btn sm neededit" data-act="undo" data-f="${f}">撤回</button>`:`<button class="btn s" data-act="card" data-f="${f}">出喷药卡</button><button class="btn p neededit" data-act="done" data-f="${f}">喷好了</button><button class="btn neededit" data-act="skip" data-f="${f}">没喷</button><button class="btn w sm neededit" data-act="extra" data-f="${f}">＋ 加病害药${extrasOf(f,d).length?' ('+extrasOf(f,d).length+')':''}</button>`}</div></div>`}).join('');
-  return `<div class="eyebrow">SPRAY · ${dd(d)}</div><h1>${dayOff===0?'今天':dayOff<0?'昨天':'明天'}喷什么</h1><button class="btn full" style="margin:4px 0 10px;background:#fff7ed;border:2px solid #ea580c;color:#9a3412;font-weight:900;font-size:16px" data-go="dict" data-dxhome="1">📷 发现问题 · 看图判断</button><div class="seg">${seg}</div><div class="seg" style="margin-top:8px">${ftab}</div>${cards}
-  <p class="tiny">工人回报后按「喷好了」，库存照实际扣。没喷按「没喷」，可选隔天早上补喷（顺序不变）或顺延一天。两样都没按，系统照设定桶数估。</p>`}
+      <div class="row wrapf acts">${rec?`<button class="btn sm neededit" data-act="undo" data-f="${f}">撤回</button>`:`<button class="btn s" data-act="card" data-f="${f}">出喷药卡</button>${dayOff>=0?'':`<button class="btn p neededit" data-act="done" data-f="${f}">喷好了</button><button class="btn neededit" data-act="skip" data-f="${f}">没喷</button>`}<button class="btn w sm neededit" data-act="extra" data-f="${f}">＋ 加病害药${extrasOf(f,d).length?' ('+extrasOf(f,d).length+')':''}</button>`}</div></div>`}).join('');
+  return `<div class="eyebrow">SPRAY · ${dd(d)}</div><h1>${dayOff===0?'今天':dayOff===-1?'昨天':dayOff===1?'明天':dd(d)+' '}喷什么</h1><button class="btn full" style="margin:4px 0 10px;background:#fff7ed;border:2px solid #ea580c;color:#9a3412;font-weight:900;font-size:16px" data-go="dict" data-dxhome="1">📷 发现问题 · 看图判断</button><div class="seg">${seg}</div><div class="seg" style="margin-top:8px">${ftab}</div>${dayOff===0?cfCard():''}${cards}
+  <p class="tiny">${dayOff===0?'今天喷什么照这张卡做。喷了没，明天打开 SprayGo 最上面会问。':'回答喷了没：喷好了 → 库存照实际扣；没喷 → 选隔天补喷、顺延一天，或顺序不变（跳过）。'}没回答的日子，系统先照设定桶数估。</p>`}
 
 /* ---------------- CARD (canvas) ---------------- */
 const MY="'Noto Sans Myanmar','Myanmar Text','Padauk','Noto Sans','Noto Sans SC',sans-serif";
@@ -169,7 +174,7 @@ async function shareCard(){const c=showCard.c,name=`${showCard.f}_Mix_${plan(sho
 
 /* ---------------- DONE / SKIP ---------------- */
 function sheetDone(f){const d=day();const r=plan(f,d);const cond=r.lines.filter(l=>l.off);sheetDone.st={f,extras:[]};
-  sheet(`<h2>${f} 喷好了 · Mix ${r.mix}</h2><label class="l">喷了几桶</label><div class="stepper"><button data-act="tk" data-d="-0.25">−</button><input class="num" id="dtk" inputmode="decimal" value="${fmt(r.tanks)}"><button data-act="tk" data-d="0.25">＋</button></div>
+  sheet(`<h2>${f} ${dd(d)} 喷好了 · Mix ${r.mix}</h2><label class="l">喷了几桶</label><div class="stepper"><button data-act="tk" data-d="-0.25">−</button><input class="num" id="dtk" inputmode="decimal" value="${fmt(r.tanks)}"><button data-act="tk" data-d="0.25">＋</button></div>
   ${cond.length?`<label class="l">有没有加这些（有病害才加）</label>${cond.map(l=>`<label class="row" style="padding:8px 0"><input type="checkbox" data-extra="${h(l.use)}" ${extrasOf(f,day()).some(x=>x.pid===l.use)?'checked':''} style="width:22px;height:22px"><span>${h(P(l.use)?.name)} · 每桶 ${fmt(l.dose)} ${unit(P(l.use))}<div class="tiny">${h(l.cond)}</div></span></label>`).join('')}`:''}
   <div id="dprev"></div><div class="row" style="margin-top:12px"><button class="btn p grow" data-act="done-save" data-f="${f}">记下来</button><button class="btn" data-act="close">取消</button></div>`);donePrev()}
 function doneCalc(){const s=sheetDone.st;const tanks=Number($('#dtk').value)||0;const extras=[...document.querySelectorAll('[data-extra]:checked')].map(x=>x.dataset.extra);
@@ -258,9 +263,9 @@ function mkBanner(f,d){const r=mkPending(f,d);if(!r)return '';const y=r.date;con
   return `<div style="border:2px solid ${C};border-radius:10px;padding:8px 10px;margin:6px 0;background:#fffbeb"><b style="color:${C}">☀ 早上补喷：昨天 ${dd(y)} 的 Mix ${p.mix} · ${fmt(p.tanks)} 桶</b><div class="tiny">昨天${h(r.reason||'')}没喷。早上补完，傍晚照常喷下面这个 Mix。</div>
   <div class="row wrapf acts"><button class="btn s" data-act="mkcard" data-f="${f}">出补喷卡</button><button class="btn p neededit" data-act="mkdone" data-f="${f}">补好了</button><button class="btn neededit" data-act="mkfail" data-f="${f}">没补成（顺延）</button></div></div>`}
 async function mkSet(f,patch,msg){const r=mkPending(f,day());if(!r)return;await put('ledger',{...r,...patch,mkAt:nowIso(),mkBy:ME.name});toast(msg);render()}
-function sheetSkip(f){sheet(`<h2>${f} 没喷</h2><label class="l">之后怎样</label><div class="seg" id="mkseg"><button class="on" data-mk="1">隔天早上补喷</button><button data-mk="0">不补了（顺延）</button></div><p class="tiny" id="mktip">${MKTIP[1]}</p><label class="l">原因</label><div class="seg">${['下雨','叶子湿','缺药','其他'].map((x,i)=>`<button class="${i===0?'on':''}" data-reason="${x}">${x}</button>`).join('')}</div>
-  <div class="row" style="margin-top:12px"><button class="btn p grow" data-act="skip-save" data-f="${f}">记下来</button><button class="btn" data-act="close">取消</button></div>`);sheetSkip.reason='下雨';sheetSkip.mk=true}
-const MKTIP={1:'明天早上补喷今天这个 Mix，傍晚照常喷下一个，顺序不变，库存照配方扣。明天早上补不成，再按「没补成」改成顺延。',0:'今天这个 Mix 改到明天傍晚喷，后面全部顺延一天，今天库存不扣。'};
+function sheetSkip(f){sheetSkip.def=day()<addDays(todayStr(),-1)?'2':'1';sheet(`<h2>${f} ${dd(day())} 没喷</h2><label class="l">之后怎样</label><div class="seg" id="mkseg">${[['1','隔天早上补喷'],['0','顺延一天'],['2','顺序不变（跳过）']].map(([k,l])=>`<button class="${k===sheetSkip.def?'on':''}" data-mk="${k}">${l}</button>`).join('')}</div><p class="tiny" id="mktip">${MKTIP[sheetSkip.def]}</p><label class="l">原因</label><div class="seg">${['下雨','叶子湿','缺药','其他'].map((x,i)=>`<button class="${i===0?'on':''}" data-reason="${x}">${x}</button>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><button class="btn p grow" data-act="skip-save" data-f="${f}">记下来</button><button class="btn" data-act="close">取消</button></div>`);sheetSkip.reason='下雨';sheetSkip.mk=sheetSkip.def}
+const MKTIP={1:'隔天早上补喷这个 Mix，傍晚照常喷下一个，顺序不变，库存照配方扣。补不成，再按「没补成」改成顺延。',0:'这个 Mix 改到隔天喷，后面全部顺延一天，这天库存不扣。',2:'这个 Mix 就跳过、不补，这天库存不扣；隔天照原来的顺序喷下一个 Mix。'};
 function sheetMix(f){const d=day();const cur=plan(f,d);const auto=autoMix(f,d);
   sheet(`<h2>${f} · ${dd(d)} 换 Mix</h2><p class="tiny">原本排的是 Mix ${auto}。换了之后，接下去照这个往下排（例：今天 B → 明天 C → 后天 A）。</p>
   <div class="seg" style="margin:12px 0">${MIXES.map(m=>`<button class="${cur.mix===m?'on':''}" data-act="mix-set" data-f="${f}" data-mix="${m}">Mix ${m}</button>`).join('')}</div>
@@ -269,7 +274,10 @@ function autoMix(f,d){const L=S.ledger.filter(x=>x.t==='mixset'&&x.farm===f&&x.d
 async function mixSave(f,mix){const d=day();const auto=autoMix(f,d);for(const x of S.ledger.filter(x=>x.t==='mixset'&&x.farm===f&&x.date===d&&!x.void))await put('ledger',{...x,void:true,voidAt:nowIso(),voidBy:ME.name});
   if(mix&&mix!==auto)await put('ledger',{id:uid('L'),t:'mixset',date:d,at:nowIso(),by:ME.name,farm:f,mix,auto});
   closeSheet();toast(mix&&mix!==auto?`${f} ${dd(d)} 改成 Mix ${mix}，之后照这个往下排`:`${f} ${dd(d)} 照原本排 Mix ${auto}`);render()}
-async function skipSave(f){await put('ledger',{id:uid('L'),t:'skip',date:day(),at:nowIso(),by:ME.name,farm:f,reason:sheetSkip.reason,makeup:!!sheetSkip.mk});closeSheet();toast(sheetSkip.mk?`${f} 已记：没喷，明早补喷`:`${f} 已记：没喷，配方顺延`);render()}
+async function skipSave(f){const d=day(),m=sheetSkip.mk,nx=addDays(d,1);const keepMix=m==='2'?planOn(S,f,nx)?.mix:null;
+  await put('ledger',{id:uid('L'),t:'skip',date:d,at:nowIso(),by:ME.name,farm:f,reason:sheetSkip.reason,makeup:m==='1',keep:m==='2'||undefined});
+  if(m==='2'&&keepMix){delete S._ri;const auto=planOn(S,f,nx)?.mix;if(auto!==keepMix)await put('ledger',{id:uid('L'),t:'mixset',date:nx,at:nowIso(),by:ME.name,farm:f,mix:keepMix,auto,note:`${dd(d)} 没喷但顺序不变`})}
+  const dl=dd(d);closeSheet();toast(m==='1'?`${f} ${dl} 已记：没喷，隔天早上补喷`:m==='2'?`${f} ${dl} 已记：没喷，跳过，顺序不变`:`${f} ${dl} 已记：没喷，配方顺延`);render()}
 async function undo(f){const rec=recOn(S,f,day());if(!rec||!confirm(`撤回 ${f} ${dd(day())} 的「${rec.t==='spray'?'喷好了':'没喷'}」？`))return;await put('ledger',{...rec,void:true,voidBy:ME.name,voidAt:nowIso()});toast('已撤回');render()}
 
 /* ---------------- HISTORY ---------------- */
@@ -352,12 +360,12 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
   const sbn=e.target.closest('[data-sub]');if(sbn){sub[sbn.dataset.sub]=sbn.dataset.v;render();return}
   const vs=e.target.closest('[data-vs]');if(vs){sheetVer.st[vs.dataset.vs]=vs.dataset.v;sheetVer.st.from=$('#vs-from').value;drawVer();return}
   const fm=e.target.closest('[data-farm]');if(fm){farmSel=fm.dataset.farm;try{localStorage.setItem('sg_farm',farmSel)}catch(_){}render();return}
-  const mk=e.target.closest('[data-mk]');if(mk){sheetSkip.mk=mk.dataset.mk==='1';mk.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===mk));const t=document.getElementById('mktip');if(t)t.textContent=MKTIP[mk.dataset.mk];return}
+  const mk=e.target.closest('[data-mk]');if(mk){sheetSkip.mk=mk.dataset.mk;mk.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===mk));const t=document.getElementById('mktip');if(t)t.textContent=MKTIP[mk.dataset.mk];return}
   const rs=e.target.closest('[data-reason]');if(rs){sheetSkip.reason=rs.dataset.reason;rs.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===rs));return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,f=a.dataset.f;if(act==='close-bg'&&e.target!==a)return;
   try{if(await setAct(act,a))return;switch(act){case 'close':case 'close-bg':closeSheet();break;
     case 'card':a.disabled=true;await showCard(f);a.disabled=false;break;case 'share':await shareCard();break;
-    case 'done':sheetDone(f);break;case 'tk':{const n=$('#dtk');n.value=fmt(Math.max(0,(Number(n.value)||0)+Number(a.dataset.d)));donePrev();break}
+    case 'done':sheetDone(f);break;case 'cf-done':case 'cf-skip':{dayOff=-Number(a.dataset.k);farmSel=f;cfBack=true;render();if(a.dataset.act==='cf-done')sheetDone(f);else sheetSkip(f);break}case 'tk':{const n=$('#dtk');n.value=fmt(Math.max(0,(Number(n.value)||0)+Number(a.dataset.d)));donePrev();break}
     case 'done-save':a.disabled=true;await doneSave(f);break;case 'skip':sheetSkip(f);break;case 'mkcard':a.disabled=true;await showCard(f,addDays(day(),-1));a.disabled=false;break;case 'mkdone':a.disabled=true;await mkSet(f,{made:true},`${f} 已记：早上补好了`);break;case 'mkfail':if(confirm(`${f} 早上没补成？会改成顺延：昨天的 Mix 改到今天傍晚喷，后面全部顺延一天。`)){a.disabled=true;await mkSet(f,{makeup:false},`${f} 已改成顺延`)}break;case 'skip-save':a.disabled=true;await skipSave(f);break;case 'undo':await undo(f);break;
     case 'extra':sheetExtra(f);break;
     case 'mix':sheetMix(f);break;case 'mix-set':a.disabled=true;await mixSave(f,a.dataset.mix);break;case 'mix-reset':a.disabled=true;await mixSave(f,null);break;
