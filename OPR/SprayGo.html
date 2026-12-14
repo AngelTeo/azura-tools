@@ -57,7 +57,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
 <script src="cropcare_engine.js?v=3"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
-const APP_VERSION=18;
+const APP_VERSION=19;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',COLS=['products','suppliers','ledger','cfg','recipe','farmplan','finding'];
 const S={};COLS.forEach(c=>S[c]=[]);S.old_sprays=[];
@@ -184,6 +184,55 @@ function sheetExtra(f){const d=day();const pl=planOn(S,f,d);const r=S.recipe.fin
 /* 遇到什么情况 → 能用什么药（照药品「杀什么」说明找） */
 const PROBS=[['虫',[['蓟马',['蓟马']],['白粉虱',['白粉虱']],['蚜虫',['蚜虫']],['叶蝉',['叶蝉']],['红蜘蛛',['红蜘蛛']],['钻心虫 / 钻果虫',['钻心虫','钻果虫']],['毛虫',['毛虫']],['椿象',['椿象']],['甲虫',['甲虫']]]],
   ['病',[['叶斑',['叶斑']],['炭疽',['炭疽']],['疫病',['疫病']],['霜霉',['霜霉']],['白锈',['白锈']],['果身巧克力色水渍斑',['水渍斑']]]]];
+
+/* 应急配方（Teo 13/12 定）：按状况 → 轻/中/重 → 配好的药单 → 一键加。cfg 'emg' 有就用它，没有用这里 */
+const EMG_LV=['轻','中','重'];
+const EMG_SRC={neugro:'Neugro 配方',foreman:'工头配方',wanneng:'万能配方（AI）',v2:'第 2 版应急表（AI）'};
+const EMG_DEFAULT=[
+ {id:'th1',prob:'蓟马',lv:['轻'],name:'Pegasus ＋ DACO',src:'neugro',tested:false,lines:[{pid:'pegasus-4717sc',dose:50},{pid:'daco-350',dose:150}]},
+ {id:'th2',prob:'蓟马',lv:['中'],name:'Simodis ＋ DACO',src:'neugro',tested:false,lines:[{pid:'simodis',dose:150},{pid:'daco-350',dose:150}]},
+ {id:'th3',prob:'蓟马',lv:['中'],name:'Brightage ＋ DACO',src:'neugro',tested:false,lines:[{pid:'brightage-25ec',dose:null},{pid:'daco-350',dose:150}],note:'Matta 照放（Teo 13/12）'},
+ {id:'th4',prob:'蓟马',lv:['中'],name:'C-Thrips ＋ Simodis',src:'foreman',tested:false,lines:[{pid:'c-thrips',dose:null,src:'系统药品：每桶 6 匙'},{pid:'simodis',dose:150}]},
+ {id:'th5',prob:'蓟马',lv:['重'],name:'Endure',src:'wanneng',tested:false,days:'第 1 天＋第 8 天各一次',lines:[{pid:null,name:'Endure 60SC',dose:50,unit:'ml'}]},
+ {id:'th6',prob:'蓟马',lv:['重'],name:'打 2 次没效：单独 Simodis',src:'v2',tested:false,lines:[{pid:'simodis',dose:150}],note:'换另一组（30），日常配方里没有'},
+ {id:'wf1',prob:'白粉虱',lv:['轻','中'],name:'Pegasus ＋ Taci OD',src:'neugro',tested:true,lines:[{pid:'pegasus-4717sc',dose:50},{pid:'taci-od',dose:150}]},
+ {id:'wf2',prob:'白粉虱',lv:['重'],name:'Plenum',src:'wanneng',tested:false,days:'第 1 天＋第 8 天各一次',lines:[{pid:null,name:'Plenum 50WG',dose:160,unit:'g'}]},
+ {id:'bo1',prob:'钻心虫 / 钻果虫',lv:['轻'],name:'人工：摘虫果、剪枯梢',src:'v2',tested:false,lines:[],manual:'每次采收摘虫果、每周剪枯梢，装袋带出园外丢掉；虫果率连续两次上升马上报老板'},
+ {id:'bo2',prob:'钻心虫 / 钻果虫',lv:['中'],name:'Cofenrin ＋ Palystra',src:'neugro',tested:false,lines:[{pid:'cofenrin-10ec',dose:200},{pid:'palystra',dose:100}]},
+ {id:'bo3',prob:'钻心虫 / 钻果虫',lv:['重'],name:'Match 050',src:'wanneng',tested:false,days:'第 1 天＋第 8 天各一次',lines:[{pid:'match-050ec',dose:100}]},
+ {id:'mi1',prob:'红蜘蛛',lv:['中','重'],name:'Oberon',src:'v2',tested:false,lines:[{pid:'oberon-240sc',dose:250}],note:'红蜘蛛、茶黄螨；有螨才买'},
+ {id:'fr1',prob:'果身巧克力色水渍斑',lv:null,name:'Harpon ＋ Mancozeb',src:'neugro',tested:false,lines:[{pid:'harpon-66wp',dose:100},{pid:'mancozeb',dose:300,ifNotInMix:true}],note:'先确认是这个病'}];
+const EMG_SUB={'daco-350':['amigo-350','impride-305sc','linodor-20sl'],'pegasus-4717sc':['stage-50sc','pollux-481sc'],'cofenrin-10ec':['yifenthrin-10ec']};
+const EMG_GRP={'pegasus-4717sc':'12A','bnb':'5+4A','match-050ec':'15','mus':'4A'};const grp2=p=>grpOf(p)||(p?EMG_GRP[p.id]||'':'');
+const emgAll=()=>{const c=S.cfg.find(x=>x.id==='emg');return Array.isArray(c?.list)&&c.list.length?c.list:EMG_DEFAULT};
+const emgOf=prob=>emgAll().filter(e=>e.prob===prob);
+const emgHasLv=prob=>emgOf(prob).some(e=>Array.isArray(e.lv));
+function emgRow(f,d,ln0,t,stock,inMix,todayG){const p=ln0.pid?P(ln0.pid):null;const ln={...ln0,dose:Number(ln0.dose)>0?Number(ln0.dose):(Number(p?.dose)>0?Number(p.dose):null)};const nm=p?p.name:(ln.name||'—');const u=p?unit(p):(ln.unit||'ml');
+  if(ln.ifNotInMix&&inMix.has(ln.pid))return {nm,txt:'今天的 Mix 已经有，不用再加',cls:'ok',skip:true};
+  if(!p)return {nm,txt:'系统里没有这个药 · 没货',cls:'no',dose:ln.dose,u,missing:true};
+  if(!(Number(ln.dose)>0))return {nm,txt:'用量待填（加了以后在上面填）',cls:'ask',dose:null,u,p};
+  const need=ln.dose*t;const pb=packBase(p);const v=stock[p.id]||0;const g=grp2(p);const clash=g?g.split('+').map(x=>todayG.get(x)).filter(Boolean):[];
+  let txt,cls,short=false;if(!pb){txt='没记库存';cls='ask'}else if(v<=0){txt='这园没货';cls='no';short=true}else if(v<need-1e-6){txt=`剩 ${fmt(v)} ${u}，差 ${fmt(need-v)} · 只够 ${Math.floor(v/ln.dose)} 桶`;cls='no';short=true}else{txt=`剩 ${fmt(v)} ${u} · 够`;cls='ok'}
+  const wh=(pool(S)[p.id]||0);const subs=short?(EMG_SUB[p.id]||[]).map(id=>P(id)).filter(q=>q&&(stock[q.id]||0)>0).map(q=>({q,dose:doseHint(q.id),v:stock[q.id]})):[];
+  return {nm,u,p,dose:ln.dose,need,txt,cls,short,wh,subs,clash:[...new Set(clash)]}}
+function emgBlock(f,d,has){const st=sheetExtra.st;if(!st.prob)return '';const L=emgOf(st.prob);if(!L.length)return '';const lvOn=emgHasLv(st.prob);const lv=st.lv||'轻';
+  const r=plan(f,d);const t=r?.tanks||0;const stock=before(d)[f]||{};const inMix=new Set((r?.lines||[]).filter(l=>!l.off).map(l=>l.use));
+  const todayG=new Map();for(const l of (r?.lines||[]).filter(l=>!l.off&&!l.none)){const g=grp2(P(l.use));if(g)for(const x of g.split('+'))todayG.set(x,P(l.use)?.name)}
+  const seg=lvOn?`<label class="l">多严重（照虫的数量）</label><div class="seg">${EMG_LV.map(x=>`<button class="${lv===x?'on':''}" data-act="ex-lv" data-v="${x}">${x}</button>`).join('')}</div>`:'';
+  const show=L.filter(e=>!lvOn||!Array.isArray(e.lv)||e.lv.includes(lv));
+  const cards=show.length?show.map(e=>{const rows=e.lines.map(ln=>emgRow(f,d,ln,t,stock,inMix,todayG));const bad=rows.some(x=>x.cls==='no');const added=e.lines.length&&e.lines.every(ln=>!ln.pid||has(ln.pid)||(ln.ifNotInMix&&inMix.has(ln.pid)));
+    const badge=`<span class="badge ${e.tested?'green':'amber'}">${h(EMG_SRC[e.src]||e.src)} · ${e.tested?'测试有效':'未测试'}</span>`;
+    const body=rows.map(x=>`<div style="padding:5px 0;border-top:1px solid #eef0f2"><div class="row" style="gap:6px"><b class="grow">${h(x.nm)}</b><span>${x.dose?fmt(x.dose)+' '+x.u:''}${x.need?` <span class="tiny">× ${fmt(t)} 桶 = ${fmt(x.need)} ${x.u}</span>`:''}</span></div>
+      <div class="tiny" style="color:${x.cls==='ok'?'#166534':x.cls==='no'?'#b91c1c':'#92400e'};font-weight:700">${h(x.txt)}${x.short&&x.wh>0?` · 仓库还有 ${packBase(x.p)?fmt(x.wh/packBase(x.p))+' '+packWord(x.p):fmt(x.wh)+' '+x.u}，先分货`:''}</div>
+      ${x.clash&&x.clash.length?`<div class="tiny" style="color:#926212;font-weight:700">今天的 Mix 已经有同组的 ${h(x.clash.join('、'))}</div>`:''}
+      ${x.subs&&x.subs.length?`<div class="tiny" style="margin-top:3px">可以换（同成分）：${x.subs.map(s=>`<button class="btn sm" style="padding:2px 8px;min-height:0;margin:2px 4px 0 0" data-act="ex-add" data-id="${h(s.q.id)}" data-dose="${s.dose||''}" data-cond="0">${h(s.q.name)}${s.dose?' '+fmt(s.dose)+' '+unit(s.q):''} · 剩 ${fmt(s.v)}</button>`).join('')}</div>`:''}</div>`).join('');
+    return `<div class="card" style="margin:8px 0;padding:10px 12px;${e.tested?'border:2px solid #16a34a':''}"><div class="row" style="gap:6px;align-items:flex-start"><b class="grow" style="font-size:16px">${h(e.name)}</b>${badge}</div>
+      ${e.days?`<div class="tiny" style="font-weight:700">${h(e.days)}</div>`:''}${e.note?`<div class="tiny">${h(e.note)}</div>`:''}${e.manual?`<div class="tiny" style="margin-top:4px;font-weight:700">${h(e.manual)}</div>`:''}
+      ${body}${e.lines.some(ln=>ln.pid&&P(ln.pid))?`<button class="btn ${added?'':'s'} full" style="margin-top:8px" data-act="ex-emg" data-id="${h(e.id)}">${added?'已加进今天药单':'一键加进今天药单'+(bad?'（有不够的）':'')}</button>`:''}</div>`}).join(''):`<p class="tiny">「${lv}」这一级没有配方。</p>`;
+  return `${seg}<label class="l">配好的药单 · 今天 Mix ${h(r?.mix||'')} · ${fmt(t)} 桶</label>${cards}`}
+function emgAdd(id){const st=sheetExtra.st;const e=emgAll().find(x=>x.id===id);if(!e)return;const f=st.f,d=day();const r=plan(f,d);const inMix=new Set((r?.lines||[]).filter(l=>!l.off).map(l=>l.use));const got=[],skip=[];
+  for(const ln of e.lines){if(!ln.pid||!P(ln.pid)){skip.push(ln.name||ln.pid);continue}if(ln.ifNotInMix&&inMix.has(ln.pid))continue;if(st.ex.some(x=>x.pid===ln.pid))continue;st.ex.push({pid:ln.pid,dose:Number(ln.dose)||Number(P(ln.pid).dose)||0,cond:false,emg:e.id});got.push(P(ln.pid).name)}
+  drawExtra();toast((got.length?'加了：'+got.join('、'):'没有新加的药')+(skip.length?' · 系统没有：'+skip.join('、'):''))}
 const grpOf=p=>{const m=String(p?.target||'').match(/([0-9]+[A-Z]?(?:\+[0-9]+[A-Z]?)?)\s*组/);return m?m[1]:''};
 function doseHint(pid){const p0=P(pid);if(p0&&Number(p0.dose)>0)return Number(p0.dose);for(const r of S.recipe)for(const m of MIXES)for(const it of r.mixes[m]||[]){if(it.pid===pid)return Number(it.dose);for(const a of [...(it.alts||[]),...(it.pre||[])])if(a.pid===pid)return Number(a.dose)}return null}
 function probBlock(f,d,has){const st=sheetExtra.st;const chips=PROBS.map(([g,L])=>`<div class="tiny" style="margin-top:6px;font-weight:800">${g}</div><div class="row wrapf" style="gap:6px;margin-top:4px">${L.map(([n])=>`<button class="btn sm ${st.prob===n?'p':''}" data-act="ex-prob" data-v="${h(n)}">${h(n)}</button>`).join('')}</div>`).join('');
@@ -192,7 +241,7 @@ function probBlock(f,d,has){const st=sheetExtra.st;const chips=PROBS.map(([g,L])
     const inMix=new Set(r.lines.filter(l=>!l.off).map(l=>l.use));const C=S.products.filter(p=>p.active!==false&&!has(p.id)&&!inMix.has(p.id)&&kw.some(k=>String(p.target||'').includes(k))&&!String(p.target||'').includes('不放进喷药桶')).map(p=>{const pb=packBase(p);const v=stock[p.id];const ok=!pb||v>0;const g=grpOf(p);const clash=g?g.split('+').map(x=>todayG.get(x)).filter(Boolean):[];return {p,ok,v,g,clash,dose:doseHint(p.id)}})
       .sort((a,b)=>(b.ok-a.ok)||(a.clash.length-b.clash.length)||a.p.name.localeCompare(b.p.name));
     list=C.length?`<div class="list" style="margin-top:8px">${C.map(c=>`<div style="${c.ok?'':'opacity:.55'}">${pic(c.p)}<div class="grow"><b>${h(c.p.name)}</b><div class="tiny" style="color:#a63638">${h(c.p.target)}</div><div class="tiny">${c.ok?(packBase(c.p)?'这园'+leftTxt(c.p,{left:c.v}):'有'):'这园没货'}${c.dose?` · 每桶 ${fmt(c.dose)} ${unit(c.p)}`:' · 用量要自己填'}</div>${c.clash.length?`<div class="tiny" style="color:#926212;font-weight:700">今天的 Mix 已经有同组的 ${h([...new Set(c.clash)].join('、'))}，最好换别组</div>`:''}</div>${c.ok?(c.dose?`<button class="btn s sm" data-act="ex-add" data-id="${h(c.p.id)}" data-dose="${c.dose}" data-cond="0">加</button>`:`<button class="btn sm" data-act="ex-pick" data-id="${h(c.p.id)}">选</button>`):''}</div>`).join('')}</div>`:'<p class="tiny">药品里还没有写「杀这个」的药。到 StoreGo「设定 → 药品」补说明，或在下面自己选。</p>'}
-  return `<label class="l">遇到什么情况？</label>${chips}${list}`}
+  const eL=st.prob?emgOf(st.prob).length:0;return `<label class="l">遇到什么情况？</label>${chips}${emgBlock(f,d,has)}${eL?'<label class="l">其他能用的药（单样）</label>':''}${list}`}
 function drawExtra(){const {f,ex}=sheetExtra.st;const d=day();const pl=planOn(S,f,d);const vers=[pl?.ver,...S.recipe.map(x=>x.id)];const seen=new Set();const cands=[];
   for(const v of vers){const r=S.recipe.find(x=>x.id===v);if(!r)continue;for(const m of MIXES)for(const it of r.mixes[m]||[])if(it.cond&&!seen.has(it.pid)){seen.add(it.pid);cands.push({pid:it.pid,dose:Number(it.dose),cond:v===pl?.ver&&(r.mixes[pl.mix]||[]).some(x=>x.pid===it.pid&&x.cond),note:it.cond})}}
   const has=pid=>ex.some(x=>x.pid===pid);
@@ -203,7 +252,7 @@ function drawExtra(){const {f,ex}=sheetExtra.st;const d=day();const pl=planOn(S,
   <label class="l">${sheetExtra.st.prob?'都不合适？自己选药':'或直接选药'}</label><select id="ex-p"><option value="">— 选药 —</option>${S.products.filter(p=>p.active!==false&&['杀虫剂','杀菌剂','生物制剂','营养 / 叶面肥'].includes(p.kind)&&!has(p.id)).sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<option value="${h(p.id)}">${h(p.name)}（${h(p.kind.replace(' / 叶面肥',''))}）${p.target?' · '+h(p.target.split(/（|·/)[0].trim()):''}</option>`).join('')}</select>
   <div class="row" style="margin-top:6px"><input class="num" id="ex-d" inputmode="decimal" placeholder="每桶"><span class="tiny">ml 或 g</span><span class="grow"></span><button class="btn s sm" data-act="ex-add-other">加</button></div>
   <div class="row" style="margin-top:14px"><button class="btn p grow" data-act="ex-save">存</button><button class="btn" data-act="close">取消</button></div>`)}
-async function exSave(){const {f,ex}=sheetExtra.st;await put('ledger',{id:uid('L'),t:'plan',date:day(),at:nowIso(),by:ME.name,farm:f,extras:ex});closeSheet();toast(ex.length?`${f} 今天加了：${ex.map(x=>P(x.pid)?.name).join('、')}`:`${f} 今天没有加病害药`);render()}
+async function exSave(){const {f,ex}=sheetExtra.st;document.querySelectorAll('[data-exdose]').forEach(i=>{const k=Number(i.dataset.exdose);if(ex[k])ex[k].dose=Number(i.value)||0});const z=ex.filter(x=>!(Number(x.dose)>0));if(z.length){toast('⚠ 还没填用量：'+z.map(x=>P(x.pid)?.name).join('、'));return}await put('ledger',{id:uid('L'),t:'plan',date:day(),at:nowIso(),by:ME.name,farm:f,extras:ex});closeSheet();toast(ex.length?`${f} 今天加了：${ex.map(x=>P(x.pid)?.name).join('、')}`:`${f} 今天没有加病害药`);render()}
 function mkPending(f,d){const y=addDays(d,-1);const r=recOn(S,f,y);return r&&r.t==='skip'&&r.makeup&&!r.made?r:null}
 function mkBanner(f,d){const r=mkPending(f,d);if(!r)return '';const y=r.date;const p=plan(f,y);if(!p)return '';const C=MIXC[p.mix]||'#176448';
   return `<div style="border:2px solid ${C};border-radius:10px;padding:8px 10px;margin:6px 0;background:#fffbeb"><b style="color:${C}">☀ 早上补喷：昨天 ${dd(y)} 的 Mix ${p.mix} · ${fmt(p.tanks)} 桶</b><div class="tiny">昨天${h(r.reason||'')}没喷。早上补完，傍晚照常喷下面这个 Mix。</div>
@@ -312,7 +361,9 @@ document.addEventListener('click',async e=>{const g=e.target.closest('[data-go]'
     case 'done-save':a.disabled=true;await doneSave(f);break;case 'skip':sheetSkip(f);break;case 'mkcard':a.disabled=true;await showCard(f,addDays(day(),-1));a.disabled=false;break;case 'mkdone':a.disabled=true;await mkSet(f,{made:true},`${f} 已记：早上补好了`);break;case 'mkfail':if(confirm(`${f} 早上没补成？会改成顺延：昨天的 Mix 改到今天傍晚喷，后面全部顺延一天。`)){a.disabled=true;await mkSet(f,{makeup:false},`${f} 已改成顺延`)}break;case 'skip-save':a.disabled=true;await skipSave(f);break;case 'undo':await undo(f);break;
     case 'extra':sheetExtra(f);break;
     case 'mix':sheetMix(f);break;case 'mix-set':a.disabled=true;await mixSave(f,a.dataset.mix);break;case 'mix-reset':a.disabled=true;await mixSave(f,null);break;
-    case 'ex-prob':sheetExtra.st.prob=sheetExtra.st.prob===a.dataset.v?null:a.dataset.v;drawExtra();break;
+    case 'ex-prob':sheetExtra.st.prob=sheetExtra.st.prob===a.dataset.v?null:a.dataset.v;sheetExtra.st.lv='轻';drawExtra();break;
+    case 'ex-lv':sheetExtra.st.lv=a.dataset.v;drawExtra();break;
+    case 'ex-emg':emgAdd(a.dataset.id);break;
     case 'ex-pick':{$('#ex-p').value=a.dataset.id;$('#ex-d').focus();toast('填每桶用量，再按「加」');break}
     case 'ex-add':sheetExtra.st.ex.push({pid:a.dataset.id,dose:Number(a.dataset.dose),cond:a.dataset.cond==='1'});drawExtra();break;
     case 'ex-add-other':{const pid=$('#ex-p').value,dose=Number($('#ex-d').value);if(!pid||!(dose>0)){toast('⚠ 选药、填每桶多少');return}sheetExtra.st.ex.push({pid,dose});drawExtra();break}
