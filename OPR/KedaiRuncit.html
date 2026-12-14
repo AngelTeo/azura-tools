@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 190;
+const APP_VERSION = 191;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1646,7 +1646,9 @@ const Owner = (() => {
   async function dvSave(f){
     const d=dvState(f);if(WHBusy||d.submitted)return;const p=dvPayload(f,d);if(!p){render();return;}
     d.submitted={...p,op_id:uuid()};WHBusy=true;busy(1);render();let saved=false;
-    try{const r=await rpc('shop_owner_wh',d.submitted);if(!r?.ok)throw Error('Unexpected response');saved=true;delete DV[f];await reload();toast(Z('Delivery completed · saved to history','交货完成 · 已进入历史'));}
+    const simGiven=(d.submitted.rows||[]).map(x=>B.lines.find(l=>l.id===x.request_id)).filter(l=>l&&(B.items.find(i=>i.id===l.item_id)||{}).code==='SIM CARD').map(l=>who(l));
+    try{const r=await rpc('shop_owner_wh',d.submitted);if(!r?.ok)throw Error('Unexpected response');saved=true;delete DV[f];await reload();toast(Z('Delivery completed · saved to history','交货完成 · 已进入历史'));
+      if(simGiven.length&&confirm(Z('SIM card given to ','SIM 卡已发给 ')+simGiven.join(', ')+'\n\n'+Z('Go to TopUpGo to record the telco and new number?','去 TopUpGo 补电讯台和新号码？')))location.href='TopUpGo.html#simreg';}
     catch(e){
       if(saved){toast(Z('Saved; refresh to verify','已保存，请刷新核对'));}
       else{
