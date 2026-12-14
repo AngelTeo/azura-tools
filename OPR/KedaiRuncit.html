@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 193;
+const APP_VERSION = 194;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1869,8 +1869,8 @@ const Owner = (() => {
     const l=B.lines.find(x=>x.id===id);if(!l||l.status!=='REQUESTED'||whOrdered(l)||l.pay_id||l.buy||l.reserved)return;
     const members=l.bottle_id?B.lines.filter(x=>x.bottle_id===l.bottle_id&&x.status==='REQUESTED'):[l];if(members.some(m=>m.salary_already_recorded))return toast(Z('Original salary expense exists; reconcile before cancelling','已有原工资扣款，请先核对工资再取消'));const names=l.bottle_id?members.map(who).join(' / '):who(l);
     const msg=Z('Cancel this request?','确定取消这笔申请？')+'\n'+l.item+' · '+l.farm+' · '+(l.detail||'')+' · × '+(l.bottle_id?1:l.qty)+(names?'\n'+names:'')+(l.bottle_id?'\n'+Z('Cancels the whole shared bottle request.','此操作取消整瓶共同申请。'):'');
-    /* v190: ask why — "不买" shows to the leader as 老板不买; "重复／输错" is a correction the leader does not see */
-    openModal('<h2>'+esc(Z('Cancel this request?','取消这笔申请？'))+'</h2><p class="mut" style="white-space:pre-line">'+esc(msg.split('\n').slice(1).join('\n'))+'</p><div style="display:grid;gap:10px;margin-top:10px"><button class="btn block" onclick="Owner.cancelPurchaseGo(\''+id+'\',\'NOBUY\')">✗ '+esc(Z('Not buying — leader sees “owner not buying”','不买（工头会看到「老板不买」）'))+'</button><button class="btn block" onclick="Owner.cancelPurchaseGo(\''+id+'\',\'MISTAKE\')">↺ '+esc(Z('Duplicate / entered wrongly — leader does not see it','重复／输错（工头看不到）'))+'</button></div><div class="modalfoot"><button class="btn light block" onclick="closeModal()">'+esc(Z('Back','返回'))+'</button></div>');
+    /* v190: ask why — "不买" vs "重复／输错". v194: since v193 neither shows on the leader screen; the request just leaves the leader's list */
+    openModal('<h2>'+esc(Z('Cancel this request?','取消这笔申请？'))+'</h2><p class="mut" style="white-space:pre-line">'+esc(msg.split('\n').slice(1).join('\n'))+'</p><div style="display:grid;gap:10px;margin-top:10px"><button class="btn block" onclick="Owner.cancelPurchaseGo(\''+id+'\',\'NOBUY\')">✗ '+esc(Z('Not buying — leaves the leader’s list','不买（单从工头清单消失）'))+'</button><button class="btn block" onclick="Owner.cancelPurchaseGo(\''+id+'\',\'MISTAKE\')">↺ '+esc(Z('Duplicate / entered wrongly — leader does not see it','重复／输错（工头看不到）'))+'</button></div><div class="modalfoot"><button class="btn light block" onclick="closeModal()">'+esc(Z('Back','返回'))+'</button></div>');
   }
   async function cancelPurchaseGo(id,mode){
     if(PurchaseCancelBusy)return;closeModal();
