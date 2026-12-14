@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 192;
+const APP_VERSION = 193;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -698,7 +698,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
       ${cardBtn('🍆', `${t('harv')} · ${dm(klToday())}`, !H ? t('harvTodo') : H.bakulDone ? '✓ ' + t('harvDone')(H.n) : t('harvSent')(H.n), 'Leader.openHarvest()', H && H.bakulDone ? 'done' : 'todo')}
       ${deliveryRetryBanner()}<div class="tiles4">${[...TILES].sort((a,b)=>a.order-b.order).map(tile).join('')}</div><button class="btn block" style="margin:8px 0" onclick="Leader.openReceipts('HISTORY')">📒 ${specLabel('Delivery history / report a problem','交货历史／报告异常','ပစ္စည်းမှတ်တမ်း / ပြဿနာတင်ပြရန်')}</button>
       ${L.length ? '' : `<div class="empty">${t('empty')}</div>`}
-      ${sec(t('carry'),carry)}${sec(t('cur'),cur)}${[...new Set(food.map(l=>l.round))].sort().map(d=>`<div class="sectionhead">🥬 ${esc(ct('FOOD','title'))} · ${esc(d||'—')}</div>${food.filter(l=>l.round===d).map(row).join('')}`).join('')}${sec(t('bought'), bought)}${sec(t('nobuy'), nob)}`;
+      ${sec(t('carry'),carry)}${sec(t('cur'),cur)}${[...new Set(food.map(l=>l.round))].sort().map(d=>`<div class="sectionhead">🥬 ${esc(ct('FOOD','title'))} · ${esc(d||'—')}</div>${food.filter(l=>l.round===d).map(row).join('')}`).join('')}${sec(t('bought'), bought)}`;
   }
   async function pickFarm(f){if(LeaderBusy||PhotoBusy)return;LeaderBusy=true;busy(1);try{await load(f);ui={view:'home'};}catch(e){toast(t('err'));}finally{LeaderBusy=false;busy(0);render();}}
   async function cancel(id){ if(!confirm(t('cancelQ'))) return; busy(1);
