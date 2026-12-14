@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 195;
+const APP_VERSION = 196;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -627,7 +627,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   function header(){ $('#hdr').innerHTML = `<span class="brand">🛍️ Kedai Runcit <small style="font-size:11px;font-weight:500;opacity:.8">v${APP_VERSION}</small></span>${langBar()}`; }
   function setLang(l){ LANG = l; lsSet(LK(), l); document.documentElement.lang = l; render(); }
 
-  async function load(target=FARM){const next=await call('shop_hello',{device_key:deviceKey(),ua:navigator.userAgent.slice(0,200),farm:target||undefined});if(!next||!['ACTIVE','PENDING','REVOKED','PIN'].includes(next.status)||next.status==='ACTIVE'&&(!next.farm||!Array.isArray(next.workers)||!Array.isArray(next.items)||!Array.isArray(next.lines)))throw Error('Invalid farm data');D=next;if(D.status==='ACTIVE'){FARM=D.farm;lsSet(FK(),FARM);}}
+  async function load(target=FARM){const next=await call('shop_hello',{device_key:deviceKey(),ua:navigator.userAgent.slice(0,200),farm:target||undefined});if(!next||!['ACTIVE','PENDING','REVOKED','PIN'].includes(next.status)||next.status==='ACTIVE'&&(!next.farm||!Array.isArray(next.workers)||!Array.isArray(next.items)||!Array.isArray(next.lines)))throw Error('Invalid farm data');D=next;if(D.status==='ACTIVE'){FARM=D.farm;lsSet(FK(),FARM);if(BOSS_WA===null){BOSS_WA='';rpc('shop_boss_wa',MGR?{}:{device_key:deviceKey()}).then(v=>{BOSS_WA=/^\d{10,15}$/.test(String(v||''))?String(v):'';}).catch(()=>{BOSS_WA='';});}}}
   async function start(){
     document.documentElement.lang = LANG;
     try { await load(); } catch(e){ header(); return gate(/Too many/.test(e.message) ? 'Please try again later.' : 'This page is not available.'); }
@@ -932,7 +932,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
       if(!saveCart()){ui.pending=null;return;}
     }
     const payload=ui.pending,k=ui.kind;if(payload.farm!==FARM||payload.manager!==MGR)return;LeaderBusy=true;busy(1);let saved=false;
-    try{const r=await rpc('shop_leader_submit',{...payload,...(!MGR?{device_key:deviceKey()}:{})});if(!r?.ok)throw Error('Unconfirmed save');saved=true;storeDraft(k,{cart:{},pending:null,sheet:null});const topSent=topBatch(payload);ui={view:'done',what:k==='FOOD'?'food':'add',foodExtra:k==='FOOD',savedCount:r.count,catalogueCount:Number(r.catalogue_count)||0,topSent};await load();}
+    try{const r=await rpc('shop_leader_submit',{...payload,...(!MGR?{device_key:deviceKey()}:{})});if(!r?.ok)throw Error('Unconfirmed save');saved=true;storeDraft(k,{cart:{},pending:null,sheet:null});const topSent=topBatch(payload),bossText=addText(payload,k);ui={view:'done',what:k==='FOOD'?'food':'add',foodExtra:k==='FOOD',savedCount:r.count,catalogueCount:Number(r.catalogue_count)||0,topSent,bossText};await load();}
     catch(e){toast(saved?specLabel('Saved — refresh','已保存，请刷新','သိမ်းပြီးပါပြီ။'):specLabel('Not confirmed — retry saved batch','未确认成功，请重试原批次','မသေချာသေးပါ။ ဒီစာရင်းကို ထပ်ပို့ပါ။'));if(!saved)try{await load();}catch(x){}}
     finally{LeaderBusy=false;busy(0);render();scrollTo(0,0);}
   }
@@ -988,7 +988,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     }catch(e){toast(specLabel('Could not load last order — retry','无法读取上次订单，请重试','အရင်စာရင်း မရပါ။ ထပ်ကြိုးစားပါ။'));}
     finally{LeaderBusy=false;busy(0);render();}
   }
-  async function commitFood(){if(LeaderBusy||D?.status!=='ACTIVE'||D.farm!==FARM||ui.round!==activeRound())return;const its={};for(const [id,q] of Object.entries(ui.qty))if(q>0)its[id]=q;if(!ui.foodPending&&Object.entries(its).some(([id,q])=>!validFoodQty(items('FOOD').find(i=>i.id===id),Number(q)))){toast(specLabel('Check quantity and unit','请核对商品数量及单位','အရေအတွက်နှင့် ယူနစ် စစ်ပါ။'));return;}if(!ui.foodPending){ui.foodPending={op_id:uuid(),manager:MGR,farm:FARM,round:ui.round,items:its,baseline:ui.baseline};if(!storeDraft('FOOD_REGULAR',{round:ui.round,qty:ui.qty,baseline:ui.baseline,pending:ui.foodPending})){ui.foodPending=null;return;}}LeaderBusy=true;busy(1);let saved=false;try{const r=await rpc('shop_leader_food_save',{...ui.foodPending,...(!MGR?{device_key:deviceKey()}:{})});if(!r?.ok)throw Error('Unconfirmed save');saved=true;lsSet('runcit_last_food_'+FARM,its);storeDraft('FOOD_REGULAR',null);ui={view:'done',what:'food',savedCount:r.count};await load();}catch(e){toast(saved?specLabel('Saved — refresh','已保存，请刷新','သိမ်းပြီးပါပြီ။'):specLabel('Not confirmed — retry saved order','未确认，请重试原单','ဒီစာရင်းကို ထပ်ပို့ပါ။'));}finally{LeaderBusy=false;busy(0);render();scrollTo(0,0);}}
+  async function commitFood(){if(LeaderBusy||D?.status!=='ACTIVE'||D.farm!==FARM||ui.round!==activeRound())return;const its={};for(const [id,q] of Object.entries(ui.qty))if(q>0)its[id]=q;if(!ui.foodPending&&Object.entries(its).some(([id,q])=>!validFoodQty(items('FOOD').find(i=>i.id===id),Number(q)))){toast(specLabel('Check quantity and unit','请核对商品数量及单位','အရေအတွက်နှင့် ယူနစ် စစ်ပါ။'));return;}if(!ui.foodPending){ui.foodPending={op_id:uuid(),manager:MGR,farm:FARM,round:ui.round,items:its,baseline:ui.baseline};if(!storeDraft('FOOD_REGULAR',{round:ui.round,qty:ui.qty,baseline:ui.baseline,pending:ui.foodPending})){ui.foodPending=null;return;}}LeaderBusy=true;busy(1);let saved=false;try{const r=await rpc('shop_leader_food_save',{...ui.foodPending,...(!MGR?{device_key:deviceKey()}:{})});if(!r?.ok)throw Error('Unconfirmed save');saved=true;lsSet('runcit_last_food_'+FARM,its);storeDraft('FOOD_REGULAR',null);const bossText=foodText(its,ui.foodPending?.round||ui.round);ui={view:'done',what:'food',savedCount:r.count,bossText};await load();}catch(e){toast(saved?specLabel('Saved — refresh','已保存，请刷新','သိမ်းပြီးပါပြီ။'):specLabel('Not confirmed — retry saved order','未确认，请重试原单','ဒီစာရင်းကို ထပ်ပို့ပါ။'));}finally{LeaderBusy=false;busy(0);render();scrollTo(0,0);}}
 
   /* ---------- roll call ---------- */
   function startAtt(){ attDraft = {}; const a = D.att || {}; for(const w of D.workers||[]) if(a[w.id] && CODE_ST[a[w.id].code]) attDraft[w.id] = {st: CODE_ST[a[w.id].code], why: a[w.id].why || undefined};
@@ -1012,11 +1012,28 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   async function saveAtt(){
     if(attIssue()) return; busy(1);
     try { await call('shop_att_save', {device_key: deviceKey(), farm: FARM, marks: (D.workers||[]).map(w => ({worker_id: w.id, st: attDraft[w.id].st, why: attDraft[w.id].why}))});
-      await load(); ui = {view:'home'}; toast(t('attSaved')); }
-    catch(e){ toast(t('err') + ' · ' + e.message); }
-    busy(0); render(); scrollTo(0,0);
+      ATT_MSG=attText(); await load(); ui = {view:'home'}; toast(t('attSaved')); }
+    catch(e){ ATT_MSG=''; toast(t('err') + ' · ' + e.message); }
+    busy(0); render(); scrollTo(0,0); if(ATT_MSG) attAsk();
   }
 
+  /* v196: notices go straight to the boss's own WhatsApp number (owner_data.shop_setting boss_wa); no number -> pick a chat */
+  let BOSS_WA=null,ATT_MSG='';
+  function bossWa(text){if(!text)return;closeModal();window.open('https://wa.me/'+(BOSS_WA||'')+'?text='+encodeURIComponent(text),'_blank','noopener');}
+  const bossBtn=(fn,n)=>`<button class="btn primary block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="${fn}">📲 ${esc(specLabel('Tell boss','通知老板','သူဌေးကို အသိပေးမယ်'))}${n?' ('+n+')':''}</button>`;
+  const ddmm=()=>{const d=String(D?.today||klToday());return d.slice(8,10)+'/'+d.slice(5,7);};
+  const ATT_WHY={sick:'生病',busy:'有事',other:'其他'};
+  function attText(){const ws=(D.workers||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));const off=ws.filter(w=>attDraft[w.id]?.st==='off'),half=ws.filter(w=>attDraft[w.id]?.st==='half');if(!off.length&&!half.length)return '';
+    const work=ws.filter(w=>attDraft[w.id]?.st==='work').length;
+    return '*'+FARM+' · 点名 '+ddmm()+'*\n'+(off.length?'\n没上班 ('+off.length+')：\n'+off.map(w=>'• '+w.name+' — '+(ATT_WHY[attDraft[w.id].why]||'')).join('\n')+'\n':'')+(half.length?'\n半天 ('+half.length+')：\n'+half.map(w=>'• '+w.name).join('\n')+'\n':'')+'\n上班 '+work+' · 半天 '+half.length+' · 没上班 '+off.length;}
+  function attAsk(){const t0=ATT_MSG;if(!t0)return;openModal('<h2>📋 '+esc(specLabel('Someone is not working today','今天有人缺席','ဒီနေ့ မဆင်းတဲ့သူ ရှိတယ်'))+'</h2><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">'+esc(t0.replace(/\*/g,''))+'</pre>'+bossBtn('Leader.attBoss()')+'<button class="btn block" style="margin-top:10px" onclick="closeModal()">'+esc(t('close'))+'</button>');}
+  function attBoss(){bossWa(ATT_MSG);}
+  const ZH_TILE={PERSONAL:'个人想买',SHARED:'大家共用',FARM:'园里用品',FOOD:'买菜'};
+  function addText(payload,k){const rs=(payload?.requests||[]).filter(q=>!isTop(q.item_id?itemById(q.item_id):null));if(!rs.length)return '';
+    const nm=id=>(D?.workers||[]).find(x=>x.id===id)?.name||'?';
+    return '*'+payload.farm+' · '+(ZH_TILE[k]||k)+' · '+ddmm()+'*\n'+rs.map((q,i)=>(i+1)+'. '+(q.item_id?itemById(q.item_id).label:q.custom_name)+' × '+q.qty+(q.detail?' ('+q.detail+')':'')+(q.workers&&q.workers.length?' — '+q.workers.map(nm).join(' / '):'')).join('\n');}
+  function foodText(its,round){const ks=Object.entries(its||{});if(!ks.length)return '';const f=items('FOOD');return '*'+FARM+' · 这次买菜 · '+ddmm()+'*\n'+(round?'送货 '+String(round).slice(8,10)+'/'+String(round).slice(5,7)+'\n':'')+ks.map(([id,q],i)=>{const it=f.find(x=>x.id===id)||{};return (i+1)+'. '+(it.label||'?')+' × '+q+(it.unit?' '+it.unit:'');}).join('\n');}
+  function bossNotify(){bossWa(ui.bossText||'');}
   /* v154: TOP UP just sent by the Leader -> one plain-text WhatsApp to the boss (names, phone, RM, total) */
   function topBatch(payload){
     const out=[];
@@ -1032,12 +1049,13 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     const d=new Date(),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
     return '*TOP UP '+dd+'*\n\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n*'+x.phone+'*\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount).toFixed(2)).join('\n\n');
   }
-  function topWa(){const rows=ui.topSent||[];if(!rows.length)return;window.open('https://wa.me/?text='+encodeURIComponent(topWaText(rows)),'_blank','noopener');}
+  function topWa(){const rows=ui.topSent||[];if(!rows.length)return;bossWa(topWaText(rows));}
 
   /* ---------- after adding: send WhatsApp ---------- */
   function donePage(){
     const n=ui.savedCount??lines().filter(l=>l.status==='REQUESTED').length;
     return `<div class="donebox" style="margin-top:8px"><div class="tick">✅</div><h2 style="margin:6px 0">${esc((ui.what === 'food' ? t('foodAdded') : t('added')).replace(' ✓',''))}</h2><div class="sub">${esc(FARM)} · ${n} ${t('items')}</div>${ui.catalogueCount?`<div class="note" style="margin:12px 0 0">${esc(specLabel('Named items saved in catalogue · choose directly next time','有名称的商品已存入商品资料库 · 下次直接选择','နာမည်ပါ ပစ္စည်းများကို စာရင်းထဲ သိမ်းပြီးပါပြီ။ နောက်တစ်ခါ တိုက်ရိုက်ရွေးနိုင်ပါသည်။'))}</div>`:''}</div>
+      ${ui.bossText?bossBtn('Leader.bossNotify()'):''}
       ${(ui.topSent||[]).length?`<button class="btn primary block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="Leader.topWa()">📲 ${esc(specLabel('Send TOP UP to boss','TOP UP 传给老板','TOP UP သူဌေးကို ပို့မယ်'))} (${ui.topSent.length})</button>`:''}
       ${(ui.topSent||[]).length?'':`<button class="btn gold block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="Leader.showCard()">${t('wa')}</button>`}
       ${ui.foodExtra?`<button class="btn primary block" style="margin-top:10px" onclick="Leader.foodBack()">${esc(specLabel('Back to regular food order','返回普通订菜','ပုံမှန်စားစရာစာရင်းသို့'))}</button>`:''}<button class="btn block" style="margin-top:10px" onclick="Leader.home()">${t('home')}</button>`;
@@ -1218,7 +1236,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   }
   function goHome(){if(LeaderBusy||PhotoBusy)return;if(ui.view==='add'&&!saveCart())return;ui={view:'home'};SH=null;render();scrollTo(0,0);}
   return {start,startManager,setLang,refreshLeader,openReceipts,receiveOne,receivePart,receiveFoodAll,deliveryNote,editQty,saveDeliveryForm,retryDelivery,recoverDelivery,recoverBatch,shCancel,photoOnly,photoStart,farmQty,personalReview,personalSubmit,foodPhoto,foodBack,pickPhotos,removePhoto,photoName,seePhotos,bW, bAdd, bOpen, bDel, openSheet, openVariantGroup, openOther, shW, shNew, shQty, shSet, shOk, specSelect, shSpecWorker, shTopPhone, shDel, pinKey, pickFarm, cancel, openTile, openHarvest, setOther, commitAdd, fstep, sameLast, commitFood,
-          startAtt, markAll, mark, why, saveAtt, showCard, shareCard, topWa, home: goHome, _state: () => ({D, ui, FARM, attDraft, MGR, LANG})};
+          startAtt, markAll, mark, why, saveAtt, showCard, shareCard, topWa, attBoss, bossNotify, home: goHome, _state: () => ({D, ui, FARM, attDraft, MGR, LANG})};
 })();
 
 
@@ -2902,12 +2920,19 @@ const Owner = (() => {
   async function mgrOnly(id, on){ await act('shop_owner_item_flag', {item_id:id, mgr_only:on}, on ? Z('Managers only · Leaders no longer see it','只给管理层 · 工头看不到了') : Z('Leaders can pick it again','工头又可以选了')); }
 
   /* ---------- Leaders & phones ---------- */
+  /* v196: the boss's WhatsApp number that Leader notices open directly */
+  let BossWA;
+  function bossWaCard(){if(BossWA===undefined){BossWA=null;rpc('shop_boss_wa',{}).then(v=>{BossWA=String(v||'');if(ui.view==='people')render();}).catch(()=>{BossWA='';if(ui.view==='people')render();});}
+    const v=BossWA?'+'+BossWA:(BossWA===null?'…':Z('not set','还没设'));
+    return '<div class="sectionhead">'+Z('Boss WhatsApp','老板 WhatsApp')+'</div><div class="card" style="padding:10px 14px"><div class="line"><span><b>'+esc(v)+'</b><div class="hint">'+Z('Roll call (someone absent), adding items and TOP UP open this chat on the Leader phone','点名有人缺席、加东西、TOP UP 都会直接开这个号码')+'</div></span><button class="btn small" onclick="Owner.bossWaEdit()">'+Z('Change','改')+'</button></div></div>';}
+  function bossWaEdit(){openModal('<h2>📲 '+esc(Z('Boss WhatsApp','老板 WhatsApp'))+'</h2><div class="field"><input id="bosswa" type="tel" inputmode="tel" value="'+esc(BossWA?'0'+String(BossWA).replace(/^60/,''):'')+'" placeholder="017-xxxxxxx"></div><div class="modalfoot"><button class="btn light" onclick="closeModal()">'+esc(Z('Cancel','取消'))+'</button><button class="btn primary" onclick="Owner.bossWaSave()">'+esc(Z('Save','保存'))+'</button></div>');}
+  async function bossWaSave(){const v=($('#bosswa')?.value||'').trim();busy(1);try{const r=await rpc('shop_owner_boss_wa_set',{phone:v});BossWA=String(r||'');closeModal();toast(Z('Saved','已保存'));render();}catch(e){toast(errZ(e.message));}finally{busy(0);}}
   function peoplePage(){
     const L = B.leaders, chief = L.filter(l => l.role === 'CHIEF');
     const lead = f => L.find(l => l.role === 'LEADER' && l.farm === f);
     const pinTag = l => l.pin_set ? `<span class="tag ok">${Z('PIN set','已设 PIN')}</span>` : `<span class="tag bad">${Z('No PIN','没有 PIN')}</span>`;
     let h = `<div class="hero"><div><h1>👷 ${Z('Leaders & phones','工头和手机')}</h1><div class="sub">${Z('One Leader per farm · Chief Leader can enter for every farm','每个园一个工头 · 总工头每个园都能输入')}</div></div>${back()}</div>
-      <div class="sectionhead">${Z('Master list','工头总名单')}</div><div class="card" style="padding:10px 14px">`;
+      ${bossWaCard()}<div class="sectionhead">${Z('Master list','工头总名单')}</div><div class="card" style="padding:10px 14px">`;
     for(const f of FARMS){ const l = lead(f);
       h += `<div class="line"><span><b>${f}</b> · ${l ? esc(l.name) : `<span class="mut">${Z('not set','还没设')}</span>`} ${l ? pinTag(l) : ''}</span><span class="btnrow">${l ? `<button class="btn small light" onclick="Owner.pinFor('${l.worker_id}')">PIN</button><button class="btn small light" onclick="Owner.unlead('${l.worker_id}')">${Z('Remove','拿掉')}</button>` : ''}<button class="btn small" onclick="Owner.pickLeader('LEADER','${f}')">${l ? Z('Change','换人') : Z('Set','设定')}</button></span></div>`; }
     h += `<div class="line"><span><b>${Z('Chief','总工头')}</b> · ${chief.length ? chief.map(c => `${esc(c.name)} ${pinTag(c)}`).join(', ') : `<span class="mut">${Z('not set','还没设')}</span>`}</span><span class="btnrow">${chief.map(c => `<button class="btn small light" onclick="Owner.pinFor('${c.worker_id}')">PIN ${esc(c.name.split(' ')[0])}</button><button class="btn small light" onclick="Owner.unlead('${c.worker_id}')">${Z('Remove','拿掉')}</button>`).join('')}<button class="btn small" onclick="Owner.pickLeader('CHIEF','')">${Z('Add','加')}</button></span></div></div>
@@ -4058,7 +4083,7 @@ const Owner = (() => {
     mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, cancelPurchaseGo, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, buyFarm, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
-          hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, spotTopWa, spTopWorker, spTopNum, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
+          hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, spotTopWa, bossWaEdit, bossWaSave, spTopWorker, spTopNum, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
           approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, photoMove, catResume, moveItem, saveMove, md, mdAmt, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkW, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
