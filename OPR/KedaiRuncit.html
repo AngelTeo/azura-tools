@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 191;
+const APP_VERSION = 192;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -682,7 +682,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     const tag=l.ordered?`<span class="tag warn">${specLabel('Ordered','已订购','မှာပြီး')}</span>`:l.reserved?`<span class="tag ok">${specLabel('Reserved','已预留','ဖယ်ထားပြီး')}</span>`:l.status === 'BOUGHT' ? `<span class="tag ok">${esc(t('bought').replace('🛍 ',''))}</span>` : l.status === 'REJECTED' ? `<span class="tag bad">${esc(t('nobuy').replace('✗ ',''))}</span>`
       : l.trip > 1 ? `<span class="tag ${l.trip > 2 ? 'bad' : 'warn'}">${esc(t('tripN')(l.trip))}</span>` : '';
     const canCancel=l.status==='REQUESTED'&&!l.ordered&&l.trip===1&&l.kind!=='FOOD'&&(l.from_phone||MGR),canEdit=l.qty_editable===true;
-    return `<div class="food" style="margin-bottom:8px">${ico}<div class="foodname"><b>${esc(name)} <span class="mut" style="font-weight:600">× ${l.qty}</span></b><small class="loc">${esc(who)}${l.asked ? ' · 📅 ' + dm(l.asked) : ''}</small>${l.detail ? `<small class="loc">📝 ${esc(l.detail)}</small>` : ''}${l.qty_change?`<small class="loc">✎ ${l.qty_change.old_qty} → ${l.qty_change.new_qty}</small>`:''}${l.round?`<small class="loc">📅 ${esc(l.round)}</small>`:''}${l.photo_count?`<button class="btn small" data-ref-preview="${esc(l.id)}" data-id="${esc(l.id)}" onclick="Leader.seePhotos(this.dataset.id)"><span class="ref-thumb"></span>📷 ${l.photo_count}</button>`:''}${l.note ? `<small style="color:var(--red)">${esc(l.note)}</small>` : ''}</div>${tag}${canEdit?`<button class="btn small light" data-id="${esc(l.id)}" onclick="Leader.editQty(this.dataset.id)">✎ ${specLabel('Qty','数量','အရေအတွက်')}</button>`:''}${canCancel ? `<button class="btn small light" style="min-width:40px" onclick="Leader.cancel('${l.id}')" aria-label="remove">✕</button>` : ''}</div>`;
+    return `<div class="food" style="margin-bottom:8px">${ico}<div class="foodname"><b>${esc(name)} <span class="mut" style="font-weight:600">× ${l.qty}</span></b><small class="loc">${esc(who)}${l.asked ? ' · 📅 ' + dm(l.asked) : ''}</small>${l.detail ? `<small class="loc">📝 ${esc(l.detail)}</small>` : ''}${l.qty_change?`<small class="loc">✎ ${l.qty_change.old_qty} → ${l.qty_change.new_qty}</small>`:''}${l.round?`<small class="loc">📅 ${esc(l.round)}</small>`:''}${l.photo_count?`<button class="btn small" data-ref-preview="${esc(l.id)}" data-id="${esc(l.id)}" onclick="Leader.seePhotos(this.dataset.id)"><span class="ref-thumb"></span>📷 ${l.photo_count}</button>`:''}${l.status==='REJECTED'&&l.note ? `<small style="color:var(--red)">${esc(String(l.note).trim().split('\n').pop())}</small>` : ''}</div>${tag}${canEdit?`<button class="btn small light" data-id="${esc(l.id)}" onclick="Leader.editQty(this.dataset.id)">✎ ${specLabel('Qty','数量','အရေအတွက်')}</button>`:''}${canCancel ? `<button class="btn small light" style="min-width:40px" onclick="Leader.cancel('${l.id}')" aria-label="remove">✕</button>` : ''}</div>`;
   }
   function home(){
     const L = lines(), F = foodRound();
