@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 196;
+const APP_VERSION = 197;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1022,17 +1022,17 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   function bossWa(text){if(!text)return;closeModal();window.open('https://wa.me/'+(BOSS_WA||'')+'?text='+encodeURIComponent(text),'_blank','noopener');}
   const bossBtn=(fn,n)=>`<button class="btn primary block" style="min-height:58px;font-size:18px;margin-top:16px" onclick="${fn}">📲 ${esc(specLabel('Tell boss','通知老板','သူဌေးကို အသိပေးမယ်'))}${n?' ('+n+')':''}</button>`;
   const ddmm=()=>{const d=String(D?.today||klToday());return d.slice(8,10)+'/'+d.slice(5,7);};
-  const ATT_WHY={sick:'生病',busy:'有事',other:'其他'};
+  const ATT_WHY={sick:'Sick',busy:'Busy',other:'Other'};const RULE='\n'+'='.repeat(15)+'\n';
   function attText(){const ws=(D.workers||[]).slice().sort((a,b)=>String(a.name).localeCompare(String(b.name)));const off=ws.filter(w=>attDraft[w.id]?.st==='off'),half=ws.filter(w=>attDraft[w.id]?.st==='half');if(!off.length&&!half.length)return '';
     const work=ws.filter(w=>attDraft[w.id]?.st==='work').length;
-    return '*'+FARM+' · 点名 '+ddmm()+'*\n'+(off.length?'\n没上班 ('+off.length+')：\n'+off.map(w=>'• '+w.name+' — '+(ATT_WHY[attDraft[w.id].why]||'')).join('\n')+'\n':'')+(half.length?'\n半天 ('+half.length+')：\n'+half.map(w=>'• '+w.name).join('\n')+'\n':'')+'\n上班 '+work+' · 半天 '+half.length+' · 没上班 '+off.length;}
+    return '*'+FARM+' · Roll Call · '+ddmm()+'*'+RULE+(off.length?'Off ('+off.length+'):\n'+off.map(w=>'• '+w.name+' — '+(ATT_WHY[attDraft[w.id].why]||'')).join('\n')+'\n\n':'')+(half.length?'Half day ('+half.length+'):\n'+half.map(w=>'• '+w.name).join('\n')+'\n\n':'')+'Work '+work+' · Half day '+half.length+' · Off '+off.length;}
   function attAsk(){const t0=ATT_MSG;if(!t0)return;openModal('<h2>📋 '+esc(specLabel('Someone is not working today','今天有人缺席','ဒီနေ့ မဆင်းတဲ့သူ ရှိတယ်'))+'</h2><pre style="white-space:pre-wrap;font:inherit;margin:8px 0">'+esc(t0.replace(/\*/g,''))+'</pre>'+bossBtn('Leader.attBoss()')+'<button class="btn block" style="margin-top:10px" onclick="closeModal()">'+esc(t('close'))+'</button>');}
   function attBoss(){bossWa(ATT_MSG);}
-  const ZH_TILE={PERSONAL:'个人想买',SHARED:'大家共用',FARM:'园里用品',FOOD:'买菜'};
+  const ZH_TILE={PERSONAL:'Personal',SHARED:'Shared',FARM:'Farm items',FOOD:'Groceries'};
   function addText(payload,k){const rs=(payload?.requests||[]).filter(q=>!isTop(q.item_id?itemById(q.item_id):null));if(!rs.length)return '';
     const nm=id=>(D?.workers||[]).find(x=>x.id===id)?.name||'?';
-    return '*'+payload.farm+' · '+(ZH_TILE[k]||k)+' · '+ddmm()+'*\n'+rs.map((q,i)=>(i+1)+'. '+(q.item_id?itemById(q.item_id).label:q.custom_name)+' × '+q.qty+(q.detail?' ('+q.detail+')':'')+(q.workers&&q.workers.length?' — '+q.workers.map(nm).join(' / '):'')).join('\n');}
-  function foodText(its,round){const ks=Object.entries(its||{});if(!ks.length)return '';const f=items('FOOD');return '*'+FARM+' · 这次买菜 · '+ddmm()+'*\n'+(round?'送货 '+String(round).slice(8,10)+'/'+String(round).slice(5,7)+'\n':'')+ks.map(([id,q],i)=>{const it=f.find(x=>x.id===id)||{};return (i+1)+'. '+(it.label||'?')+' × '+q+(it.unit?' '+it.unit:'');}).join('\n');}
+    return '*'+payload.farm+' · '+(ZH_TILE[k]||k)+' · '+ddmm()+'*'+RULE+rs.map((q,i)=>(i+1)+'. '+(q.item_id?itemById(q.item_id).label:q.custom_name)+' × '+q.qty+(q.detail?' ('+q.detail+')':'')+(q.workers&&q.workers.length?' — '+q.workers.map(nm).join(' / '):'')).join('\n');}
+  function foodText(its,round){const ks=Object.entries(its||{});if(!ks.length)return '';const f=items('FOOD');return '*'+FARM+' · Groceries · '+ddmm()+'*'+RULE+(round?'Delivery '+String(round).slice(8,10)+'/'+String(round).slice(5,7)+'\n':'')+ks.map(([id,q],i)=>{const it=f.find(x=>x.id===id)||{};return (i+1)+'. '+(it.label||'?')+' × '+q+(it.unit?' '+it.unit:'');}).join('\n');}
   function bossNotify(){bossWa(ui.bossText||'');}
   /* v154: TOP UP just sent by the Leader -> one plain-text WhatsApp to the boss (names, phone, RM, total) */
   function topBatch(payload){
@@ -1047,7 +1047,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   }
   function topWaText(rows){
     const d=new Date(),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-    return '*TOP UP '+dd+'*\n\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n*'+x.phone+'*\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount).toFixed(2)).join('\n\n');
+    return '*'+FARM+' · TOP UP · '+dd+'*\n'+'='.repeat(15)+'\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n*'+x.phone+'*\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount).toFixed(2)).join('\n\n');
   }
   function topWa(){const rows=ui.topSent||[];if(!rows.length)return;bossWa(topWaText(rows));}
 
