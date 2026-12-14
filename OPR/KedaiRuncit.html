@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 199;
+const APP_VERSION = 200;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -3122,7 +3122,7 @@ const Owner = (() => {
     CatBusy=true;busy(1);const btn=$('#catSave');if(btn)btn.disabled=true;
     try{
       let path=d.path;
-      if(file){const blob=await shrinkPhoto(file);if(!blob)throw Error('Invalid photo');path=d.id+'/'+Date.now()+'.jpg';
+      if(file){const blob=await shrinkPhoto(file,1600);/* v200: catalogue photos stay HD (D7); Leader photos keep their own size */if(!blob)throw Error('Invalid photo');path=d.id+'/'+Date.now()+'.jpg';
         const {error}=await sb.storage.from(PHOTO_BUCKET).upload(path,blob,{contentType:'image/jpeg',upsert:false});if(error)throw Error(error.message);
         catPersist({...d,path});}
       const result=await rpc('shop_owner_photo_set',{item_id:d.id,path});if(!result?.ok)throw Error('Photo save not confirmed');
