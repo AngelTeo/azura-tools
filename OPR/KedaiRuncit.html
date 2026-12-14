@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 198;
+const APP_VERSION = 199;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2223,7 +2223,7 @@ const Owner = (() => {
   function tuSel(id, on){ if(on && topAtShop(topWait().find(x=>x.id===id))) return; TU.sel[id] = on; render(); }
   function tuAll(){ const w = topWait().filter(l => topDetail(l.detail) && !topAtShop(l)); const all = w.every(l => TU.sel[l.id]); for(const l of w) TU.sel[l.id] = !all; render(); }
   function tuWa(){ const selected=topWait().filter(l=>TU.sel[l.id]);if(selected.some(l=>l.salary_already_recorded)&&!confirm(Z('Some selected amounts are already in salary. Verify they have NOT already been topped up before sending a new order. Continue?','所选包含已扣薪记录。请先确认尚未实际充值，才发送新的充值要求。继续？')))return;const rows = selected.map(l => topDetail(l.detail)).filter(Boolean);
-    if(!rows.length) return; const t = 'TOP UP\n' + rows.map(d => `${d.phone}  RM ${d.amount}`).join('\n'); window.__waLast = t; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
+    if(!rows.length) return; const t = provTopText(rows); window.__waLast = t; window.open('https://wa.me/?text=' + encodeURIComponent(t), '_blank'); }
   async function nobuyTop(){ const l = topWait().find(x => TU.sel[x.id]); if(l){ delete TU.sel[l.id]; await nobuy(l.id); } }
   function tuOne(id){ const l = topWait().find(x => x.id === id && topDetail(x.detail)); if(!l || topAtShop(l)) return;
     TD = {ids: [id], method: {[id]: null}, supplier: money().suppliers[0] || '', by: null, date: B.today, newSup: '', op:uuid()}; drawTuDone(); }
@@ -2774,6 +2774,8 @@ const Owner = (() => {
   function spotTopupPage(){return '<div class="sectionhead">4 · '+Z('Choose worker','选择工人')+'</div><div class="pills" style="flex-wrap:wrap">'+workers(SP.farm).map(w=>'<button class="pill '+(SP.worker===w.id?'on':'')+'" onclick="Owner.spTopWorker(\''+w.id+'\')">'+esc(w.name)+'</button>').join('')+'</div>'+spotTopNums()+'<div class="field"><label>'+Z('Phone number','电话号码')+'</label><input type="tel" value="'+esc(SP.topPhone||'')+'" oninput="Owner.spotTopField(\'topPhone\',this.value)"></div><div class="field"><label>'+Z('Telco','电讯公司')+'</label><input value="'+esc(SP.topTelco||'')+'" maxlength="30" placeholder="Celcom / Digi / Maxis / U Mobile" oninput="Owner.spotTopField(\'topTelco\',this.value)"></div><div class="field"><label>'+Z('Top-up RM','充值金额 RM')+'</label><input type="number" min="0.01" step="0.01" inputmode="decimal" value="'+esc(SP.topAmount||'')+'" oninput="Owner.spotTopField(\'topAmount\',this.value)"></div>' + spotDateHTML(5) + '<div id="bottombar" class="card"></div>';}
   /* v195: after 记一笔 TOP UP, offer WhatsApp to the top-up provider (phone + amount only, same as the TOP UP card) */
   let SpotTopWaText='';
+  /* v199: message to the top-up provider — bold title + rule, then phone, next line telco · RM, blank line between */
+  function provTopText(rows){const t=String(B?.today||klToday());return '*TOP UP · '+t.slice(8,10)+'/'+t.slice(5,7)+'*\n'+'='.repeat(15)+'\n'+rows.map(d=>d.phone+'\n'+(d.telco?d.telco+' · ':'')+'RM '+d.amount).join('\n\n');}
   function spotTopWaAsk(wn,d){openModal('<h2>📱 TOP UP</h2><p>'+esc(wn||'')+'<br><b>'+esc(d.phone)+'</b>'+(d.telco?' · '+esc(d.telco):'')+'<br>RM '+Number(d.amount).toFixed(2)+'</p><button class="btn primary block" style="min-height:52px;font-size:17px" onclick="Owner.spotTopWa()">📲 '+esc(Z('Send to top-up provider (WhatsApp)','传给充值服务商（WhatsApp）'))+'</button><div class="hint" style="margin-top:8px">'+esc(Z('Sends only phone + amount. Opening WhatsApp does not mark it as topped up — confirm success on the TOP UP card.','只传电话和金额。打开 WhatsApp 不等于已充值，充好后到 TOP UP 卡按「充值成功」。'))+'</div><div class="modalfoot"><button class="btn light block" onclick="closeModal()">'+esc(Z('Later','稍后'))+'</button></div>');}
   function spotTopWa(){const t=SpotTopWaText;if(!t)return;closeModal();window.__waLast=t;window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');}
   function spotTopField(k,v){if(['topPhone','topAmount','topTelco'].includes(k)){SP[k]=v;SP.client_id=null;spotBar();}}
@@ -2794,7 +2796,7 @@ const Owner = (() => {
   }
   async function spot(mode){if(SpotSubmitBusy||SpotSpecBusy||!SP||!['WANT','TAKEN'].includes(mode)||mode!==(SP.mode||'WANT')||!spotAskedValid()||!spotFormerValid()||mode==='TAKEN'&&spotFormerSelected().length)return;SpotSubmitBusy=true;spotBar();try{await spotSubmit(mode);}finally{SpotSubmitBusy=false;spotBar();}}
   async function spotSubmit(mode){
-    if(spotIsTopup()){const d=spotTopDetail();if(mode!=='WANT'||!SP.worker||!d)return;const client=SP.client_id||(SP.client_id=uuid());const r=await act('shop_owner_lrequest',{farm:SP.farm,kind:'PERSONAL',item_id:SP.item,workers:[SP.worker],qty:1,detail:d.phone+(d.telco?' · '+d.telco:'')+' · RM '+d.amount,client_id:client,ask_date:spotAsked()},Z('Top-up request added','充值申请已加入清单'));if(r){const wn=wname(SP.worker);SpotTopWaText='TOP UP\n'+d.phone+'  RM '+d.amount;SP={farm:SP.farm,kind:SP.kind,item:null,worker:null,qty:1,custom:'',detail:'',ws:null,mode:'WANT'};render();spotTopWaAsk(wn,d);}return;}
+    if(spotIsTopup()){const d=spotTopDetail();if(mode!=='WANT'||!SP.worker||!d)return;const client=SP.client_id||(SP.client_id=uuid());const r=await act('shop_owner_lrequest',{farm:SP.farm,kind:'PERSONAL',item_id:SP.item,workers:[SP.worker],qty:1,detail:d.phone+(d.telco?' · '+d.telco:'')+' · RM '+d.amount,client_id:client,ask_date:spotAsked()},Z('Top-up request added','充值申请已加入清单'));if(r){const wn=wname(SP.worker);SpotTopWaText=provTopText([d]);SP={farm:SP.farm,kind:SP.kind,item:null,worker:null,qty:1,custom:'',detail:'',ws:null,mode:'WANT'};render();spotTopWaAsk(wn,d);}return;}
     if(!whiskeySpot()&&!spotSpecs().length&&!spotReady())return;
     if(isPhoneProduct(SP.item?IT(SP.item):{label:SP.custom})&&(mode==='TAKEN'||SP.qty!==1))return toast(Z('Phone: one per request; submit a quote request first.','手机每次申请一部，请先提交报价需求。'));
     if(mode==='TAKEN'&&whPolicy(SP.item).stock_managed)return toast(Z('Create the request and confirm the reserved stock delivery in DELIVER.','库存商品先加入需求，再到 DELIVER 确认实际出库，不重复记采购付款。'));
