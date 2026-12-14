@@ -1,4 +1,4 @@
-/* CropCare engine v2 (shared by StoreGo / SprayGo / DripGo / FertiGo): stock / usage / days-left / purchase plan.
+/* CropCare engine v4 (shared by StoreGo / SprayGo / DripGo / FertiGo): stock / usage / days-left / purchase plan.
    ONE definition of days: daysLeft = first day (0 = today) on which a product cannot fully cover what the farm needs of it.
    Pure functions over S (loaded docs). */
 const FARMS=['AD1','AD2','AD3'];const MIXES=['A','B','C'];
@@ -35,8 +35,11 @@ function activeOn(pl,it){const e=Number(it.every)||1;if(e<=1||!pl)return true;re
 /* manual Mix change (ledger t:'mixset'): latest per farm-day wins; rotation continues from it */
 function mixSetOf(S,f,from,day){let best=null;for(const x of S.ledger){if(x.t!=='mixset'||x.void||x.farm!==f||x.date<from||x.date>day||!MIXES.includes(x.mix))continue;if(!best||x.date>best.date||(x.date===best.date&&(x.at||'')>(best.at||'')))best=x}return best}
 /* what to actually put in each tank today, given stock before spraying (st) */
-function resolveDay(S,f,day,st,opts={}){const pl=planOn(S,f,day);if(!pl)return null;const r=recipeOf(S,pl.ver);const t=opts.tanks??tanksOf(S,f);const lines=[];
-  for(const it of ((r&&r.mixes[pl.mix])||[]).filter(x=>activeOn(pl,x))){const P0=S.products.find(x=>x.id===it.pid);const tracked=P0&&P0.track!=='No'&&packBase(P0);
+/* v4：当天的 plan 纪录（SprayGo「加病害药」存的）：extras＝加的药；omit＝今天这桶拿掉的药 */
+function planDocOn(S,f,day){let b=null;for(const x of (S.ledger||[])){if(x.t!=='plan'||x.farm!==f||x.date!==day||x.void)continue;if(!b||(x.at||'')>(b.at||''))b=x}return b}
+function omitOn(S,f,day){const p=planDocOn(S,f,day);return new Set(((p&&p.omit)||[]).map(o=>typeof o==='string'?o:o.pid))}
+function resolveDay(S,f,day,st,opts={}){const pl=planOn(S,f,day);if(!pl)return null;const r=recipeOf(S,pl.ver);const t=opts.tanks??tanksOf(S,f);const lines=[];const om=omitOn(S,f,day);
+  for(const it of ((r&&r.mixes[pl.mix])||[]).filter(x=>activeOn(pl,x)&&!om.has(x.pid))){const P0=S.products.find(x=>x.id===it.pid);const tracked=P0&&P0.track!=='No'&&packBase(P0);
     if(it.cond&&!(opts.extras||[]).includes(it.pid)){lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond,off:true});continue}
     const chain=chainOf(it);const main=chain.find(c=>c.pid===it.pid&&!c.old);
     if(!tracked){lines.push({slot:it.pid,use:it.pid,dose:Number(it.dose),cond:it.cond||'',sub:false,none:false,nocount:false,left:st[it.pid],partial:false,untracked:true});continue}
@@ -49,7 +52,7 @@ function resolveDay(S,f,day,st,opts={}){const pl=planOn(S,f,day);if(!pl)return n
     segs.forEach((x,k)=>lines.push({slot:it.pid,use:x.c.pid,dose:x.c.dose,cond:it.cond||'',sub:x.c.pid!==it.pid&&!x.c.old,old:!!x.c.old,temp:!!it.temp,none:false,nocount:false,left:st[x.c.pid],partial:short&&k===segs.length-1,untracked:false,tk:x.tk,seg:k,segN:segs.length}))}
   return {...pl,tanks:t,lines}}
 function recipeOf(S,ver){return S.recipe.find(r=>r.id===ver)||null}
-function itemsOn(S,f,day){const p=planOn(S,f,day);if(!p)return [];const r=recipeOf(S,p.ver);return (r&&r.mixes&&r.mixes[p.mix]||[]).filter(it=>activeOn(p,it))}
+function itemsOn(S,f,day){const p=planOn(S,f,day);if(!p)return [];const r=recipeOf(S,p.ver);const om=omitOn(S,f,day);return (r&&r.mixes&&r.mixes[p.mix]||[]).filter(it=>activeOn(p,it)&&!om.has(it.pid))}
 function tanksOf(S,f){const c=cfg(S);return Number(c.tanks&&c.tanks[f])||0}
 function cfg(S){return S.cfg.find(x=>x.id==='main')||{tanks:{},safety:7,cycle:14,start:'2026-11-21'}}
 
@@ -66,6 +69,8 @@ function sprayDay(S,f,day,st){const rec=recOn(S,f,day);
     const chain=chainOf(it);
     for(const c of chain){if(need<=1e-9)break;const have=st[c.pid];const want=need*c.dose/dose;if(!(have>0)){if(!it.temp)lack.push(c.pid);continue}const take=Math.min(have,want);if(want-take>1e-6&&!it.temp)lack.push(c.pid);st[c.pid]=have-take;used[c.pid]=(used[c.pid]||0)+take;need-=take*dose/c.dose}
     if(need>1e-6&&!it.temp)short.push({pid:it.pid,amt:need,slot:it.pid})}
+  /* v4：加的病害药（没按喷好了也照扣） */
+  const pd=planDocOn(S,f,day);for(const x of ((pd&&pd.extras)||[])){if(x.cond)continue;const P0=S.products.find(p=>p.id===x.pid);if(!P0||P0.track==='No'||!packBase(P0))continue;const need=(Number(x.dose)||0)*t;if(!(need>0))continue;const have=st[x.pid];if(!(have>0)){lack.push(x.pid);continue}const take=Math.min(have,need);if(need-take>1e-6)lack.push(x.pid);st[x.pid]=have-take;used[x.pid]=(used[x.pid]||0)+take}
   return {short,used,lack}}
 
 
@@ -157,4 +162,4 @@ function buyPlan(S){const c=cfg(S);const H=(Number(c.cycle)||14)+(Number(c.safet
     buys.push({pid,packs,alloc,shortBase:tot,fromPool,fromOrder,noPack:!pb})}
   buys.sort((a,b)=>{const pa=S.products.find(x=>x.id===a.pid),pb2=S.products.find(x=>x.id===b.pid);return (pa?.name||'').localeCompare(pb2?.name||'')});
   return {H,moves,buys,covered,short:res}}
-if(typeof module!=='undefined')module.exports={activeOn,chainOf,imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};
+if(typeof module!=='undefined')module.exports={planDocOn,omitOn,activeOn,chainOf,imgId,onOrder,resolveDay,recOn,FARMS,MIXES,addDays,diffDays,todayStr,packBase,planOn,itemsOn,stockAt,pool,project,buyPlan,cfg,pidsUsed,leadOf,supplierOf,sprayDay,dripDay,dripOn,dayUse,ledger,homeOf,packAt,packWordAt,subBase};
