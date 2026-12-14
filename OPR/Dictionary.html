@@ -296,6 +296,14 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 @media(max-width:430px){.fb-thead,.fb-tline{grid-template-columns:77px minmax(0,1fr) minmax(0,1fr)}.fb-thead span{padding:9px 5px;font-size:11px}.fb-tline strong{font-size:13px}.fb-tline>div{padding:7px 5px}}
 
 .fb-day-table{border:1px solid #d9e5d9;border-radius:12px;overflow:hidden;margin:12px 0}.fb-day-row{display:grid;grid-template-columns:96px 69px minmax(0,1fr);border-top:1px solid #e7eee7;min-height:54px;background:white}.fb-day-row:first-child{border-top:0}.fb-day-row>div{padding:9px 6px;display:flex;flex-direction:column;justify-content:center;font-size:12px}.fb-day-time{font-weight:850;color:#315c3f}.fb-day-status{color:#357253;font-weight:750}.fb-day-row strong{font-size:13px}.fb-day-note{color:#708173;font-size:11px;margin-top:3px}.fb-day-flex .fb-day-status{color:#90601f}.fb-day-flex{background:#fffdf6}@media(max-width:450px){.fb-day-row{grid-template-columns:79px 56px minmax(0,1fr)}.fb-day-row>div{padding:8px 4px;font-size:11px}.fb-day-row strong{font-size:12px}}
+
+.fb-work-heading{font-size:18px;margin:18px 0 6px}
+.fb-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fb-group{margin:0}.fb-group h3{font-size:15px;word-break:break-word}.fb-group ul{padding-left:18px;font-size:12px;line-height:1.6}
+.fb-group-label{color:#34724b;font-size:11px;font-weight:800;margin-bottom:6px}
+.fb-checkpoint{border-top:1px solid #edf1ed;display:flex;gap:12px;padding:10px 0;font-size:12px}
+.fb-checkpoint b{min-width:92px;color:#2a6242}.fb-checkpoint span{flex:1}
+@media(max-width:480px){.fb-groups{grid-template-columns:1fr}.fb-checkpoint b{min-width:84px}}
 </style>
 </head>
 <body>
@@ -547,12 +555,30 @@ const FB_WORKDAY=[
  {time:'5 PM',type:'浮动',name:'🍆 核实数量／分级',desc:'结束时间未确认'},
  {time:'7 PM',type:'固定',name:'🧴 喷药',desc:'由指定人员按照已批准的喷药安排执行'}
 ];
+const FB_GROUP_JOBS=[
+ {name:'DAUN TALI RUMPUT',cn:'修叶 · 绑枝 · 除草',details:['DAUN — 修叶：按工头指定的生长阶段及区域处理叶片。','TALI — 绑枝：检查固定与植株支撑，不拉伤茎部。','RUMPUT — 除草：清理负责区域杂草及作业通道。'],report:'完成行／区域、发现的异常、剩余未完成部分'},
+ {name:'POTONG SUSUN BUAH',cn:'采收 · 摆放果实',details:['POTONG — 采收：依当日采收标准执行，异常果分开放置。','SUSUN BUAH — 排列整理：按现行分级／收果流程摆放。','5:00 PM 由指定人员开始核实采收数量和分级。'],report:'采收区域、果实数量及分级、损伤／腐烂和未完成事项'}
+];
+const FB_WORKER_CHECKS=[
+ ['6:50–7:00 AM','工头说明今天要做什么、在哪里做、由谁带领。'],
+ ['7:00–9:00 AM','全体检查各自负责区域；不只报“有虫”，要有园区位置与照片。'],
+ ['9:00 AM','开始分为两组，每组的人员、范围和任务以当天分配为准。'],
+ ['12:00–2:00 PM','工人休息；水肥负责人继续原有职责。工头确认下午的任务安排。'],
+ ['2:00 PM','按下午分组及区域继续工作；任务可能与上午不同。'],
+ ['4:30 PM','停止当段田间任务，清理并全体返回主区。'],
+ ['5:00 PM','指定人员开始核对采收数量和分级，报告差异与未完成。'],
+ ['7:00 PM','喷药由指定执行人员按已批准的 SprayGo 指令执行；其他人员不能默认安排到此时。']
+];
 function fbWorkerDayView(){
+ const tasks=FB_GROUP_JOBS.map((g,i)=>`<div class="fb-snap fb-group"><div class="fb-group-label">第 ${i+1} 组 · 浮动工作</div><h3>${esc(g.name)}</h3><p><b>${esc(g.cn)}</b></p><ul>${g.details.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p class="hint"><b>工头需核对：</b>${esc(g.report)}</p></div>`).join('');
  return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP</button>
- <div class="fb-title"><h1>👷 工人全天工作 SOP</h1><p>AD1／AD2／AD3 · 固定工作及当天两组分工</p></div>
+ <div class="fb-title"><h1>👷 工人全天工作 SOP</h1><p>AD1／AD2／AD3 · 固定工作 + 两组浮动工作</p></div>
  <div class="fb-day-table">${FB_WORKDAY.map(x=>`<div class="fb-day-row ${x.type==='浮动'?'fb-day-flex':''}"><div class="fb-day-time">${esc(x.time)}</div><div class="fb-day-status">${esc(x.type)}</div><div><strong>${esc(x.name)}</strong><span class="fb-day-note">${esc(x.desc)}</span></div></div>`).join('')}</div>
- <div class="fb-snap"><h3>两组工作</h3><p><b>DAUN TALI RUMPUT</b>：修叶、绑枝、除草</p><p><b>POTONG SUSUN BUAH</b>：采收、整理果实</p><p class="hint">工头可按当天任务安排两组人数与上午、下午工作，不在 FarmBook 固定每组人数。</p></div>
- <div class="fb-caution">5 PM 的核实／分级结束时间未指定；不要默认所有工人一直到 7 PM。7 PM 喷药由指定人员按 SprayGo 已批准安排执行。AIR+BAJA+DRIP 属工头独立固定 SOP，本表不重复修改。</div>`;
+ <h2 class="fb-work-heading">9:00 AM 后 · 两组工作</h2><p class="hint">这两个名称沿用工人熟悉的术语；上午及下午的工人、区域与任务可以不同，由工头安排。</p>
+ <div class="fb-groups">${tasks}</div>
+ <div class="fb-snap"><h3>📋 工头每天检查 8 个交接点</h3>${FB_WORKER_CHECKS.map(([t,v])=>`<div class="fb-checkpoint"><b>${esc(t)}</b><span>${esc(v)}</span></div>`).join('')}</div>
+ <div class="fb-caution"><b>未擅自规定：</b>5:00 PM 后分级的结束时刻、其他工人的下班时间及喷药人员名单都尚未明确。7:00 PM 喷药仅指派有相应职责的人员；喷药是否执行及实际用量仍由 SprayGo 管理。AIR＋BAJA＋DRIP 属工头既定 SOP，不在此重复更改。</div>
+ <div class="fb-sop-foot"><span>本页是工作安排的 SOP 范本，不会自动登记考勤、派工或完成状态。</span></div>`;
 }
 
 function fbSopSet(filter){FB_SOP_FILTER=filter;FB_SOP_DETAIL='';renderFarmHub()}
