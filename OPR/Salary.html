@@ -675,7 +675,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 131;
+const APP_VERSION = 132;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4151,7 +4151,7 @@ function pbLoad(mk){ if(PB[mk] !== undefined) return PB[mk]; PB[mk] = null;
 function smMoneyCard2(rows, mk, compact){
   const R = mvRows(rows, mk), sum = f => r2(R.reduce((a, r) => a + r2(f(r) || 0), 0)), n = f => R.filter(r => Math.abs(f(r) || 0) > 0.004).length;
   const gross = sum(r => r.s.gross), tx = sum(r => r.mTx), fee = sum(r => r.mFee), cash = sum(r => r.mCash), held = sum(r => r.held);
-  const adv = sum(r => r.s.advD), food = sum(r => r.s.food), pers = sum(r => r.s.persD), minus = sum(r => r.minus), extra = sum(r => r2((r.s.gift || 0) + (r.s.topUp || 0)));
+  const adv = sum(r => r.s.advD), food = sum(r => r.s.food), pers = sum(r => r.s.persD), minus = sum(r => r.minus), extra = sum(r => r2((r.s.gift || 0) + (r.pm === 'unpaid' ? 0 : (r.s.topUp || 0))));   // v132：HOLD 的人没有转账，老板补的零头不算
   const dep = r2(tx + fee), out = r2(adv + food + pers - minus), ok = Math.abs(r2(dep + cash + held + out - extra) - gross) <= 0.01 * Math.max(1, R.length);
   const pb = pbLoad(mk), who = {}; PAYERS.forEach(([k]) => who[k] = {food:0, pers:0});
   if(pb && !pb.err){
