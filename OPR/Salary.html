@@ -675,7 +675,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 132;
+const APP_VERSION = 133;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -782,6 +782,9 @@ async function loadData(){
   // v124 (Owner 2026-12-15) 工钱里要给的现金：哪一笔已经交到他手上（提醒也显示在 Kedai）
   let chr = []; try { chr = await fetchAll('salary_cash_hand','cashout_id,given_on'); } catch(e){ console.warn('salary_cash_hand', e); }
   S.cashHand = {}; chr.forEach(r => S.cashHand[r.cashout_id] = r.given_on);
+  // v133 (Owner 2026-12-16)：整个月付现金的人，金额存在 salary_pay_method.cash_amount，Kedai 待交清单读这个
+  let pmc = []; try { pmc = await fetchAll('salary_pay_method','worker_id,month,cash_amount', q=>q.eq('method','cash')); } catch(e){ console.warn('pm cash', e); }
+  S.pmCash = {}; pmc.forEach(r => { if(r.cash_amount != null) (S.pmCash[r.month] ??= {})[r.worker_id] = Number(r.cash_amount); });
   S.gift = {}; gfr.forEach(r => ((S.gift[r.month] ??= {})[r.worker_id] ??= []).push(Object.assign({}, r.data, {id:r.id})));
   S.confirm = {}; cfr.forEach(r => (S.confirm[r.month] ??= {})[r.worker_id] = {st:r.status, note:r.note||'', sent:r.sent_on||'', at:(r.updated_at||'').slice(0,10), by:r.by_name||''});
   S.loans = {};
@@ -854,6 +857,13 @@ async function syncNow(){
     const P0 = flat2(SNAP.S.paymentMethod,'transfer'), P1 = flat2(cur.S.paymentMethod,'transfer'), p = [];
     for(const k of new Set([...Object.keys(P0),...Object.keys(P1)])) if(P0[k]!==P1[k]){ const [w,m]=k.split('|'); p.push({worker_id:w, month:m, method: P1[k]||'transfer'}); }
     await upsertChunks('salary_pay_method', p, 'worker_id,month'); SNAP.S.paymentMethod = cur.S.paymentMethod;
+    // v133：整个月现金 → 金额同步到 cash_amount（没锁的月份才更新），Kedai 才会出现「要交现金」
+    try { const pc = []; S.pmCash ??= {};
+      for(const m in (S.paymentMethod||{})){ if(m < PM_CASH_START || isLocked(m)) continue;
+        for(const wid in S.paymentMethod[m]){ if(S.paymentMethod[m][wid] !== 'cash') continue; const w = getWorker(wid); if(!w) continue;
+          const a = r2(Number(calcWorkerSummary(w, m).cashPaid) || 0); if((S.pmCash[m]||{})[wid] !== a){ pc.push({worker_id:wid, month:m, method:'cash', cash_amount:a}); (S.pmCash[m] ??= {})[wid] = a; } } }
+      if(pc.length) await upsertChunks('salary_pay_method', pc, 'worker_id,month');
+    } catch(e){ console.warn('pm cash sync', e); }
 
     const F0 = flatFood(SNAP.S), F1 = flatFood(cur.S);
     await upsertChunks('salary_food', Object.keys(F1).filter(k => !same(F0[k],F1[k])).map(k => ({id:k, month:F1[k].month, data:F1[k].data, voided_at:null})), 'id');
@@ -3748,6 +3758,8 @@ function setPayeeX(wid, mk, patch){ S.payeeX ??= {}; S.payeeX[mk] ??= {}; const 
   if(Object.keys(v).length) S.payeeX[mk][wid] = v; else delete S.payeeX[mk][wid]; saveAll(); }
 
 // ---------- 先付现金 ----------
+const PM_CASH_START = '2026-11';
+function pmCashId(wid, mk){ return 'pm:' + wid + ':' + mk; }
 function cashOutOf(wid, mk){ return sumBy(((S.cashout||{})[mk]||{})[wid], x => x.amount); }
 // v124：要交到工人手上的现金（家里只收 X 剩下的，或 Pay part in cash 选「还没给」）
 function cashToHand(x){ return !!x && Number(x.amount) > 0 && (x.home != null || x.to_hand === true); }
@@ -3763,7 +3775,7 @@ async function cashMarkGiven(id, wid, mk, undo){
   const {error} = await sb.rpc(undo ? 'salary_cash_ungiven' : 'salary_cash_given', {p_id: id});
   if(error){ toast('⚠ ' + (/not found/i.test(error.message) ? 'Save first, then try again' : error.message), 3500); return; }
   S.cashHand ??= {}; if(undo) delete S.cashHand[id]; else S.cashHand[id] = TODAY_KL;
-  toast(undo ? 'Back to «to give»' : 'Marked as given'); openCashOut(wid, mk); refreshCurrentPage();
+  toast(undo ? 'Back to «to give»' : 'Marked as given'); if(!String(id).startsWith('pm:')) openCashOut(wid, mk); refreshCurrentPage();
 }
 function openCashOut(wid, mk){
   mk = mk || monthKey(); const w = getWorker(wid);
@@ -4275,7 +4287,7 @@ function smWorker(wid, mode){
       + (s.gift ? ln('&#129511; Red packet', '<span style="color:var(--grn)">+ ' + fmtRM(s.gift) + '</span>') : '')
       + ln('Net pay', r.minus ? '<b style="color:var(--red)">− ' + fmtRM(r.minus) + '</b>' : fmtRM(r.net));
     if(r.minus) h += ln('Minus becomes a loan', '<span style="color:var(--grn)">+ ' + fmtRM(r.minus) + '</span>');
-    else h += ln('Cash out' + (() => { const c = cashHandState(wid, mk); return !c.n ? '' : c.todo.length ? ' <small style="color:var(--amb)">⏳ ' + fmtRM(c.todo.reduce((t, x) => t + Number(x.amount), 0)) + ' to give</small>' : ' <small style="color:var(--grn)">✓ given</small>'; })(), s.cashOut ? '− ' + fmtRM(s.cashOut) : '—', 'm') + (r.pm==='cash' ? ln('Paid in cash', '− ' + fmtRM(s.cashPaid||0), 'm') : '') + ln('Bank fee', r.fee ? '− ' + fmtRM(r.fee) : '—', 'm');
+    else h += ln('Cash out' + (() => { const c = cashHandState(wid, mk); return !c.n ? '' : c.todo.length ? ' <small style="color:var(--amb)">⏳ ' + fmtRM(c.todo.reduce((t, x) => t + Number(x.amount), 0)) + ' to give</small>' : ' <small style="color:var(--grn)">✓ given</small>'; })(), s.cashOut ? '− ' + fmtRM(s.cashOut) : '—', 'm') + (r.pm==='cash' ? ln('Paid in cash' + (mk >= PM_CASH_START && (s.cashPaid||0) > 0 ? (() => { const id = pmCashId(wid, mk), g = (S.cashHand||{})[id]; return g ? ' <small style="color:var(--grn)">✓ given ' + fmtDay(g) + '</small> <a style="font-size:11px;cursor:pointer;color:var(--text3)" onclick="cashMarkGiven(\'' + id + '\',\'' + wid + '\',\'' + mk + '\',true)">undo</a>' : ' <small style="color:var(--amb)">⏳ to give</small> <a style="font-size:11px;cursor:pointer;color:var(--blue,#1a5fb4)" onclick="cashMarkGiven(\'' + id + '\',\'' + wid + '\',\'' + mk + '\')">Mark given</a>'; })() : ''), '− ' + fmtRM(s.cashPaid||0), 'm') : '') + ln('Bank fee', r.fee ? '− ' + fmtRM(r.fee) : '—', 'm');
     h += ln(r.pm==='unpaid' ? 'HOLD (not sent)' : 'He gets', fmtRM(r.gets), 't') + '</div>';
     if(r.pm === 'unpaid'){ const hr = holdsOf(wid).find(t => t.kind === 'HOLD' && t.from === mk); h += '<div class="ad-lock" style="margin-top:8px">HOLD' + (hr ? ': ' + esc(hr.note) + ' <small>· ' + esc(hr.by || '—') + ' · ' + fmtDay(hr.at) + '</small>' : '') + '<br><small>See it in HOLD at the top of Summary.</small></div>'; }
     if(r.minus) h += '<div class="ad-lock" style="margin-top:8px">Food, loan and personal are more than his salary. ' + (isLocked(mk) ? 'The minus was added to his loan.' : 'When you lock ' + MONTHS[Number(mk.slice(5))-1] + ', ' + fmtRM(r.minus) + ' is added to his loan and taken from his ' + MONTHS[Number(nextMk(mk).slice(5))-1] + ' salary (you can change it in Advance).') + '</div>';
