@@ -656,7 +656,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 124;
+const APP_VERSION = 125;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -753,7 +753,7 @@ async function loadData(){
     fetchAll('salary_loan_month','worker_id,month,amount,note', q=>q.not('amount','is',null)),
     fetchAll('salary_cashout','id,worker_id,month,data', q=>q.is('voided_at',null).order('created_at')),
     fetchAll('salary_payee_choice','worker_id,month,slot,split_amount,send_from'),
-    fetchAll('salary_remit_state','worker_id,month,slot,star,sent_on,hold_until'),
+    fetchAll('salary_remit_state','worker_id,month,slot,star,sent_on,hold_until,sent_amount'),
     fetchAll('salary_benef_saved','account,account_no,name,saved'),
     fetchAll('salary_hold','id,worker_id,from_month,kind,amount,pay_month,how,note,by_name,created_at', q=>q.is('voided_at',null).order('created_at')),
   ]);
@@ -774,7 +774,7 @@ async function loadData(){
   S.payeeSlot = {}; S.payeeX = {};
   pc.forEach(c => { if(c.slot !== 1) (S.payeeSlot[c.month] ??= {})[c.worker_id] = c.slot;
     const x = {}; if(c.split_amount != null) x.split = Number(c.split_amount); if(c.send_from) x.from = c.send_from; if(Object.keys(x).length) (S.payeeX[c.month] ??= {})[c.worker_id] = x; });
-  S.remState = {}; rs.forEach(r => { const o = {}; if(r.star) o.star = true; if(r.sent_on) o.sent = r.sent_on; if(r.hold_until) o.hold = r.hold_until; (S.remState[r.month] ??= {})[r.worker_id + '|' + r.slot] = o; });
+  S.remState = {}; rs.forEach(r => { const o = {}; if(r.star) o.star = true; if(r.sent_on) o.sent = r.sent_on; if(r.sent_amount != null) o.amt = Number(r.sent_amount); if(r.hold_until) o.hold = r.hold_until; (S.remState[r.month] ??= {})[r.worker_id + '|' + r.slot] = o; });
   S.benef = {}; bs.forEach(b => S.benef[b.account + '|' + b.account_no] = {name:b.name||'', saved:!!b.saved});
   S.holds = {}; hd.forEach(t => (S.holds[t.worker_id] ??= []).push({id:t.id, from:t.from_month, kind:t.kind, amount:t.amount == null ? null : Number(t.amount), payMonth:t.pay_month||'', how:t.how||'', note:t.note||'', by:t.by_name||'', at:(t.created_at||'').slice(0,10)}));
   const [fm, wf, fs] = await Promise.all([
@@ -907,7 +907,7 @@ async function syncV60(cur){
   // 汇款计划：⭐ / 已寄 / 明天再寄
   const rq = st => { const o = {}; for(const m in (st.remState||{})) for(const k in st.remState[m]) o[m + '|' + k] = st.remState[m][k]; return o; };
   const RS0 = rq(SNAP.S), RS1 = rq(cur.S);
-  await upsertChunks('salary_remit_state', Object.keys(RS1).filter(k => !same(RS0[k], RS1[k])).map(k => { const [m, w, sl] = k.split('|'), v = RS1[k]; return {worker_id:w, month:m, slot:Number(sl), star:!!v.star, sent_on:v.sent||null, hold_until:v.hold||null, updated_at:now()}; }), 'worker_id,month,slot');
+  await upsertChunks('salary_remit_state', Object.keys(RS1).filter(k => !same(RS0[k], RS1[k])).map(k => { const [m, w, sl] = k.split('|'), v = RS1[k]; return {worker_id:w, month:m, slot:Number(sl), star:!!v.star, sent_on:v.sent||null, sent_amount:(v.sent && v.amt != null) ? v.amt : null, hold_until:v.hold||null, updated_at:now()}; }), 'worker_id,month,slot');
   SNAP.S.remState = cur.S.remState;
   // 手机里存了哪些收款人
   const B0 = SNAP.S.benef||{}, B1 = cur.S.benef||{};
@@ -3601,6 +3601,7 @@ function lockChecks(mk){
     if(pm==='transfer' && s.toTx>0 && (!payeeOf(w,mk).bankAccount || !payeeOf(w,mk).beneficiary)) out.push([w, 'Transfer selected but no bank details']);
     if((s.cashOut||0) > s.net + 0.001) out.push([w, 'Cash out ' + fmtRM(s.cashOut) + ' is more than net pay ' + fmtRM(s.net)]);
   });
+  try { rpDiffList(mk).forEach(i => out.push([i.w, 'Already sent ' + fmtRM(r2(i.amt - (i.fee ?? BANK_CHARGE))) + ' but now ' + fmtRM(r2(i.send - (i.fee ?? BANK_CHARGE))) + ' (Remittance)'])); } catch(e){}
   return out;
 }
 
@@ -4575,7 +4576,7 @@ function rpItems(mk){
     let tr = s.transfers; if(!tr) tr = s.toTx > 0 ? [{slot: (s.payeeSlot || payeeSlot(w.id, mk)) === 2 ? 2 : 1, send: r2(s.toTx + (s.bankChg||0))}] : [];
     const P = s.payees || {1:{b:w.beneficiary, a:w.bankAccount}, 2:{b:w.beneficiary2, a:w.bankAccount2}}, acct = s.acct || acctOf(w, mk);
     return tr.map(t => { const p = P[t.slot] || {}, st = ((S.remState||{})[mk]||{})[w.id + '|' + t.slot] || {};
-      return {key:w.id + '|' + t.slot, w, slot:t.slot, send:r2(t.send), fee:feeFor(w, mk, t.slot === 2 ? 2 : 1), dn:mk >= '2026-11' && isDuitNow(w, t.slot === 2 ? 2 : 1), ben:p.b||'', acc:p.a||'', acct, star:!!st.star, sent:st.sent||'', hold:st.hold||''}; }); }).concat(rpReleaseItems(mk));
+      return {key:w.id + '|' + t.slot, w, slot:t.slot, send:r2(t.send), fee:feeFor(w, mk, t.slot === 2 ? 2 : 1), dn:mk >= '2026-11' && isDuitNow(w, t.slot === 2 ? 2 : 1), ben:p.b||'', acc:p.a||'', acct, star:!!st.star, sent:st.sent||'', amt:st.amt ?? null, hold:st.hold||''}; }); }).concat(rpReleaseItems(mk));
 }
 // v87 放行的 hold 工钱：同一个人同一个月合成一笔（slot 9），汇给第 1 组收款人，从当初欠钱那个月的公司户口出
 function rpReleaseItems(mk){
@@ -4588,6 +4589,12 @@ function rpBest(list, capC){ // 在上限内挑一组，总数最接近上限
   for(let k = 0; k < c.length; k++){ const add = []; for(const s of sums){ const t = s + c[k]; if(t <= capC && par[t] === -2){ par[t] = s; it[t] = k; add.push(t); } } sums = sums.concat(add); }
   let best = 0; for(const s of sums) if(s > best) best = s; const pick = []; let t = best; while(t > 0){ pick.push(list[it[t]]); t = par[t]; } return pick;
 }
+// v125 (Owner 2026-12-15)：没锁月也可以按「已转」；记下当时转的数（Total payable）。之后数字变了 → 红色提醒差额
+function rpDiff(i){ if(!i || !i.sent || i.amt == null) return 0; return r2(i.send - i.amt); }
+function rpDiffNote(i){ const d = rpDiff(i); if(!d) return ''; const f = i.fee ?? BANK_CHARGE;
+  return '<div class="ad-lock" style="margin-top:6px;background:#fde2e2;color:#a32d2d">⚠ Sent ' + fmtRM(r2(i.amt - f)) + ' (You Send) on ' + fmtDay(i.sent) + ' · now ' + fmtRM(r2(i.send - f)) + ' · '
+    + (d > 0 ? 'sent too little: send ' + fmtRM(d) + ' more' : 'sent too much by ' + fmtRM(-d) + ': give less cash or add it as a loan in Advance') + '</div>'; }
+function rpDiffList(mk){ return rpItems(mk).filter(i => rpDiff(i)); }
 function rpPlan(items){
   const today = TODAY_KL, ok = i => i.acc && i.ben, days = [];
   for(const ac of ['hx','ad']){
@@ -4616,10 +4623,11 @@ function rpRender(){
   const sum = a => r2(a.reduce((s, i) => s + i.send, 0)), sent = items.filter(i => i.sent);
   let h = '<div class="sm-top"><div class="l">' + salName(mk) + ' · send in ' + mShort(nextMk(mk)) + ' · ' + items.length + ' transfer' + (items.length===1?'':'s') + '</div><div class="b">' + fmtRM(sum(items)) + '</div>'
     + '<div class="g3"><div>Days needed<b>' + P.days.length + (P.days.length===1?' day':' days') + '</b></div><div>Sent<b>' + sent.length + ' / ' + items.length + '</b></div><div>No bank yet<b>' + P.nob.length + '</b></div></div></div>';
-  if(!lock) h += '<div class="ad-lock">' + salName(mk) + ' is not locked. You can see the plan, but lock the month (Check & lock month) before you start sending.</div>';
+  if(!lock) h += '<div class="ad-lock">' + salName(mk) + ' is not locked yet. You can send and tick «Sent» now. If a number changes after you sent it, it turns red here. Lock the month when everyone is done.</div>';
+  { const dl = items.filter(i => rpDiff(i)); if(dl.length) h += '<div class="ad-lock" style="background:#fde2e2;color:#a32d2d">⚠ ' + dl.length + ' sent transfer' + (dl.length > 1 ? 's' : '') + ' no longer match: ' + dl.map(i => esc(i.w.name)).join(', ') + '. Tap the name to see the difference.</div>'; }
   h += '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-bottom:6px"><button class="ad-opt" data-act="stars">⭐ Pick who goes first</button><button class="ad-opt" data-act="phone">📱 Saved in phone</button></div>';
   const row = (i, done) => '<div class="rp-it" data-key="' + i.key + '"><span class="rp-ck' + (done ? ' on' : '') + '" data-tick="' + i.key + '">' + (done ? '✓' : '') + '</span><div class="n">' + (i.star ? '<span style="color:#d49a00">⭐ </span>' : '') + esc(i.w.name) + (i.slot === 2 ? ' <small style="display:inline">· payee 2</small>' : '') + (i.rel ? ' <small style="display:inline;color:var(--amb)">· HOLD from ' + i.rel.map(m => MONTHS[Number(m.slice(5))-1].slice(0,3)).join(', ') + '</small>' : '')
-    + (i.over ? '<span class="rp-warn">over RM 5,000</span>' : '') + '<small>to ' + esc(i.ben) + '</small><small>' + esc(i.acc) + (!done && !rpSaved(i) ? ' · <b style="color:var(--amb)">⚠ not in phone</b>' : '') + '</small></div><div class="fd-amt">' + (i.dn ? '<small style="color:var(--grn)">DuitNow · no fee</small>' + fmtRM(i.send) : '<small style="color:var(--text3)">You Send</small>' + fmtRM(r2(i.send - i.fee)) + '<small style="color:var(--text3)">total ' + fmtRM(i.send) + '</small>') + '</div></div>';
+    + (i.over ? '<span class="rp-warn">over RM 5,000</span>' : '') + (rpDiff(i) ? '<span class="rp-warn">⚠ ' + (rpDiff(i) > 0 ? 'short ' : 'over ') + fmtRM(Math.abs(rpDiff(i))) + '</span>' : '') + '<small>to ' + esc(i.ben) + '</small><small>' + esc(i.acc) + (!done && !rpSaved(i) ? ' · <b style="color:var(--amb)">⚠ not in phone</b>' : '') + '</small></div><div class="fd-amt">' + (i.dn ? '<small style="color:var(--grn)">DuitNow · no fee</small>' + fmtRM(i.send) : '<small style="color:var(--text3)">You Send</small>' + fmtRM(r2(i.send - i.fee)) + '<small style="color:var(--text3)">total ' + fmtRM(i.send) + '</small>') + '</div></div>';
   const acCard = (ac, list, d) => { const sentT = d === 0 ? items.filter(i => i.acct === ac && !i.dn && i.sent === today) : [], all = [...sentT, ...list]; if(!all.length) return '';
     const t = sum(all); return '<div class="rp-acc"><div class="rp-h"><b class="' + ac + '">' + ac.toUpperCase() + ' account</b><span>' + fmtRM(t) + ' / RM 5,000 · left ' + fmtRM(r2(REM_MAX - t)) + '</span></div><div class="av-bar" style="margin:0 12px 6px"><i style="width:' + Math.min(100, t / 50) + '%"></i></div>'
       + sentT.map(i => row(i, true)).join('') + list.map(i => row(i, false)).join('') + '</div>'; };
@@ -4628,7 +4636,7 @@ function rpRender(){
   if(!P.days.length && sent.some(i => i.sent === today)) h += '<div class="ad-fm"><span>TODAY</span><span></span></div>' + acCard('hx', [], 0) + acCard('ad', [], 0);
   const before = sent.filter(i => i.sent !== today);
   if(before.length) h += '<div class="ad-fm" data-act="showsent" style="cursor:pointer"><span>SENT BEFORE TODAY · ' + before.length + ' · ' + fmtRM(sum(before)) + '</span><span style="color:var(--acc)">' + (RP_SHOW_SENT ? 'Hide' : 'Show') + '</span></div>'
-    + (RP_SHOW_SENT ? '<div class="ad-list">' + before.sort((a, b) => a.sent < b.sent ? 1 : -1).map(i => '<div class="ad-row" data-key="' + i.key + '"><div class="n">' + esc(i.w.name) + '<small>' + fmtDay(i.sent) + ' · ' + i.acct.toUpperCase() + ' · to ' + esc(i.ben) + '</small></div><div class="fd-amt">' + fmtRM(i.send) + '</div></div>').join('') + '</div>' : '');
+    + (RP_SHOW_SENT ? '<div class="ad-list">' + before.sort((a, b) => a.sent < b.sent ? 1 : -1).map(i => '<div class="ad-row" data-key="' + i.key + '"><div class="n">' + esc(i.w.name) + (rpDiff(i) ? ' <span class="rp-warn">⚠ ' + (rpDiff(i) > 0 ? 'short ' : 'over ') + fmtRM(Math.abs(rpDiff(i))) + '</span>' : '') + '<small>' + fmtDay(i.sent) + ' · ' + i.acct.toUpperCase() + ' · to ' + esc(i.ben) + '</small></div><div class="fd-amt">' + fmtRM(i.send) + '</div></div>').join('') + '</div>' : '');
   { const dnT = items.filter(i => i.dn && i.sent === today), dnAll = [...dnT, ...P.dn];
     if(dnAll.length) h += '<div class="ad-fm"><span>DUITNOW · NO FEE</span><span>' + fmtRM(sum(dnAll)) + '</span></div><p style="font-size:12px;color:var(--text3);margin:0 2px 6px">Not Merchantrade. One transfer per worker, put his name in the reference. Not counted in the RM 5,000.</p><div class="rp-acc">' + dnT.map(i => row(i, true)).join('') + P.dn.map(i => row(i, false)).join('') + '</div>'; }
   if(P.nob.length) h += '<div class="ad-fm"><span>CAN\'T PLAN YET · NO BANK ACCOUNT</span><span>' + P.nob.length + '</span></div><p style="font-size:12px;color:var(--text3);margin:0 2px 6px">Add the bank in Workers, or pay cash in Summary.</p><div class="ad-list">' + P.nob.map(i => '<div class="ad-row" style="cursor:default"><div class="n">' + esc(i.w.name) + '<small>' + i.acct.toUpperCase() + ' account</small></div><div class="fd-amt">' + fmtRM(i.send) + '</div></div>').join('') + '</div>';
@@ -4642,13 +4650,14 @@ function rpOne(key){ const mk = monthKey(), i = rpItems(mk).find(x => x.key === 
     + (i.dn ? '<div class="sm-ln t"><span>DuitNow</span><span>' + fmtRM(i.send) + '</span></div><p style="margin:2px 0 6px">To the agent ' + esc(i.ben) + '. No service fee. Reference: ' + esc(i.w.name) + '.</p>'
       : '<div class="sm-ln t"><span>Type in Merchantrade «You Send»</span><span>' + fmtRM(r2(i.send - i.fee)) + '</span></div><p style="margin:2px 0 6px">' + esc(i.ben) + ' gets this full amount.</p>'
       + '<div class="sm-ln m"><span>Service fee (Merchantrade adds it · already taken from his salary)</span><span>+ ' + fmtRM(i.fee) + '</span></div><div class="sm-ln"><span>Total payable (check the red bar)</span><span>' + fmtRM(i.send) + '</span></div>')
-    + (i.sent ? '<div class="ad-lock" style="margin-top:8px;background:var(--grnl);color:var(--grn)">Sent on ' + fmtDay(i.sent) + '</div>' : '')
+    + (i.sent ? '<div class="ad-lock" style="margin-top:8px;background:var(--grnl);color:var(--grn)">Sent on ' + fmtDay(i.sent) + (i.amt != null ? ' · ' + fmtRM(r2(i.amt - (i.fee ?? BANK_CHARGE))) + ' (You Send)' : '') + '</div>' + rpDiffNote(i)
+      + (rpDiff(i) ? '<button class="ad-opt" data-act="settle" style="width:100%;margin-top:6px">Difference sorted out → update to ' + fmtRM(r2(i.send - (i.fee ?? BANK_CHARGE))) + '</button>' : '') : '')
     + '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-top:10px">'
     + (i.sent ? '<button class="ad-opt" data-act="unsend">Undo sent</button>' : '<button class="ad-opt' + (i.star ? ' on' : '') + '" data-act="star">' + (i.star ? '⭐ Goes first' : '☆ Make it go first') + '</button>'
       + (i.hold && i.hold > TODAY_KL ? '<button class="ad-opt on" data-act="today">Back to today</button>' : '<button class="ad-opt" data-act="hold">Not today → tomorrow</button>'))
     + (rpSaved(i) ? '<button class="ad-opt on" data-act="unsave">📱 Saved in ' + i.acct.toUpperCase() + ' phone</button>' : '<button class="ad-opt" data-act="save">📱 Mark saved in ' + i.acct.toUpperCase() + ' phone</button>')
     + '<button class="ad-opt" data-act="copycap" style="grid-column:1/-1">📋 Copy message for the receipt</button>'
-    + (!i.sent && lock ? '<button class="ad-opt" data-act="send" style="background:var(--grn);color:#fff;border-color:var(--grn)">✓ Sent today</button>' : '') + '</div>'
+    + (!i.sent ? '<button class="ad-opt" data-act="send" style="background:var(--grn);color:#fff;border-color:var(--grn)">✓ Sent today</button>' : '') + '</div>'
     + '<button class="ad-cancel" data-act="close">Close</button>';
   document.getElementById('rp-sheet').innerHTML = h; rpShow(); }
 // v122：发 Merchantrade 收据给工人时贴的说明（不放 emoji，WhatsApp 电脑版会变乱码）
@@ -4677,9 +4686,8 @@ function rpMarkSaved(i, on){ S.benef ??= {}; const k = rpBenKey(i);
 document.getElementById('rp-app').addEventListener('click', e => {
   const t = e.target.closest('[data-tick]'), mk = monthKey();
   if(t){ const i = rpItems(mk).find(x => x.key === t.dataset.tick); if(!i) return;
-    if(!isLocked(mk)){ toast('Lock ' + MONTHS[Number(mk.slice(5))-1] + ' first (Check & lock month).', 3500); return; }
-    if(i.sent){ if(!confirm('Undo sent for ' + i.w.name + '?')) return; rpSet(i, {sent:''}); }
-    else { rpSet(i, {sent:TODAY_KL, hold:''}); if(!rpSaved(i) && confirm('Did you save ' + i.ben + ' in the ' + i.acct.toUpperCase() + ' phone?')) rpMarkSaved(i, true); toast(i.w.name + ' · sent ' + fmtRM(i.send)); }
+    if(i.sent){ if(!confirm('Undo sent for ' + i.w.name + '?')) return; rpSet(i, {sent:'', amt:null}); }
+    else { rpSet(i, {sent:TODAY_KL, hold:'', amt:i.send}); if(!rpSaved(i) && confirm('Did you save ' + i.ben + ' in the ' + i.acct.toUpperCase() + ' phone?')) rpMarkSaved(i, true); toast(i.w.name + ' · sent ' + fmtRM(i.send)); }
     return rpRender(); }
   const b = e.target.closest('[data-act],[data-key]'); if(!b) return;
   if(b.dataset.act === 'stars') return rpStars();
@@ -4704,8 +4712,9 @@ document.getElementById('rp-sheet').addEventListener('click', e => {
   if(a === 'copycap'){ const t = rpCaption(i, mk);
     (navigator.clipboard ? navigator.clipboard.writeText(t) : Promise.reject()).then(() => toast('Copied · paste it with the receipt'), () => { window.prompt('Copy this:', t); });
     return; }
-  if(a === 'send'){ rpSet(i, {sent:TODAY_KL, hold:''}); toast(i.w.name + ' · sent ' + fmtRM(i.send)); }
-  if(a === 'unsend'){ if(!confirm('Undo sent for ' + i.w.name + '?')) return; rpSet(i, {sent:''}); }
+  if(a === 'send'){ rpSet(i, {sent:TODAY_KL, hold:'', amt:i.send}); toast(i.w.name + ' · sent ' + fmtRM(r2(i.send - (i.fee ?? BANK_CHARGE)))); }
+  if(a === 'unsend'){ if(!confirm('Undo sent for ' + i.w.name + '?')) return; rpSet(i, {sent:'', amt:null}); }
+  if(a === 'settle'){ rpSet(i, {amt:i.send}); toast(i.w.name + ' · updated'); }
   rpRender(); rpOne(i.key);
 });
 
