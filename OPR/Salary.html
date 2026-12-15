@@ -617,6 +617,16 @@ const ROUND_START = '2026-11';
 function bankFee(mk){ return (mk && mk < FEE6_START) ? 11 : 6; }
 // v123：DuitNow（转给 Agent 的本地户口）不收手续费；其他照 bankFee(mk)
 function isDuitNow(w, slot){ return (slot === 2 ? w.payCh2 : w.payCh) === 'DUITNOW'; }
+// v126 (Owner 2026-12-15)：Merchantrade 手续费照「You Send」分级 —— 收到 RM1,500 和以下收 RM6，RM1,501 起收 RM10（12 月薪水起；11 月照旧一律 RM6）
+const MT_TIER = 1500, MT_TIER_START = '2026-12';
+function mtFeeOnRecv(mk, recv){ return mk < MT_TIER_START ? bankFee(mk) : (recv > MT_TIER ? 10 : 6); }
+// 一笔可以付出去的钱（含手续费）→ 手续费、家里收到（未进位）。卡在中间的（扣 6 超过 1500，扣 10 又不到 1501）→ 收 1501，差额老板补
+function recvFromSend(mk, send, dn){
+  if(dn && mk >= '2026-11') return {f:0, g:Math.max(0, r2(send))};
+  if(mk < MT_TIER_START){ const f = bankFee(mk); return {f, g:Math.max(0, r2(send - f))}; }
+  const g6 = r2(send - 6); if(g6 <= MT_TIER) return {f:6, g:Math.max(0, g6)};
+  return {f:10, g:Math.max(MT_TIER + 1, r2(send - 10)), raw:r2(send - 10)};
+}
 function feeFor(w, mk, slot){ return (mk >= '2026-11' && isDuitNow(w, slot)) ? 0 : bankFee(mk); } // 只从 11 月薪水起，旧月份不变
 // BANK_CHARGE = 现在选的月份的手续费（画面、汇款单用）；算薪水时一律用 bankFee(mk)
 Object.defineProperty(window, 'BANK_CHARGE', { get(){ try{ return bankFee(monthKey()); }catch(e){ return 6; } } });
@@ -656,7 +666,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 125;
+const APP_VERSION = 126;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -929,7 +939,7 @@ async function syncV60(cur){
 function homeOnlyInfo(wid, mk){
   const w = getWorker(wid), L = ((S.cashout||{})[mk]||{})[wid] || [], rec = L.find(x => x.home) || null;
   const s = calcWorkerSummaryLive(w, mk), base = r2((s.payable || 0) + (rec ? Number(rec.amount) || 0 : 0)), F = bankFee(mk);
-  const g = Math.max(0, r2(base - F)), max = mk >= ROUND_START ? Math.ceil(g - 1e-9) : g;
+  const g = mk >= ROUND_START ? recvFromSend(mk, base, isDuitNow(w, 1)).g : Math.max(0, r2(base - F)), max = mk >= ROUND_START ? Math.ceil(g - 1e-9) : g;
   return {rec, base, max};
 }
 function giftList(wid, mk){ return (((S.gift||{})[mk]||{})[wid]) || []; }
@@ -2189,7 +2199,7 @@ function calcWorkerSummaryLive(w,mk){
   if(mk>=ROUND_START){
     const up=v=>Math.ceil(r2(v)-1e-9);
     if(pm==='cash'){ const c=Math.max(0,cashPaid); cashPaid=up(c); topUp=r2(cashPaid-c); }
-    else if(transfers && transfers.length){ let rec=0; transfers=transfers.map(t=>{ const g=Math.max(0,r2(t.send-FEE)), rv=up(g); rec+=rv; topUp=r2(topUp+rv-g); return {...t, send:r2(rv+FEE)}; }); toTx=r2(rec); }
+    else if(transfers && transfers.length){ let rec=0, fees=0; transfers=transfers.map(t=>{ const q=recvFromSend(mk,t.send,isDuitNow(w,t.slot===2?2:1)), rv=up(q.g), g0=q.raw!=null?q.raw:q.g; rec+=rv; fees+=q.f; topUp=r2(topUp+rv-g0); return {...t, send:r2(rv+q.f), fee:q.f}; }); toTx=r2(rec); bankChg=r2(fees); }
     else if(toTx>0){ const g=toTx; toTx=up(g); topUp=r2(toTx-g); }
   }
   return{hxD,adD,totalD,absentD,gross,hxSalary,adSalary,food,advD,advHX,advAD,persD,totalDed,net,cashOut,cashHX,cashAD,payable,bankChg,toTx,cashPaid,topUp,pm,transfers,gift,acct:acctOf(w,mk),rateType:RTYPE,rate:getRateForMonth(w,mk)};
@@ -4216,8 +4226,8 @@ function smWorker(wid, mode){
       h += '<div class="ad-lbl">Send to</div><div class="ad-g" style="grid-template-columns:repeat(3,1fr)">' + [[1, esc(w.beneficiary)], [2, esc(w.beneficiary2)], [3, 'Split']].map(o => '<button class="ad-opt' + (ps === o[0] ? ' on' : '') + '" data-slot="' + o[0] + '"' + (lock ? ' disabled' : '') + '>' + o[1] + '</button>').join('') + '</div>';
       if(ps === 3){ const a = Number(px.split) || 0, b2 = r2(pay - a);
         // v122：填第一个人「收到」多少（= Merchantrade You Send）；资料库照旧存「含手续费」的数
-        h += '<div class="ad-lbl">' + esc(w.beneficiary) + ' receives (Merchantrade «You Send», RM)</div><div style="display:flex;gap:8px"><input class="fd-in" id="sm-split" inputmode="decimal" value="' + (a > BANK_CHARGE ? r2(a - BANK_CHARGE) : '') + '"' + (lock ? ' disabled' : '') + '>' + (lock ? '' : '<button class="ad-opt" data-act="savesplit" style="flex:none;padding:8px 14px">Save</button>') + '</div>'
-          + '<div class="fd-each" style="background:var(--ambl);color:var(--amb)">' + (a > BANK_CHARGE && b2 > BANK_CHARGE ? '2 transfers · ' + esc(w.beneficiary) + ' gets ' + fmtRM(r2(a - BANK_CHARGE)) + ' · ' + esc(w.beneficiary2) + ' gets ' + fmtRM(r2(b2 - BANK_CHARGE)) + ' (the rest) · fee RM ' + BANK_CHARGE + ' × 2 = RM ' + (2 * BANK_CHARGE) : 'Type how much ' + esc(w.beneficiary) + ' should receive. The rest goes to ' + esc(w.beneficiary2) + '.') + '</div>';
+        h += '<div class="ad-lbl">' + esc(w.beneficiary) + ' receives (Merchantrade «You Send», RM)</div><div style="display:flex;gap:8px"><input class="fd-in" id="sm-split" inputmode="decimal" value="' + (a > BANK_CHARGE ? recvFromSend(mk, a).g : '') + '"' + (lock ? ' disabled' : '') + '>' + (lock ? '' : '<button class="ad-opt" data-act="savesplit" style="flex:none;padding:8px 14px">Save</button>') + '</div>'
+          + '<div class="fd-each" style="background:var(--ambl);color:var(--amb)">' + (a > BANK_CHARGE && b2 > BANK_CHARGE ? '2 transfers · ' + esc(w.beneficiary) + ' gets ' + fmtRM(recvFromSend(mk, a).g) + ' · ' + esc(w.beneficiary2) + ' gets ' + fmtRM(recvFromSend(mk, b2).g) + ' (the rest) · fees RM ' + recvFromSend(mk, a).f + ' + RM ' + recvFromSend(mk, b2).f : 'Type how much ' + esc(w.beneficiary) + ' should receive. The rest goes to ' + esc(w.beneficiary2) + '.') + '</div>';
       }
     }
     if(homeFarm(w, mk) === 'ALL' || (!homeFarm(w, mk) && w.farm === 'both')) h += '<div class="ad-lbl">Send from</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)">' + ['hx','ad'].map(a => '<button class="ad-opt' + (acctOf(w, mk) === a ? ' on' : '') + '" data-from="' + a + '"' + (lock ? ' disabled' : '') + '>' + a.toUpperCase() + ' account</button>').join('') + '</div>';
@@ -4266,7 +4276,7 @@ document.getElementById('sm-sheet').addEventListener('click', e => {
     if(n === 3 && !(((S.payeeX||{})[mk]||{})[wid]||{}).split){ const pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0); setPayeeX(wid, mk, {split: Math.round(pay / 2)}); }
     renderSummary(); return smWorker(wid); }
   if(b.dataset.from){ setPayeeX(wid, mk, {from: b.dataset.from}); toast('Send from ' + b.dataset.from.toUpperCase() + ' account'); renderSummary(); return smWorker(wid); }
-  if(a === 'savesplit'){ const g = r2(parseFloat(document.getElementById('sm-split').value)), v = r2(g + BANK_CHARGE), pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0);
+  if(a === 'savesplit'){ const g = r2(parseFloat(document.getElementById('sm-split').value)), v = r2(g + mtFeeOnRecv(mk, g)), pay = r2(calcWorkerSummary(getWorker(wid), mk).payable || 0);
     if(!(g > 0) || !(pay - v > BANK_CHARGE)){ toast('Type between RM 1 and ' + fmtRM(Math.floor(r2(pay - 2 * BANK_CHARGE - 0.01))) + ' (both people must get something)', 3500); return; }
     setPayeeX(wid, mk, {split: v}); toast('Saved'); renderSummary(); return smWorker(wid); }
   if(a === 'cashout'){ smClose(); return openCashOut(wid, mk); }
@@ -4576,13 +4586,13 @@ function rpItems(mk){
     let tr = s.transfers; if(!tr) tr = s.toTx > 0 ? [{slot: (s.payeeSlot || payeeSlot(w.id, mk)) === 2 ? 2 : 1, send: r2(s.toTx + (s.bankChg||0))}] : [];
     const P = s.payees || {1:{b:w.beneficiary, a:w.bankAccount}, 2:{b:w.beneficiary2, a:w.bankAccount2}}, acct = s.acct || acctOf(w, mk);
     return tr.map(t => { const p = P[t.slot] || {}, st = ((S.remState||{})[mk]||{})[w.id + '|' + t.slot] || {};
-      return {key:w.id + '|' + t.slot, w, slot:t.slot, send:r2(t.send), fee:feeFor(w, mk, t.slot === 2 ? 2 : 1), dn:mk >= '2026-11' && isDuitNow(w, t.slot === 2 ? 2 : 1), ben:p.b||'', acc:p.a||'', acct, star:!!st.star, sent:st.sent||'', amt:st.amt ?? null, hold:st.hold||''}; }); }).concat(rpReleaseItems(mk));
+      return {key:w.id + '|' + t.slot, w, slot:t.slot, send:r2(t.send), fee:t.fee ?? feeFor(w, mk, t.slot === 2 ? 2 : 1), dn:mk >= '2026-11' && isDuitNow(w, t.slot === 2 ? 2 : 1), ben:p.b||'', acc:p.a||'', acct, star:!!st.star, sent:st.sent||'', amt:st.amt ?? null, hold:st.hold||''}; }); }).concat(rpReleaseItems(mk));
 }
 // v87 放行的 hold 工钱：同一个人同一个月合成一笔（slot 9），汇给第 1 组收款人，从当初欠钱那个月的公司户口出
 function rpReleaseItems(mk){
   const g = {}; holdReleases(mk).filter(x => x.t.how === 'transfer').forEach(x => { const o = g[x.w.id] ??= {w:x.w, send:0, from:[]}; o.send = r2(o.send + x.t.amount); if(!o.from.includes(x.t.from)) o.from.push(x.t.from); });
   return Object.values(g).map(o => { const st = ((S.remState||{})[mk]||{})[o.w.id + '|9'] || {};
-    return {key:o.w.id + '|9', w:o.w, slot:9, send:o.send, fee:feeFor(o.w, mk, 1), dn:mk >= '2026-11' && isDuitNow(o.w, 1), ben:o.w.beneficiary||'', acc:o.w.bankAccount||'', acct:acctOf(o.w, o.from[0]), star:!!st.star, sent:st.sent||'', hold:st.hold||'', rel:o.from}; });
+    return {key:o.w.id + '|9', w:o.w, slot:9, send:o.send, fee:recvFromSend(mk, o.send, isDuitNow(o.w, 1)).f, dn:mk >= '2026-11' && isDuitNow(o.w, 1), ben:o.w.beneficiary||'', acc:o.w.bankAccount||'', acct:acctOf(o.w, o.from[0]), star:!!st.star, sent:st.sent||'', hold:st.hold||'', rel:o.from}; });
 }
 function rpBest(list, capC){ // 在上限内挑一组，总数最接近上限
   const c = list.map(i => Math.round(i.send * 100)), par = new Int32Array(capC + 1).fill(-2), it = new Int16Array(capC + 1); par[0] = -1; let sums = [0];
