@@ -675,7 +675,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 130;
+const APP_VERSION = 131;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -3352,7 +3352,7 @@ function renderDashboard(){
 
   // v130 (Owner 2026-12-15)：11 月起 Dashboard 跟 Summary 用同一张「钱去哪里」（没有 HX、没有 Daniel）
   var rt=document.getElementById("db-recon-t");
-  if(mk>="2026-11"){ if(rt) rt.textContent="Where the salary goes"; document.getElementById("db-recon").innerHTML='<div class="card sm-ck">'+smMoneyCard2(smRows(mk),mk)+'</div>'; return; }
+  if(mk>="2026-11"){ if(rt) rt.textContent="Where the salary goes"; document.getElementById("db-recon").innerHTML='<div class="card sm-ck">'+smMoneyCard2(smRows(mk),mk,true)+'</div>'; return; }
   if(rt) rt.textContent="Bank Transfer Reconciliation";
   // -- Bank Transfer Reconciliation (exclude Unpaid workers) ----
   var totFood=0,totPers=0,totNet=0;
@@ -4148,7 +4148,7 @@ const PAYERS = [['TBF','Teo'],['LZF','Mr Low'],['LEX','LEX']], PB = {};
 function pbLoad(mk){ if(PB[mk] !== undefined) return PB[mk]; PB[mk] = null;
   sb.rpc('salary_payback_map', {p_month: mk}).then(({data, error}) => { PB[mk] = error ? {err:error.message} : (data || {}); if(monthKey() === mk){ if(SM.mv !== 'year') renderSummary(); renderDashboard(); } });
   return null; }
-function smMoneyCard2(rows, mk){
+function smMoneyCard2(rows, mk, compact){
   const R = mvRows(rows, mk), sum = f => r2(R.reduce((a, r) => a + r2(f(r) || 0), 0)), n = f => R.filter(r => Math.abs(f(r) || 0) > 0.004).length;
   const gross = sum(r => r.s.gross), tx = sum(r => r.mTx), fee = sum(r => r.mFee), cash = sum(r => r.mCash), held = sum(r => r.held);
   const adv = sum(r => r.s.advD), food = sum(r => r.s.food), pers = sum(r => r.s.persD), minus = sum(r => r.minus), extra = sum(r => r2((r.s.gift || 0) + (r.s.topUp || 0)));
@@ -4163,6 +4163,13 @@ function smMoneyCard2(rows, mk){
   }
   const pFood = sum0 => r2(PAYERS.reduce((a, [k]) => a + who[k][sum0], 0));
   const coFood = r2(food - pFood('food')), coPers = r2(pers - pFood('pers')), co = r2(adv + coFood + coPers - minus);
+  // v131 (Owner 2026-12-15)：Dashboard 只放三个大数字；完整的在 Summary
+  if(compact) return '<div class="mv2-top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers</small><b>' + fmtRM(gross) + '</b><small>Salary of all workers</small></div><span class="sm-badge ' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓ BALANCED' : '✗ CHECK') + '</span></div>'
+    + '<div class="mv2-sec in"><div class="mv2-h" style="margin:0"><span>① Put into the bank account<small>transfers ' + fmtRM(tx) + ' + fees ' + fmtRM(fee) + (cash ? ' · cash to prepare ' + fmtRM(cash) : '') + '</small></span><b>' + fmtRM(dep) + '</b></div></div>'
+    + '<div class="mv2-sec out"><div class="mv2-h"><span>② Back to</span><b>' + fmtRM(out) + '</b></div>'
+    + (!pb ? '<div class="mv2-r x"><span>Loading who paid…</span><span></span></div>' : pb.err ? '<div class="mv2-r x"><span>' + esc(pb.err) + '</span><span></span></div>' : '')
+    + '<div class="mv2-who">' + PAYERS.map(([k, nm]) => '<div><small>' + nm + ' (' + k + ')</small><b>' + fmtRM(r2(who[k].food + who[k].pers)) + '</b></div>').join('') + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b></div></div></div>'
+    + '<button class="btn" style="width:100%;margin-top:10px" onclick="goPage(\'summary\')">See the details → Summary</button>';
   const line = (a, b, cls) => '<div class="mv2-r' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
   const sm = t => ' <small>' + t + '</small>';
   let h = '<div class="mv2-top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers</small><b>' + fmtRM(gross) + '</b><small>Salary of all workers</small></div><span class="sm-badge ' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓ BALANCED' : '✗ CHECK') + '</span></div>';
