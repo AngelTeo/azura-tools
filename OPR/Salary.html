@@ -200,6 +200,10 @@ tr:hover td{background:#fafaf8;}
 .rp-slot{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--bg2);font-size:13px}.rp-slot small{display:block;color:var(--text3);font-size:11px}
 .rp-old{margin-top:14px}.rp-old > summary{cursor:pointer;font-size:12px;color:var(--text3);padding:8px 2px}
 @media(min-width:1100px){#rp-app{max-width:580px!important}}
+.mt-f{display:flex;align-items:flex-end;justify-content:space-between;gap:8px;padding:10px 2px 8px;border-bottom:1px solid #bbb}.mt-f small{display:block;font-size:12px;color:var(--text3)}.mt-f b{display:block;font-size:17px;font-weight:600;letter-spacing:.3px;word-break:break-all}
+.mt-cp{flex:none;border:1px solid var(--border,#ccc);background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
+.mt-box{background:#ececec;border-radius:10px;margin-top:12px;overflow:hidden}.mt-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #d4d4d4;font-size:14px}.mt-r .v{font-weight:600;font-size:16px}.mt-r.big .v{font-size:20px}
+.mt-tot{display:flex;justify-content:space-between;align-items:center;background:#e8382a;color:#fff;padding:12px 14px;font-size:17px;font-weight:700}.mt-hint{font-size:11px;color:var(--text3);margin:6px 2px 0}
 .ad-lock{font-size:12px;background:var(--ambl);color:var(--amb);border-radius:8px;padding:8px 10px;margin-bottom:8px}
 .att-cell:hover{filter:brightness(.92);transform:scale(1.08);}
 .att-legend{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px;font-size:10px;align-items:center;}
@@ -666,7 +670,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 126;
+const APP_VERSION = 127;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4656,10 +4660,18 @@ let RP_SHOW_SENT = false;
 function rpShow(){ document.getElementById('rp-dim').style.display = 'block'; document.getElementById('rp-sheet').style.display = 'block'; }
 function rpClose(){ document.getElementById('rp-dim').style.display = 'none'; document.getElementById('rp-sheet').style.display = 'none'; RP = null; rpRender(); }
 function rpOne(key){ const mk = monthKey(), i = rpItems(mk).find(x => x.key === key); if(!i) return; const lock = isLocked(mk); RP = {mode:'one', key};
-  let h = '<div class="ad-grab"></div><h3>' + esc(i.w.name) + '</h3><p>' + i.acct.toUpperCase() + ' account · to ' + esc(i.ben) + ' · ' + esc(i.acc) + '</p>'
-    + (i.dn ? '<div class="sm-ln t"><span>DuitNow</span><span>' + fmtRM(i.send) + '</span></div><p style="margin:2px 0 6px">To the agent ' + esc(i.ben) + '. No service fee. Reference: ' + esc(i.w.name) + '.</p>'
-      : '<div class="sm-ln t"><span>Type in Merchantrade «You Send»</span><span>' + fmtRM(r2(i.send - i.fee)) + '</span></div><p style="margin:2px 0 6px">' + esc(i.ben) + ' gets this full amount.</p>'
-      + '<div class="sm-ln m"><span>Service fee (Merchantrade adds it · already taken from his salary)</span><span>+ ' + fmtRM(i.fee) + '</span></div><div class="sm-ln"><span>Total payable (check the red bar)</span><span>' + fmtRM(i.send) + '</span></div>')
+  // v127 (Owner 2026-12-15)：照 Merchantrade「Transaction Review」的顺序排，转钱时一行一行对着输入；每一格可以一按复制
+  const f = i.fee ?? BANK_CHARGE, ys = r2(i.send - f), num = v => Number(v).toFixed(2), cp = v => '<button class="mt-cp" data-act="cp" data-v="' + esc(String(v)) + '">Copy</button>';
+  const fld = (lb, v, c) => '<div class="mt-f"><div><small>' + lb + '</small><b>' + esc(v || '—') + '</b></div>' + (c && v ? cp(v) : '') + '</div>';
+  let h = '<div class="ad-grab"></div><h3>' + esc(i.w.name) + '</h3><p>' + i.acct.toUpperCase() + ' account' + (i.slot === 2 ? ' · payee 2' : '') + '</p>'
+    + fld(i.dn ? 'Agent name' : 'Receiver Name', i.ben, true)
+    + fld('Payment Method', i.dn ? 'DuitNow (Agent)' : 'KBZPay', false)
+    + fld(i.dn ? 'DuitNow Account Number' : 'KBZPay Wallet Number', i.acc, true)
+    + (i.dn
+      ? '<div class="mt-box"><div class="mt-r big"><span>Amount</span><span class="v">' + num(i.send) + ' MYR ' + cp(num(i.send)) + '</span></div><div class="mt-r"><span>Service Fee</span><span class="v">0.00 MYR</span></div></div>'
+        + '<div class="mt-tot"><span>Total</span><span>' + num(i.send) + ' MYR</span></div><div class="mt-hint">From the company bank. Reference: ' + esc(i.w.name) + '.</div>'
+      : '<div class="mt-box"><div class="mt-r big"><span>You Send</span><span class="v">' + num(ys) + ' MYR ' + cp(num(ys)) + '</span></div><div class="mt-r"><span>Service Fee</span><span class="v">' + num(f) + ' MYR</span></div></div>'
+        + '<div class="mt-tot"><span>Total Payable</span><span>' + num(i.send) + ' MYR</span></div><div class="mt-hint">Type «You Send». Check the red bar in Merchantrade shows the same Total Payable.</div>')
     + (i.sent ? '<div class="ad-lock" style="margin-top:8px;background:var(--grnl);color:var(--grn)">Sent on ' + fmtDay(i.sent) + (i.amt != null ? ' · ' + fmtRM(r2(i.amt - (i.fee ?? BANK_CHARGE))) + ' (You Send)' : '') + '</div>' + rpDiffNote(i)
       + (rpDiff(i) ? '<button class="ad-opt" data-act="settle" style="width:100%;margin-top:6px">Difference sorted out → update to ' + fmtRM(r2(i.send - (i.fee ?? BANK_CHARGE))) + '</button>' : '') : '')
     + '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);margin-top:10px">'
@@ -4709,6 +4721,7 @@ document.getElementById('rp-sheet').addEventListener('click', e => {
   const b = e.target.closest('[data-act],[data-star],[data-ph],[data-psave],[data-prm]'); if(!b || !RP) return;
   const mk = monthKey(), a = b.dataset.act, find = k => rpItems(mk).find(x => x.key === k);
   if(a === 'close') return rpClose();
+  if(a === 'cp'){ const v = b.dataset.v || ''; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(() => toast('Copied: ' + v), () => window.prompt('Copy this:', v)); return; }
   if(b.dataset.star){ const i = find(b.dataset.star); rpSet(i, {star:!i.star}); return rpStars(); }
   if(b.dataset.ph) return rpPhone(b.dataset.ph);
   if(b.dataset.psave){ if(rpMarkSaved(find(b.dataset.psave), true)) rpPhone(RP.ac); return; }
