@@ -675,7 +675,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 128;
+const APP_VERSION = 129;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4169,14 +4169,14 @@ function smMoneyCard2(rows, mk){
   if(!pb) h += '<div class="mv2-r x"><span>Loading who paid…</span><span></span></div>';
   else if(pb.err) h += '<div class="mv2-r x"><span>Could not read Kedai Runcit: ' + esc(pb.err) + '</span><span></span></div>';
   h += '<div class="mv2-who">' + PAYERS.map(([k, nm]) => '<div><small>' + nm + ' (' + k + ')</small><b>' + fmtRM(r2(who[k].food + who[k].pers)) + '</b><small>food ' + fmtNum2(who[k].food) + ' · personal ' + fmtNum2(who[k].pers) + '</small></div>').join('')
-    + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b><small>loans, Huat Tiong, Kedai stock</small></div></div>'
+    + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b><small>loans, Kedai stock, TopUpGo</small></div></div>'
     + line('Loan repaid → company' + sm(n(r => r.s.advD) + ' workers'), fmtRM(adv))
-    + line('Food → company' + sm('Huat Tiong and other bills not paid through Kedai'), fmtRM(coFood))
+    + line('Food → company' + sm('bills with no payer in Kedai'), fmtRM(coFood))
     + line('Personal → company' + sm('Kedai stock, TopUpGo, petty cash, not in Kedai'), fmtRM(coPers))
     + (minus ? line('Salary not enough → becomes loan', '− ' + fmtRM(minus), 'm') : '') + '</div>';
   if(extra) h += line('Boss adds (red packets + rounding up)', '+ ' + fmtRM(extra), 'x');
   h += ok ? '<div class="sm-res ok">✓ ① + cash + HOLD + ② − boss adds = ' + fmtRM(gross) + '</div>' : '<div class="sm-res no">✗ Off by ' + fmtRM(r2(gross - (dep + cash + held + out - extra))) + '</div>';
-  return h + '<p style="font-size:12px;color:var(--text3);margin-top:8px">Who paid comes from Kedai Runcit (the person who paid the shop). Amounts are what the workers were charged.</p>';
+  return h + '<p style="font-size:12px;color:var(--text3);margin-top:8px">Who paid comes from Kedai Runcit (the person who paid the shop); Huat Tiong bills count as Teo (TBF). Amounts are what the workers were charged.</p>';
 }
 function smMoneyCard(rows, mk){
   const [y, m] = mk.split('-').map(Number), tabs = '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);max-width:360px;margin-bottom:10px"><button class="ad-opt' + (SM.mv === 'month' ? ' on' : '') + '" data-mv="month">' + salName(mk) + '</button><button class="ad-opt' + (SM.mv === 'year' ? ' on' : '') + '" data-mv="year">Whole year ' + y + ' salary</button></div>';
