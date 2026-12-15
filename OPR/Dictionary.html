@@ -304,6 +304,16 @@ input[type=date]{min-height:40px;padding:6px 8px;border:.5px solid var(--bdr);bo
 .fb-checkpoint{border-top:1px solid #edf1ed;display:flex;gap:12px;padding:10px 0;font-size:12px}
 .fb-checkpoint b{min-width:92px;color:#2a6242}.fb-checkpoint span{flex:1}
 @media(max-width:480px){.fb-groups{grid-template-columns:1fr}.fb-checkpoint b{min-width:84px}}
+
+.fb-field-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.fb-field-button{border:1px solid #cfe0d4;background:#f8fcf8;border-radius:12px;padding:11px 6px;cursor:pointer;font:inherit;text-align:center;color:#22573b;min-width:0}
+.fb-field-button b{display:block;font-size:13px;margin:4px 0;word-break:break-word}.fb-field-button small{font-size:11px;color:#69816d}.fb-field-emoji{font-size:22px}
+.fb-field-media{background:#f4f7f3;border:1px solid #d6e3d8;border-radius:14px;overflow:hidden;min-height:110px;text-align:center}
+.fb-field-media img{max-width:100%;max-height:85vh;width:auto;display:block;margin:auto;cursor:zoom-in}
+.fb-field-missing{padding:25px 15px;color:#7c6234;font-size:14px}.fb-field-missing small{font-size:12px}
+.fb-field-overlay{position:fixed;inset:0;z-index:9999;background:#101914f5;display:flex;align-items:center;justify-content:center;overflow:auto;padding:60px 6px 12px}
+.fb-field-overlay img{max-width:min(100%,900px);max-height:calc(100vh - 80px);object-fit:contain}.fb-field-close{position:fixed;right:12px;top:12px;background:#fff;color:#22573b;border:0;border-radius:8px;padding:10px 14px;font:inherit;font-weight:700;cursor:pointer}
+@media(max-width:450px){.fb-field-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -569,16 +579,67 @@ const FB_WORKER_CHECKS=[
  ['5:00 PM','指定人员开始核对采收数量和分级，报告差异与未完成。'],
  ['7:00 PM','喷药由指定执行人员按已批准的 SprayGo 指令执行；其他人员不能默认安排到此时。']
 ];
+
+const FB_FIELD_CARDS=[
+ {id:'daun',name:'DAUN',zh:'修叶',group:'DAUN TALI RUMPUT',photo:'assets/farmbook/sop/daun.jpg',status:'图片待上传／现场审核',description:'仅修剪工头指定的叶片，不要把修叶当成大量去叶。',
+ steps:['先看整株，辨认工头指定需要处理的老叶、病叶或遮挡叶。','使用清洁合适的工具，在合适部位剪除；不要用力拉扯。','检查主茎、嫩芽、花及果未受损，清理修下的叶片。'],
+ mistakes:['不要直接撕叶或拉断枝条。','不要一次剪太多。','不要碰伤嫩芽、花、果及主茎。'],
+ checks:['指定区域已完成','植株无新的伤口或折枝','异常叶另拍照上报']},
+ {id:'tali',name:'TALI',zh:'绑枝',group:'DAUN TALI RUMPUT',photo:'assets/farmbook/sop/tali.jpg',status:'图片待上传／现场审核',description:'固定茎枝至支撑物，保持茄子植株稳定。',
+ steps:['观察整株，找出倾斜、松脱或需支撑的茎枝。','用合适的柔软绑绳固定到已设置的支撑物，不要绑得过紧。','检查绑结、支撑位置及果实是否安全，不压迫植株。'],
+ mistakes:['不要勒伤茎枝。','不要用力折弯。','不要绑住花或果。'],
+ checks:['固定稳妥','主茎无伤','果实得到支撑']},
+ {id:'rumput',name:'RUMPUT',zh:'除草',group:'DAUN TALI RUMPUT',photo:'assets/farmbook/sop/rumput.jpg',status:'图片待上传／现场审核',description:'清除指定区域杂草，保护植株和滴灌设施。',
+ steps:['检查种植袋／植株基部、行间和通道的杂草。','按工头指示拔除或使用合适的小工具清理，不损伤根系与植株。','收集清理的杂草、保持走道通畅，检查滴灌管线。'],
+ mistakes:['不要用力拉扯茄子主茎。','不要把拔出的杂草留在田间。','不要压住或切破滴灌管。'],
+ checks:['负责区域已清草','通道通畅','滴灌管无损']},
+ {id:'potong',name:'POTONG',zh:'采收',group:'POTONG SUSUN BUAH',photo:'assets/farmbook/sop/potong.jpg',status:'图片待上传／现场审核',description:'按当天采收标准剪取成熟果实，避免损伤枝条和果面。',
+ steps:['查看果实是否达到当日采收标准，并检查损伤或腐烂。','用干净合适的剪刀从果柄合适位置剪下，不用手扯果。','轻放入采收筐，异常果与合格果分开放置。'],
+ mistakes:['不要用力拔扯果实。','不要采未达标准的小果。','不要丢掷或碰撞果实。'],
+ checks:['依当日标准采收','果面果柄完整','异常果单独上报']},
+ {id:'susun',name:'SUSUN BUAH',zh:'摆果／整理果实',group:'POTONG SUSUN BUAH',photo:'assets/farmbook/sop/susun-buah.jpg',status:'图片待上传／现场审核',description:'把采收的果实整齐摆放，方便后续数量核查和分级。',
+ steps:['核对收集区域与容器，区分明显受伤、腐烂的果实。','将正常果实同方向整齐排列，按当天规定的容器与装载量操作。','核对数量、容器及收集范围，向工头报告异常或不足。'],
+ mistakes:['不要把果实放在地上。','不要混入受伤或腐烂果。','不要堆得过高压伤果实。'],
+ checks:['排列整齐','异常果已分开','方便核数与分级']}
+];
+let FB_FIELD_ACTIVE='';
+function fbFieldOpen(id){if(!FB_FIELD_CARDS.some(x=>x.id===id))return;FB_FIELD_ACTIVE=id;renderFarmHub();window.scrollTo(0,0)}
+function fbFieldClose(){FB_FIELD_ACTIVE='';renderFarmHub();window.scrollTo(0,0)}
+function fbFieldPicture(x){
+ return `<div class="fb-field-media"><img src="${esc(x.photo)}" alt="${esc(x.name+' 教学卡示意图')}" loading="lazy" onerror="this.hidden=true;this.nextElementSibling.hidden=false" onclick="fbFieldZoom(this)" title="点图片放大"><div class="fb-field-missing" hidden>🖼️ ${esc(x.name)} 标准教学图片待正式上传<br><small>已制作原图，但图片资产尚未进入 GitHub 分支。请先使用独立 HTML 预览审查五张完整图片。</small></div></div>`;
+}
+function fbFieldZoom(img){
+ if(!img||!img.complete||!img.naturalWidth)return;
+ const n=document.createElement('div');n.className='fb-field-overlay';n.setAttribute('role','dialog');n.setAttribute('aria-label','教学卡图片放大');
+ n.innerHTML='<button type="button" aria-label="关闭图片" class="fb-field-close">✕ 关闭</button>';
+ const p=document.createElement('img');p.src=img.src;p.alt=img.alt;n.appendChild(p);document.body.appendChild(n);
+ const close=()=>n.remove();n.querySelector('button').onclick=close;n.onclick=e=>{if(e.target===n)close()};
+}
+function fbFieldCardView(){
+ const x=FB_FIELD_CARDS.find(x=>x.id===FB_FIELD_ACTIVE);if(!x)return '';
+ return `<button class="fb-back" onclick="fbFieldClose()">← 返回全天工作安排</button>
+ <div class="fb-title"><h1>${esc(x.name)} · ${esc(x.zh)}</h1><p>${esc(x.group)} · 田间工作教学卡</p></div>
+ ${fbFieldPicture(x)}
+ <div class="fb-caution">${esc(x.status)}。以下内容先作为现场审核草稿；若农业操作或示意图与园区实际不同，必须修正后才标为正式 SOP。</div>
+ <div class="fb-snap"><h3>这是什么工作</h3><p>${esc(x.description)}</p></div>
+ <div class="fb-snap"><h3>标准做法 · 3 步</h3>${x.steps.map((v,i)=>`<div class="fb-checkpoint"><b>步骤 ${i+1}</b><span>${esc(v)}</span></div>`).join('')}</div>
+ <div class="fb-snap"><h3>⚠ 不要这样做</h3>${x.mistakes.map(v=>`<p>✕ ${esc(v)}</p>`).join('')}</div>
+ <div class="fb-snap"><h3>✓ 完成后检查与报告</h3>${x.checks.map(v=>`<p>✓ ${esc(v)}</p>`).join('')}</div>`;
+}
 function fbWorkerDayView(){
- const tasks=FB_GROUP_JOBS.map((g,i)=>`<div class="fb-snap fb-group"><div class="fb-group-label">第 ${i+1} 组 · 浮动工作</div><h3>${esc(g.name)}</h3><p><b>${esc(g.cn)}</b></p><ul>${g.details.map(t=>`<li>${esc(t)}</li>`).join('')}</ul><p class="hint"><b>工头需核对：</b>${esc(g.report)}</p></div>`).join('');
+ if(FB_FIELD_ACTIVE)return fbFieldCardView();
+ const tasks=FB_GROUP_JOBS.map((g,i)=>`<div class="fb-snap fb-group"><div class="fb-group-label">第 ${i+1} 组 · 浮动工作</div><h3>${esc(g.name)}</h3><p><b>${esc(g.cn)}</b></p>
+ <div class="fb-field-grid">${FB_FIELD_CARDS.filter(x=>x.group===g.name).map(x=>`<button class="fb-field-button" onclick="fbFieldOpen('${x.id}')"><span class="fb-field-emoji">📖</span><b>${esc(x.name)}</b><small>${esc(x.zh)} · 看图学工作</small></button>`).join('')}</div>
+ <p class="hint"><b>工头需核对：</b>${esc(g.report)}</p></div>`).join('');
  return `<button class="fb-back" onclick="fbSopHome()">← 返回工作 SOP</button>
  <div class="fb-title"><h1>👷 工人全天工作 SOP</h1><p>AD1／AD2／AD3 · 固定工作 + 两组浮动工作</p></div>
  <div class="fb-day-table">${FB_WORKDAY.map(x=>`<div class="fb-day-row ${x.type==='浮动'?'fb-day-flex':''}"><div class="fb-day-time">${esc(x.time)}</div><div class="fb-day-status">${esc(x.type)}</div><div><strong>${esc(x.name)}</strong><span class="fb-day-note">${esc(x.desc)}</span></div></div>`).join('')}</div>
- <h2 class="fb-work-heading">9:00 AM 后 · 两组工作</h2><p class="hint">这两个名称沿用工人熟悉的术语；上午及下午的工人、区域与任务可以不同，由工头安排。</p>
+ <h2 class="fb-work-heading">9:00 AM 后 · 两组工作</h2>
+ <p class="hint">上午与下午的工人和工作区可重新分配。点 DAUN、TALI、RUMPUT、POTONG、SUSUN BUAH 看对应的标准教学卡。</p>
  <div class="fb-groups">${tasks}</div>
  <div class="fb-snap"><h3>📋 工头每天检查 8 个交接点</h3>${FB_WORKER_CHECKS.map(([t,v])=>`<div class="fb-checkpoint"><b>${esc(t)}</b><span>${esc(v)}</span></div>`).join('')}</div>
  <div class="fb-caution"><b>未擅自规定：</b>5:00 PM 后分级的结束时刻、其他工人的下班时间及喷药人员名单都尚未明确。7:00 PM 喷药仅指派有相应职责的人员；喷药是否执行及实际用量仍由 SprayGo 管理。AIR＋BAJA＋DRIP 属工头既定 SOP，不在此重复更改。</div>
- <div class="fb-sop-foot"><span>本页是工作安排的 SOP 范本，不会自动登记考勤、派工或完成状态。</span></div>`;
+ <div class="fb-sop-foot"><span>本页是工作安排和教学资料，不会自动登记考勤、派工或完成状态。</span></div>`;
 }
 
 function fbSopSet(filter){FB_SOP_FILTER=filter;FB_SOP_DETAIL='';renderFarmHub()}
