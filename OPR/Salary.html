@@ -417,7 +417,7 @@ select.inline{border:1px solid var(--border);border-radius:5px;padding:5px 6px;f
       <div class="card" id="db-summary"></div>
     </div>
     <div>
-      <div class="sec">Bank Transfer Reconciliation</div>
+      <div class="sec" id="db-recon-t">Bank Transfer Reconciliation</div>
       <div id="db-recon"></div>
       <div class="sec" style="margin-top:14px;">Pending Actions</div>
       <div id="db-actions"></div>
@@ -675,7 +675,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 129;
+const APP_VERSION = 130;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -3340,7 +3340,7 @@ function renderDashboard(){
   // -- Pending Actions -----------------------------------------
   var actions=[];
   var foodCount=(S.food[mk]||[]).length;
-  if(!foodCount)actions.push({col:"var(--amb)",icon:"🍚",title:"No food expenses entered",sub:"Go to Food tab to record Daniel's purchases",go:"food"});
+  if(!foodCount)actions.push({col:"var(--amb)",icon:"🍚",title:"No food expenses entered",sub:"Go to Food tab to record this month's food bills",go:"food"});
   var attCount=Object.keys(S.attendance[mk]||{}).length;
   if(!attCount)actions.push({col:"var(--acc)",icon:"📅",title:"Attendance not started",sub:"Click Attendance to begin recording",go:"attendance"});
   var remCount=REM.records.filter(function(r){return r.month===m&&r.year===y;}).length;
@@ -3350,6 +3350,10 @@ function renderDashboard(){
     return "<div class=\"card\" style=\"border-left:4px solid "+a.col+";cursor:"+(a.go?"pointer":"default")+";\" "+(a.go?"onclick=\"goPage('"+a.go+"')\"":"")+">"      +"<div style=\"display:flex;align-items:center;gap:10px;\">"      +"<span style=\"font-size:20px;\">"+a.icon+"</span>"      +"<div><div style=\"font-weight:600;font-size:12px;\">"+a.title+"</div>"      +"<div style=\"font-size:11px;color:var(--text3);\">"+a.sub+"</div></div>"      +(a.go?"<span style=\"margin-left:auto;color:var(--text3);\">-></span>":"")      +"</div></div>";
   }).join("");
 
+  // v130 (Owner 2026-12-15)：11 月起 Dashboard 跟 Summary 用同一张「钱去哪里」（没有 HX、没有 Daniel）
+  var rt=document.getElementById("db-recon-t");
+  if(mk>="2026-11"){ if(rt) rt.textContent="Where the salary goes"; document.getElementById("db-recon").innerHTML='<div class="card sm-ck">'+smMoneyCard2(smRows(mk),mk)+'</div>'; return; }
+  if(rt) rt.textContent="Bank Transfer Reconciliation";
   // -- Bank Transfer Reconciliation (exclude Unpaid workers) ----
   var totFood=0,totPers=0,totNet=0;
   var totHXSal=0,totADSal=0,totHXAdv=0,totADAdv=0;
@@ -4142,7 +4146,7 @@ const mvMoney = v => Math.abs(v) < 0.005 ? '<span style="color:var(--text3)">—
 // v128 (Owner 2026-12-15)：11 月起没有 HX / Daniel。一眼看：薪水总数 → ① 要存多少进户口 → ② 扣下来的钱回到谁（照 Kedai 谁先付的钱）
 const PAYERS = [['TBF','Teo'],['LZF','Mr Low'],['LEX','LEX']], PB = {};
 function pbLoad(mk){ if(PB[mk] !== undefined) return PB[mk]; PB[mk] = null;
-  sb.rpc('salary_payback_map', {p_month: mk}).then(({data, error}) => { PB[mk] = error ? {err:error.message} : (data || {}); if(monthKey() === mk && SM.mv !== 'year') renderSummary(); });
+  sb.rpc('salary_payback_map', {p_month: mk}).then(({data, error}) => { PB[mk] = error ? {err:error.message} : (data || {}); if(monthKey() === mk){ if(SM.mv !== 'year') renderSummary(); renderDashboard(); } });
   return null; }
 function smMoneyCard2(rows, mk){
   const R = mvRows(rows, mk), sum = f => r2(R.reduce((a, r) => a + r2(f(r) || 0), 0)), n = f => R.filter(r => Math.abs(f(r) || 0) > 0.004).length;
