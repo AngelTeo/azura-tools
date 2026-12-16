@@ -53,11 +53,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v21</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v22</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
 <script src="cropcare_engine.js?v=4"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
-const APP_VERSION=21;
+const APP_VERSION=22;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',COLS=['products','suppliers','ledger','cfg','recipe','farmplan','finding'];
 const S={};COLS.forEach(c=>S[c]=[]);S.old_sprays=[];
@@ -203,7 +203,7 @@ const EMG_DEFAULT=[
  {id:'wf1',prob:'白粉虱',lv:['轻','中'],name:'Pegasus ＋ Taci OD',src:'neugro',tested:true,lines:[{pid:'pegasus-4717sc',dose:50},{pid:'taci-od',dose:150}]},
  {id:'wf2',prob:'白粉虱',lv:['重'],name:'Plenum',src:'wanneng',tested:false,days:'第 1 天＋第 8 天各一次',lines:[{pid:null,name:'Plenum 50WG',dose:160,unit:'g'}]},
  {id:'bo1',prob:'钻心虫 / 钻果虫',lv:['轻'],name:'人工：摘虫果、剪枯梢',src:'v2',tested:false,lines:[],manual:'每次采收摘虫果、每周剪枯梢，装袋带出园外丢掉；虫果率连续两次上升马上报老板'},
- {id:'bo2',prob:'钻心虫 / 钻果虫',lv:['中'],name:'Cofenrin ＋ Palystra',src:'neugro',tested:false,lines:[{pid:'cofenrin-10ec',dose:200},{pid:'palystra',dose:100}]},
+ {id:'bo2',prob:'钻心虫 / 钻果虫',lv:['中'],name:'Cofenrin ＋ Palystra',src:'neugro',tested:false,lines:[{pid:'cofenrin-10ec',dose:200},{pid:'palystra',dose:50}],note:'Palystra 50 g（Teo 15/12 改，原 100 g）'},
  {id:'bo3',prob:'钻心虫 / 钻果虫',lv:['重'],name:'Match 050',src:'wanneng',tested:false,days:'第 1 天＋第 8 天各一次',lines:[{pid:'match-050ec',dose:100}]},
  {id:'mi1',prob:'红蜘蛛',lv:['中','重'],name:'Oberon',src:'v2',tested:false,lines:[{pid:'oberon-240sc',dose:250}],note:'红蜘蛛、茶黄螨；有螨才买'},
  {id:'fr1',prob:'果身巧克力色水渍斑',lv:null,name:'Harpon ＋ Mancozeb',src:'neugro',tested:false,lines:[{pid:'harpon-66wp',dose:100},{pid:'mancozeb',dose:300,ifNotInMix:true}],swap:['chlorothalonil-75wp','kulatox'],note:'先确认是这个病；B、C 桶换掉当天的杀菌药'}];
