@@ -204,6 +204,19 @@ tr:hover td{background:#fafaf8;}
 .mt-cp{flex:none;border:1px solid var(--border,#ccc);background:#fff;border-radius:8px;padding:6px 10px;font-size:12px;cursor:pointer}
 .mt-box{background:#ececec;border-radius:10px;margin-top:12px;overflow:hidden}.mt-r{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:12px 14px;border-bottom:1px solid #d4d4d4;font-size:14px}.mt-r .v{font-weight:600;font-size:16px}.mt-r.big .v{font-size:20px}
 .mt-tot{display:flex;justify-content:space-between;align-items:center;background:#e8382a;color:#fff;padding:12px 14px;font-size:17px;font-weight:700}.mt-hint{font-size:11px;color:var(--text3);margin:6px 2px 0}
+.v4top{background:#222;color:#fff;border-radius:14px;padding:14px 16px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.v4top small{display:block;font-size:12px;opacity:.8}.v4top b{display:block;font-size:28px;font-weight:800;margin:2px 0}
+.v4bar{display:flex;border-radius:9px;overflow:hidden;margin:10px 0;height:30px}.v4bar div{color:#fff;font-weight:700;font-size:12px;display:flex;align-items:center;justify-content:center;white-space:nowrap;overflow:hidden}
+.v4r{display:flex;align-items:stretch;gap:8px;margin:6px 0}.v4l,.v4d{flex:1;background:#fff;border-radius:10px;padding:8px 12px}.v4l{border-left:5px solid;display:flex;justify-content:space-between;align-items:center;gap:8px}.v4l b{font-size:17px;white-space:nowrap}
+.v4r .t{font-size:14px}.v4r .s{font-size:11.5px;color:var(--text3);margin-top:1px}.v4a{align-self:center;color:var(--text3)}
+.v4t{display:inline-block;font-size:11px;font-weight:800;border-radius:5px;padding:0 6px;color:#fff;vertical-align:1px}.v4t.m{background:#e8452c}.v4t.a{background:#5b1a7a}
+.v4tot{display:flex;justify-content:space-between;flex-wrap:wrap;gap:6px;background:#fff;border:2px solid var(--text);border-radius:10px;padding:10px 14px;margin-top:8px;font-size:16px}
+.v4mt{background:#5b2a86;color:#fff;border-radius:12px;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:16px}.v4mt small{display:block;font-size:12px;opacity:.9}.v4mt b{font-size:26px;font-weight:800;white-space:nowrap}
+.v4two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.v4p{background:#fff;border-radius:12px;padding:10px 12px}.v4ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:4px}.v4ph b{font-size:20px}
+.v4lab{color:#fff;font-weight:800;font-size:13px;border-radius:6px;padding:2px 8px}.v4lab.tr{background:#e8452c}.v4lab.ca{background:#1e8a4c}
+.v4p table{width:100%;border-collapse:collapse;font-size:13px}.v4p td{padding:6px 2px;border-bottom:1px solid var(--bg2)}.v4p td:last-child{text-align:right;white-space:nowrap}.v4p td small{color:var(--text3)}.v4p tr.t td{font-weight:800;border-top:2px solid var(--text);border-bottom:0}
+.v4h{font-weight:800;font-size:15px;margin:16px 0 6px}.v4det th{font-size:11px;text-align:right;color:var(--text3);padding:4px 2px}.v4det th:first-child{text-align:left}.v4det td{text-align:right}.v4det td:first-child{text-align:left}
+.v4n{font-size:12px;color:var(--text3);margin-top:6px;line-height:1.6}
+@media(max-width:700px){.v4two{grid-template-columns:1fr}.v4r{flex-direction:column}.v4a{display:none}}
 .mv2-top{display:flex;justify-content:space-between;align-items:flex-start;margin:4px 0 6px}.mv2-top small{display:block;font-size:12px;color:var(--text3)}.mv2-top b{display:block;font-size:28px;font-weight:800}
 .mv2-sec{border-radius:12px;padding:10px 12px;margin-top:10px}.mv2-sec.in{background:#e8f1fb}.mv2-sec.out{background:#eaf6ee}
 .mv2-h{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;font-weight:700;font-size:15px;margin-bottom:4px}.mv2-h small{display:block;font-weight:400;font-size:11px;color:var(--text3)}.mv2-h b{font-size:22px;white-space:nowrap}
@@ -675,7 +688,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 133;
+const APP_VERSION = 134;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4161,45 +4174,74 @@ function pbLoad(mk){ if(PB[mk] !== undefined) return PB[mk]; PB[mk] = null;
   sb.rpc('salary_payback_map', {p_month: mk}).then(({data, error}) => { PB[mk] = error ? {err:error.message} : (data || {}); if(monthKey() === mk){ if(SM.mv !== 'year') renderSummary(); renderDashboard(); } });
   return null; }
 function smMoneyCard2(rows, mk, compact){
+  // v134 (Owner 2026-12-16)：照 Owner 的设计稿：公司总共要出（薪水 + 老板另外出）= 7 块；⑤ 借款留公司户口（AD），其余转进 Merchantrade（M）
+  //   → Merchantrade 分成「转账」和「领现金」→ 现金明细（谁拿多少、为什么）。烟酒照 Kedai 进货谁付钱；已先付工钱的（paid_by）领回来还他。
   const R = mvRows(rows, mk), sum = f => r2(R.reduce((a, r) => a + r2(f(r) || 0), 0)), n = f => R.filter(r => Math.abs(f(r) || 0) > 0.004).length;
   const gross = sum(r => r.s.gross), tx = sum(r => r.mTx), fee = sum(r => r.mFee), cash = sum(r => r.mCash), held = sum(r => r.held);
   const adv = sum(r => r.s.advD), food = sum(r => r.s.food), pers = sum(r => r.s.persD), minus = sum(r => r.minus), extra = sum(r => r2((r.s.gift || 0) + (r.pm === 'unpaid' ? 0 : (r.s.topUp || 0))));   // v132：HOLD 的人没有转账，老板补的零头不算
-  const dep = r2(tx + fee), out = r2(adv + food + pers - minus), ok = Math.abs(r2(dep + cash + held + out - extra) - gross) <= 0.01 * Math.max(1, R.length);
+  const gift = sum(r => r.s.gift || 0), round = r2(extra - gift);
+  const loan = r2(adv - minus), total = r2(gross + extra), toM = r2(total - loan), gets = r2(tx + cash - extra);
+  const ok = Math.abs(r2(gets + fee + food + pers + loan + held + extra) - total) <= 0.01 * Math.max(1, R.length);
+  const isDN = r => { const t = r.s.transfers; return !!(t && t.length) && t.every(x => isDuitNow(r.w, x.slot === 2 ? 2 : 1)); };
+  const txDN = sum(r => isDN(r) ? r.mTx : 0), txMT = r2(tx - txDN), nMT = R.filter(r => r.mTx > 0 && !isDN(r)).length, nDN = R.filter(r => r.mTx > 0 && isDN(r)).length;
+  // 已经有人先付了的现金（例：Owner 先转账给 Akor）→ 领回来还他，不是工人现金
+  const pre = {}, preW = {}; R.forEach(r => ((((S.cashout||{})[mk]||{})[r.w.id]) || []).forEach(c => { const k = c.paid_by; if(k){ pre[k] = r2((pre[k] || 0) + (Number(c.amount) || 0)); preW[r.w.id] = {k, a:r2((preW[r.w.id] ? preW[r.w.id].a : 0) + (Number(c.amount) || 0))}; } }));
+  const lbl = (k, x) => x === k ? k : x + ' (' + k + ')', wcR = R.filter(r => r2(r.mCash - (preW[r.w.id] ? preW[r.w.id].a : 0)) > 0.004);
+  const preAll = r2(Object.values(pre).reduce((a, v) => a + v, 0)), wCash = r2(cash - preAll);
   const pb = pbLoad(mk), who = {}; PAYERS.forEach(([k]) => who[k] = {food:0, pers:0});
   if(pb && !pb.err){
     const ids = new Set(R.map(r => r.w.id));
-    R.forEach(r => (((S.personal||{})[mk]||{})[r.w.id] || []).forEach(x => { const k = (pb.personal||{})[x.id]; if(k && who[k]) who[k].pers = r2(who[k].pers + (Number(x.amount) || 0)); }));
+    R.forEach(r => (((S.personal||{})[mk]||{})[r.w.id] || []).forEach(x => { const v = (pb.personal||{})[x.id], amt = Number(x.amount) || 0; if(!v) return;
+      if(typeof v === 'string'){ if(who[v]) who[v].pers += amt; return; }
+      const tot = Object.values(v).reduce((a, q) => a + Number(q || 0), 0); if(!(tot > 0)) return;
+      for(const k in v) if(who[k]) who[k].pers += amt * Number(v[k]) / tot; }));
     ((S.food||{})[mk] || []).forEach(f => { const fr = (pb.food||{})[f.id]; if(!fr) return; const tot = Object.values(fr).reduce((a, v) => a + Number(v || 0), 0); if(!(tot > 0)) return;
       const ws = (f.workerIds || []).filter(id => ids.has(id)); if(!ws.length) return;
-      for(const k in fr) if(who[k]) who[k].food = r2(who[k].food + Number(f.total || 0) * Number(fr[k]) / tot); });
+      for(const k in fr) if(who[k]) who[k].food += Number(f.total || 0) * Number(fr[k]) / tot; });
+    PAYERS.forEach(([k]) => { who[k].food = r2(who[k].food); who[k].pers = r2(who[k].pers); });
   }
-  const pFood = sum0 => r2(PAYERS.reduce((a, [k]) => a + who[k][sum0], 0));
-  const coFood = r2(food - pFood('food')), coPers = r2(pers - pFood('pers')), co = r2(adv + coFood + coPers - minus);
-  // v131 (Owner 2026-12-15)：Dashboard 只放三个大数字；完整的在 Summary
-  if(compact) return '<div class="mv2-top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers</small><b>' + fmtRM(gross) + '</b><small>Salary of all workers</small></div><span class="sm-badge ' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓ BALANCED' : '✗ CHECK') + '</span></div>'
-    + '<div class="mv2-sec in"><div class="mv2-h" style="margin:0"><span>① Put into the bank account<small>transfers ' + fmtRM(tx) + ' + fees ' + fmtRM(fee) + (cash ? ' · cash to prepare ' + fmtRM(cash) : '') + '</small></span><b>' + fmtRM(dep) + '</b></div></div>'
-    + '<div class="mv2-sec out"><div class="mv2-h"><span>② Back to</span><b>' + fmtRM(out) + '</b></div>'
-    + (!pb ? '<div class="mv2-r x"><span>Loading who paid…</span><span></span></div>' : pb.err ? '<div class="mv2-r x"><span>' + esc(pb.err) + '</span><span></span></div>' : '')
-    + '<div class="mv2-who">' + PAYERS.map(([k, nm]) => '<div><small>' + nm + ' (' + k + ')</small><b>' + fmtRM(r2(who[k].food + who[k].pers)) + '</b></div>').join('') + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b></div></div></div>'
+  const pSum = key => r2(PAYERS.reduce((a, [k]) => a + who[k][key], 0));
+  const coFood = r2(food - pSum('food')), coPers = r2(pers - pSum('pers')), co = r2(coFood + coPers);
+  const HOLDER = 'TBF';   // Owner 2026-12-16：HOLD 的钱 TBF 先拿着，工人回来 TBF 还
+  const tot = k => r2(who[k].food + who[k].pers + (k === HOLDER ? held : 0) + (pre[k] || 0));
+  const cashOut = r2(PAYERS.reduce((a, [k]) => a + tot(k), 0) + wCash + co), cashOk = Math.abs(r2(cashOut + tx + fee) - toM) <= 0.01 * Math.max(1, R.length);
+  const nm = Object.fromEntries(PAYERS), M = '<span class="v4t m">M</span>', A = '<span class="v4t a">AD</span>';
+  const loading = !pb ? '<div class="v4n">Loading who paid…</div>' : pb.err ? '<div class="v4n" style="color:var(--red)">Could not read Kedai Runcit: ' + esc(pb.err) + '</div>' : '';
+  const badge = '<span class="sm-badge ' + (ok && cashOk ? 'ok' : 'no') + '">' + (ok && cashOk ? '✓ BALANCED' : '✗ CHECK') + '</span>';
+  if(compact) return '<div class="mv2-top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers</small><b>' + fmtRM(total) + '</b><small>Company pays this month · salary ' + fmtRM(gross) + ' + boss adds ' + fmtRM(extra) + '</small></div>' + badge + '</div>'
+    + '<div class="v4mt" style="margin-top:10px"><div><small>' + M + ' Put into Merchantrade</small><small>' + A + ' loans ' + fmtRM(loan) + ' stay in the company account</small></div><b>' + fmtRM(toM) + '</b></div>'
+    + '<div class="mv2-sec out"><div class="mv2-h"><span>Cash back to each person</span><b>' + fmtRM(r2(cashOut - wCash)) + '</b></div>' + loading
+    + '<div class="mv2-who">' + PAYERS.map(([k, x]) => '<div><small>' + lbl(k, x) + '</small><b>' + fmtRM(tot(k)) + '</b></div>').join('') + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b></div></div></div>'
     + '<button class="btn" style="width:100%;margin-top:10px" onclick="goPage(\'summary\')">See the details → Summary</button>';
-  const line = (a, b, cls) => '<div class="mv2-r' + (cls ? ' ' + cls : '') + '"><span>' + a + '</span><span>' + b + '</span></div>';
-  const sm = t => ' <small>' + t + '</small>';
-  let h = '<div class="mv2-top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers</small><b>' + fmtRM(gross) + '</b><small>Salary of all workers</small></div><span class="sm-badge ' + (ok ? 'ok' : 'no') + '">' + (ok ? '✓ BALANCED' : '✗ CHECK') + '</span></div>';
-  h += '<div class="mv2-sec in"><div class="mv2-h"><span>① Put into the bank account<small>to send the salary</small></span><b>' + fmtRM(dep) + '</b></div>'
-    + line('Transfers to workers (You Send)' + sm(n(r => r.mTx) + ' transfers'), fmtRM(tx)) + line('Bank fees', fmtRM(fee))
-    + line('Cash to prepare' + sm(n(r => r.mCash) + ' workers · not from the bank'), fmtRM(cash), 'x') + line('HOLD · not paid yet' + sm(n(r => r.held) + ' workers'), fmtRM(held), 'x') + '</div>';
-  h += '<div class="mv2-sec out"><div class="mv2-h"><span>② Taken from the salary → back to<small>food, personal and loans the workers pay back</small></span><b>' + fmtRM(out) + '</b></div>';
-  if(!pb) h += '<div class="mv2-r x"><span>Loading who paid…</span><span></span></div>';
-  else if(pb.err) h += '<div class="mv2-r x"><span>Could not read Kedai Runcit: ' + esc(pb.err) + '</span><span></span></div>';
-  h += '<div class="mv2-who">' + PAYERS.map(([k, nm]) => '<div><small>' + nm + ' (' + k + ')</small><b>' + fmtRM(r2(who[k].food + who[k].pers)) + '</b><small>food ' + fmtNum2(who[k].food) + ' · personal ' + fmtNum2(who[k].pers) + '</small></div>').join('')
-    + '<div class="co"><small>Company</small><b>' + fmtRM(co) + '</b><small>loans, Kedai stock, TopUpGo</small></div></div>'
-    + line('Loan repaid → company' + sm(n(r => r.s.advD) + ' workers'), fmtRM(adv))
-    + line('Food → company' + sm('bills with no payer in Kedai'), fmtRM(coFood))
-    + line('Personal → company' + sm('Kedai stock, TopUpGo, petty cash, not in Kedai'), fmtRM(coPers))
-    + (minus ? line('Salary not enough → becomes loan', '− ' + fmtRM(minus), 'm') : '') + '</div>';
-  if(extra) h += line('Boss adds (red packets + rounding up)', '+ ' + fmtRM(extra), 'x');
-  h += ok ? '<div class="sm-res ok">✓ ① + cash + HOLD + ② − boss adds = ' + fmtRM(gross) + '</div>' : '<div class="sm-res no">✗ Off by ' + fmtRM(r2(gross - (dep + cash + held + out - extra))) + '</div>';
-  return h + '<p style="font-size:12px;color:var(--text3);margin-top:8px">Who paid comes from Kedai Runcit (the person who paid the shop); Huat Tiong bills count as Teo (TBF). Amounts are what the workers were charged.</p>';
+  const blocks = [
+    ['①','#2f80e8','Workers get','transfers (You Send) + cash, without boss adds',gets,M,'Workers / family','transfers ' + fmtNum2(tx) + ' + cash ' + fmtNum2(cash) + ' − ⑦ ' + fmtNum2(extra) + (preAll ? ' · cash includes ' + fmtNum2(preAll) + ' already paid by ' + Object.keys(pre).join(', ') : '')],
+    ['②','#8d8d8d','Transfer fees','workers pay',fee,M,'Merchantrade',n(r => r.mFee) + ' transfers'],
+    ['③','#f2994a','Food','shared by everyone',food,M,'The person who paid',PAYERS.map(([k, x]) => x + ' ' + fmtNum2(who[k].food)).join(' · ') + (Math.abs(coFood) > 0.004 ? ' · Company ' + fmtNum2(coFood) : '')],
+    ['④','#bb6bd9','Personal','Kedai Runcit',pers,M,'The person who paid',PAYERS.map(([k, x]) => x + ' ' + fmtNum2(who[k].pers)).join(' · ') + (Math.abs(coPers) > 0.004 ? ' · Company ' + fmtNum2(coPers) : '') + ' (stock: whoever paid for that batch)'],
+    ['⑤','#27ae60','Loans repaid','workers pay back the company' + (minus ? ' · minus ' + fmtNum2(minus) + ' becomes a loan' : ''),loan,A,'Company (stays in the company account)','not transferred'],
+    ['⑥','#eb5757','HOLD','workers who ran away, not paid yet',held,M,nm[HOLDER] + ' (' + HOLDER + ') keeps it','when the worker comes back, ' + HOLDER + ' pays him'],
+    ['⑦','#d4a017','Boss adds','not salary: red packets ' + fmtNum2(gift) + ' + rounding up ' + fmtNum2(round),extra,M,'Workers / family','red packets + rounding up'],
+  ].filter(x => Math.abs(x[4]) > 0.004 || x[0] === '①');
+  let h = '<div class="v4top"><div><small>' + salPaid(mk) + ' · ' + R.length + ' workers · Company pays this month</small><b>' + fmtRM(total) + '</b><small>= workers\' salary ' + fmtRM(gross) + ' (days × rate) + ⑦ boss adds ' + fmtRM(extra) + '</small></div>' + badge + '</div>';
+  h += '<div class="v4bar">' + blocks.map(x => '<div style="flex:' + Math.max(Math.abs(x[4]), total * 0.025) + ';background:' + x[1] + '">' + (Math.abs(x[4]) > total * 0.06 ? x[0] + ' ' + fmtNum(Math.round(x[4])) : x[0]) + '</div>').join('') + '</div>';
+  h += blocks.map(x => '<div class="v4r"><div class="v4l" style="border-left-color:' + x[1] + '"><div><div class="t">' + x[0] + ' ' + x[2] + ' ' + x[5] + '</div><div class="s">' + x[3] + '</div></div><b>' + fmtNum2(x[4]) + '</b></div><div class="v4a">→</div><div class="v4d"><div class="t">' + x[6] + '</div><div class="s">' + x[7] + '</div></div></div>').join('');
+  h += '<div class="v4tot"><b>Total</b><b>' + A + ' ' + fmtNum2(loan) + ' + ' + M + ' ' + fmtNum2(toM) + ' = ' + fmtNum2(total) + (ok ? ' ✓' : ' ✗') + '</b></div>';
+  h += '<div class="v4mt"><div><small>MERCHANTRADE · from the company account</small><small>= all ' + M + ' blocks = ' + fmtNum2(total) + ' − ⑤ ' + fmtNum2(loan) + '</small></div><b>' + fmtRM(toM) + '</b></div>';
+  const row = (a, b, cls) => '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + a + '</td><td>' + b + '</td></tr>';
+  h += '<div class="v4two"><div class="v4p"><div class="v4ph"><span class="v4lab tr">TRANSFERS</span><b>' + fmtNum2(r2(tx + fee)) + '</b></div><table>'
+    + row('Merchantrade You Send <small>' + nMT + ' workers</small>', fmtNum2(txMT)) + row('Merchantrade fees (= ②)', fmtNum2(fee)) + (txDN ? row('DuitNow <small>' + nDN + ' workers · no fee</small>', fmtNum2(txDN)) : '') + row('Subtotal', fmtNum2(r2(tx + fee)), 't') + '</table></div>'
+    + '<div class="v4p"><div class="v4ph"><span class="v4lab ca">CASH</span><b>' + fmtNum2(cashOut) + '</b></div>' + loading + '<table>'
+    + PAYERS.map(([k, x]) => row(lbl(k, x), fmtNum2(tot(k)))).join('') + row('Workers\' cash <small>' + wcR.length + ' workers</small>', fmtNum2(wCash)) + (Math.abs(co) > 0.004 ? row('Company <small>no payer in Kedai</small>', fmtNum2(co)) : '') + row('Subtotal', fmtNum2(cashOut), 't') + '</table></div></div>';
+  h += cashOk ? '<div class="sm-res ok">✓ Transfers ' + fmtNum2(r2(tx + fee)) + ' + cash ' + fmtNum2(cashOut) + ' = Merchantrade ' + fmtNum2(toM) + '</div>' : '<div class="sm-res no">✗ Merchantrade off by ' + fmtRM(r2(toM - tx - fee - cashOut)) + '</div>';
+  const td = v => '<td>' + (Math.abs(v) > 0.004 ? fmtNum2(v) : '–') + '</td>';
+  h += '<div class="v4h">Cash: who gets how much, and why</div><div class="v4p"><table class="v4det"><tr><th>Who</th><th>③ Food<br><small>he paid first</small></th><th>④ Personal<br><small>he paid first</small></th><th>⑥ HOLD</th><th>Other</th><th>Total</th></tr>'
+    + PAYERS.map(([k, x]) => '<tr><td>' + lbl(k, x) + '</td>' + td(who[k].food) + td(who[k].pers) + td(k === HOLDER ? held : 0) + td(pre[k] || 0) + '<td><b>' + fmtNum2(tot(k)) + '</b></td></tr>').join('')
+    + (Math.abs(co) > 0.004 ? '<tr><td>Company</td>' + td(coFood) + td(coPers) + td(0) + td(0) + '<td><b>' + fmtNum2(co) + '</b></td></tr>' : '')
+    + '<tr><td>Workers\' cash</td>' + td(0) + td(0) + td(0) + td(wCash) + '<td><b>' + fmtNum2(wCash) + '</b></td></tr>'
+    + '<tr class="t"><td>Total</td><td>' + fmtNum2(food) + '</td><td>' + fmtNum2(pers) + '</td><td>' + fmtNum2(held) + '</td><td>' + fmtNum2(r2(wCash + preAll)) + '</td><td>' + fmtNum2(cashOut) + '</td></tr></table>'
+    + '<div class="v4n">' + R.filter(r => preW[r.w.id]).map(r => '· ' + preW[r.w.id].k + ' Other ' + fmtNum2(preW[r.w.id].a) + ' = ' + esc(r.w.name) + '\'s pay, ' + preW[r.w.id].k + ' already paid him directly → taken back now.').join('<br>') + (preAll ? '<br>' : '')
+    + (wcR.length ? '· Workers\' cash: ' + wcR.map(r => esc(r.w.name) + ' ' + fmtNum2(r2(r.mCash - (preW[r.w.id] ? preW[r.w.id].a : 0)))).join(' · ') : '') + '</div></div>';
+  return h + '<p style="font-size:12px;color:var(--text3);margin-top:8px">Who paid comes from Kedai Runcit: shop payments, and for stock (cigarettes, whiskey) the person who paid for that batch. Huat Tiong bills count as Teo (TBF). Amounts are what the workers were charged.</p>';
 }
 function smMoneyCard(rows, mk){
   const [y, m] = mk.split('-').map(Number), tabs = '<div class="ad-g" style="grid-template-columns:repeat(2,1fr);max-width:360px;margin-bottom:10px"><button class="ad-opt' + (SM.mv === 'month' ? ' on' : '') + '" data-mv="month">' + salName(mk) + '</button><button class="ad-opt' + (SM.mv === 'year' ? ' on' : '') + '" data-mv="year">Whole year ' + y + ' salary</button></div>';
