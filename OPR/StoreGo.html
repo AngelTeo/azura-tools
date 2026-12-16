@@ -54,11 +54,11 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v21</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v22</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
 <script src="cropcare_engine.js?v=3"></script><script>/* StoreGo v21 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
-const APP_VERSION=21;
+const APP_VERSION=22;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan','audit'];
@@ -187,17 +187,19 @@ function subsFor(id){const m={};for(const r of S.recipe.slice().sort((x,y)=>x.id
 function subsBlock(id,pr){const L=subsFor(id);if(!L.length)return '';
   return `<h3 style="margin-top:14px">替换</h3><p class="tiny">配方里写好可以互相顶替的药。点一下看那种药。</p><div class="list">${L.map(x=>{const p=P(x.pid);if(!p)return '';const tot=FARMS.reduce((a,f)=>a+(pr[f].stock[x.pid]>0?pr[f].stock[x.pid]:0),0);
     return `<div data-act="drug" data-id="${h(x.pid)}" style="cursor:pointer"><div class="pic"><img src="storego_img/${h(x.pid)}.jpg" alt="" onerror="this.replaceWith(document.createTextNode('🧴'))"></div><div class="grow"><b>${h(p.name)}</b> ${kindBadge(p.kind)}<div class="tiny">${x.where.map(h).join('<br>')}</div><div class="tiny">三园共有 ${qtyText(p,tot)}</div></div><b style="color:var(--green)">›</b></div>`}).join('')}</div>`}
-function sheetMove(id,pre){const p=P(id);const m=pre||{from:'AD2',to:'AD1',packs:1};
+function sheetMove(id,pre){const p=P(id);const m=pre||{from:'AD2',to:'AD1',packs:1};if(!m.date)m.date=today();
   const srcs=[...((pool(S)[id]||0)>0?['仓库']:[]),...FARMS];
   sheet(`<h2>调货 · ${h(p.name)}</h2>${(pool(S)[id]||0)>0?`<p class="tiny">仓库待分货还有 ${qtyText(p,pool(S)[id])}</p>`:''}<label class="l">从</label><div class="seg">${srcs.map(f=>`<button class="${m.from===f?'on':''}" data-mv="from" data-v="${f}">${f}</button>`).join('')}</div>
   <label class="l">移去</label><div class="seg">${FARMS.map(f=>`<button class="${m.to===f?'on':''}" data-mv="to" data-v="${f}">${f}</button>`).join('')}</div>
   <label class="l">${p.sub?`几${h(p.sub.word||'小桶')}（一${h(p.sub.word||'小桶')} ${h(p.sub.size)} ${h(p.sub.unit)}）`:`几${packWord(p)}（${h(packLabel(p))}）`}</label><input class="num" id="mvq" inputmode="decimal" value="${fmt(m.packs)}">
+  <label class="l">哪一天调的</label><label style="position:relative;display:inline-block;min-width:170px;border:2px solid var(--line);border-radius:12px;padding:10px 14px;font-size:17px;font-weight:700;background:#fff"><span id="ddt-mv">${dd(m.date)}${m.date===today()?'（今天）':''}</span> 📅<input type="date" id="mvd" value="${m.date}" min="${h(cfg(S).start||'2026-11-21')}" max="${today()}" data-ddf="mv" style="position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer"></label>
   <div class="row" style="margin-top:14px"><button class="btn p grow" data-act="move-save" data-id="${h(id)}">记下移货</button><button class="btn" data-act="close">取消</button></div>`);
   sheetMove.state={...m,id}}
 async function saveMove(){const m=sheetMove.state;const p=P(m.id);const n=Number($('#mvq').value);if(!(n>0)||m.from===m.to){toast('⚠ 数量或园不对');return}
+  const date=($('#mvd')&&$('#mvd').value)||today();if(date>today()){toast('⚠ 日期不能是明天以后');return}
   const qty=n*((p.sub?subBase(p):packBase(p))||0);if(!qty){toast('⚠ 这种药包装大小还没设定');return}
-  if(m.from==='仓库'){if(qty>(pool(S)[m.id]||0)+1e-6){toast('⚠ 仓库没那么多');return}await put('ledger',{id:uid('L'),t:'dist',date:today(),at:nowIso(),by:ME.name,pid:m.id,farm:m.to,qty,packs:n,note:'从仓库待分货调'})}
-  else await put('ledger',{id:uid('L'),t:'move',date:today(),at:nowIso(),by:ME.name,pid:m.id,from:m.from,to:m.to,qty,packs:n,forPid:m.forPid||null});closeSheet();toast(`已记：${m.from} → ${m.to} ${fmt(n)} ${p.sub?(p.sub.word||'小桶'):packWord(p)}`);render()}
+  if(m.from==='仓库'){if(qty>(pool(S)[m.id]||0)+1e-6){toast('⚠ 仓库没那么多');return}await put('ledger',{id:uid('L'),t:'dist',date,at:nowIso(),by:ME.name,pid:m.id,farm:m.to,qty,packs:n,note:'从仓库待分货调'})}
+  else await put('ledger',{id:uid('L'),t:'move',date,at:nowIso(),by:ME.name,pid:m.id,from:m.from,to:m.to,qty,packs:n,forPid:m.forPid||null});closeSheet();toast(`已记 ${dd(date)}：${m.from} → ${m.to} ${fmt(n)} ${p.sub?(p.sub.word||'小桶'):packWord(p)}`);render()}
 
 /* ---------------- BUY ---------------- */
 function poTotal(po){return (po.items||[]).filter(it=>!it.cancelled).reduce((a,it)=>a+(Number(it.price)||0)*(Number(it.recvPacks??it.packs)||0),0)}
@@ -471,7 +473,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('#zoom')){const 
   const swt=e.target.closest('[data-swto]');if(swt){sheetSwap.st.to=swt.dataset.swto;const so=$('#swother');if(so)so.value='';swt.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('p',b===swt));return}
   const sfb=e.target.closest('[data-sf]');if(sfb){sub.sf[sfb.dataset.sf]=sfb.dataset.v;render();return}
   const sbt=e.target.closest('[data-sub]');if(sbt){const k=sbt.dataset.sub,v=sbt.dataset.v;sub[k]=k==='used'?v==='1':v;render();return}
-  const mv=e.target.closest('[data-mv]');if(mv){sheetMove.state[mv.dataset.mv]=mv.dataset.v;const n=$('#mvq').value;sheetMove(sheetMove.state.id,{...sheetMove.state,packs:Number(n)||1});return}
+  const mv=e.target.closest('[data-mv]');if(mv){sheetMove.state[mv.dataset.mv]=mv.dataset.v;const n=$('#mvq').value;const d=$('#mvd')?.value;sheetMove(sheetMove.state.id,{...sheetMove.state,packs:Number(n)||1,date:d||sheetMove.state.date});return}
   const vs=e.target.closest('[data-vs]');if(vs){sheetVer.st[vs.dataset.vs]=vs.dataset.v;sheetVer.st.from=$('#vs-from').value;drawVer();return}
   const dg=e.target.closest('[data-dg]');if(dg){sheetEditDrug.st[dg.dataset.dg]=dg.dataset.dg==='active'?dg.dataset.v==='1':dg.dataset.v;dg.parentNode.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b===dg));return}
   const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,id=a.dataset.id;
