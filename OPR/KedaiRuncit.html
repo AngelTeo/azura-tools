@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 203;
+const APP_VERSION = 204;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2795,7 +2795,7 @@ const Owner = (() => {
   /* v195: after 记一笔 TOP UP, offer WhatsApp to the top-up provider (phone + amount only, same as the TOP UP card) */
   let SpotTopWaText='';
   /* v199: message to the top-up provider — bold title + rule, then phone, next line telco · RM, blank line between */
-  function provTopText(rows){const t=String(B?.today||klToday());return '*TOP UP · '+t.slice(8,10)+'/'+t.slice(5,7)+'*\n'+'='.repeat(15)+'\n'+rows.map(d=>d.phone+'\n'+(d.telco?d.telco+' · ':'')+'RM '+d.amount).join('\n\n');}
+  function provTopText(rows){const t=String(B?.today||klToday());return '*TOP UP · '+t.slice(8,10)+'/'+t.slice(5,7)+'*\n'+'='.repeat(15)+'\n'+rows.map(d=>d.phone+'\n'+(d.telco?d.telco+'\n':'')+'RM '+d.amount).join('\n\n');} /* v204: phone / telco / RM each on its own line */
   function spotTopWaAsk(wn,d){openModal('<h2>📱 TOP UP</h2><p>'+esc(wn||'')+'<br><b>'+esc(d.phone)+'</b>'+(d.telco?' · '+esc(d.telco):'')+'<br>RM '+Number(d.amount).toFixed(2)+'</p><button class="btn primary block" style="min-height:52px;font-size:17px" onclick="Owner.spotTopWa()">📲 '+esc(Z('Send to top-up provider (WhatsApp)','传给充值服务商（WhatsApp）'))+'</button><div class="hint" style="margin-top:8px">'+esc(Z('Sends only phone + amount. Opening WhatsApp does not mark it as topped up — confirm success on the TOP UP card.','只传电话和金额。打开 WhatsApp 不等于已充值，充好后到 TOP UP 卡按「充值成功」。'))+'</div><div class="modalfoot"><button class="btn light block" onclick="closeModal()">'+esc(Z('Later','稍后'))+'</button></div>');}
   function spotTopWa(){const t=SpotTopWaText;if(!t)return;closeModal();window.__waLast=t;window.open('https://wa.me/?text='+encodeURIComponent(t),'_blank','noopener');}
   function spTopCash(v){if(SpotSubmitBusy)return;SP.topCash=!!v;render();}
@@ -2811,13 +2811,13 @@ const Owner = (() => {
   function spPayer(v){ SP.payer = v; SP.specPayer = v; render(); }
   function spotReady(){ return SP && SP.farm && SP.kind && quantityValid(Number(SP.qty),1,999) && (SP.item || SP.custom.trim()) && (SP.kind !== 'PERSONAL' || SP.worker) && (!SP.item || !isSocketItem(IT(SP.item)) || socketN(SP.detail)>0); }
   function spotBar(){const b=document.getElementById('bottombar');if(!b||ui.view!=='spot')return;if(whiskeySpot())return whiskeyBar(b);if(spotSpecs().length)return spotSpecBar(b);
-    if(spotIsTopup()){const d=spotTopDetail();return spotActionBar(b,!!SP.worker&&!!d,!SP.worker?Z('Choose worker','请选择工人'):!d?Z('Enter valid phone number and amount','请输入正确电话号码及金额'):'');}
+    if(spotIsTopup()){const d=spotTopDetail();return spotActionBar(b,!!SP.worker&&!!d&&!!d.telco,!SP.worker?Z('Choose worker','请选择工人'):!d?Z('Enter valid phone number and amount','请输入正确电话号码及金额'):!d.telco?Z('Enter the telco (Celcom / Digi / Maxis / U Mobile)','请填电讯公司（Celcom / Digi / Maxis / U Mobile）'):'');}
     const ok=!!spotReady(),taken=SP.mode==='TAKEN',okT=ok&&spotCanTaken()&&detailPriceOk(SP.price)&&BUYERS.includes(SP.payer)&&(SP.kind!=='SHARED'||halfAuto(B.today)||SP.ws?.length)&&(SP.kind!=='PERSONAL'||detailPriceOk(SP.sell));
     spotActionBar(b,taken?okT:ok,!ok?Z('Choose the recipient','请选择工人'):taken&&!okT?Z('Enter actual buy price, payer and required sell price','请填写实际买价、付款人及所需卖价'):'',String(SP.qty));
   }
   async function spot(mode){if(SpotSubmitBusy||SpotSpecBusy||!SP||!['WANT','TAKEN'].includes(mode)||mode!==(SP.mode||'WANT')||!spotAskedValid()||!spotFormerValid()||mode==='TAKEN'&&spotFormerSelected().length)return;SpotSubmitBusy=true;spotBar();try{await spotSubmit(mode);}finally{SpotSubmitBusy=false;spotBar();}}
   async function spotSubmit(mode){
-    if(spotIsTopup()){const d=spotTopDetail();if(mode!=='WANT'||!SP.worker||!d)return;const client=SP.client_id||(SP.client_id=uuid());const r=await act('shop_owner_lrequest',{farm:SP.farm,kind:'PERSONAL',item_id:SP.item,workers:[SP.worker],qty:1,detail:d.phone+(d.telco?' · '+d.telco:'')+' · RM '+d.amount,client_id:client,ask_date:spotAsked()},Z('Top-up request added','充值申请已加入清单'));if(r){if(SP.topCash){try{await rpc('shop_owner_cash_set',{client_id:client,cash:true});await reload();}catch(e){toast(Z('Saved, but cash not set — set it on the TOP UP card: ','已保存，但现金没设好，请到 TOP UP 卡设定：')+errZ(e.message));}}const wn=wname(SP.worker);SpotTopWaText=provTopText([d]);SP={farm:SP.farm,kind:SP.kind,item:null,worker:null,qty:1,custom:'',detail:'',ws:null,mode:'WANT'};render();spotTopWaAsk(wn,d);}return;}
+    if(spotIsTopup()){const d=spotTopDetail();if(mode!=='WANT'||!SP.worker||!d||!d.telco)return;const client=SP.client_id||(SP.client_id=uuid());const r=await act('shop_owner_lrequest',{farm:SP.farm,kind:'PERSONAL',item_id:SP.item,workers:[SP.worker],qty:1,detail:d.phone+(d.telco?' · '+d.telco:'')+' · RM '+d.amount,client_id:client,ask_date:spotAsked()},Z('Top-up request added','充值申请已加入清单'));if(r){if(SP.topCash){try{await rpc('shop_owner_cash_set',{client_id:client,cash:true});await reload();}catch(e){toast(Z('Saved, but cash not set — set it on the TOP UP card: ','已保存，但现金没设好，请到 TOP UP 卡设定：')+errZ(e.message));}}const wn=wname(SP.worker);SpotTopWaText=provTopText([d]);SP={farm:SP.farm,kind:SP.kind,item:null,worker:null,qty:1,custom:'',detail:'',ws:null,mode:'WANT'};render();spotTopWaAsk(wn,d);}return;}
     if(!whiskeySpot()&&!spotSpecs().length&&!spotReady())return;
     if(isPhoneProduct(SP.item?IT(SP.item):{label:SP.custom})&&(mode==='TAKEN'||SP.qty!==1))return toast(Z('Phone: one per request; submit a quote request first.','手机每次申请一部，请先提交报价需求。'));
     if(mode==='TAKEN'&&whPolicy(SP.item).stock_managed)return toast(Z('Create the request and confirm the reserved stock delivery in DELIVER.','库存商品先加入需求，再到 DELIVER 确认实际出库，不重复记采购付款。'));
