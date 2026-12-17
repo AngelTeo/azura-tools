@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 205;
+const APP_VERSION = 206;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2254,8 +2254,9 @@ const Owner = (() => {
      Set at 记一笔, changeable until delivered; delivery and TOP UP success just follow it. */
   let CashBusy=false;
   const cashOk=l=>!!l&&l.kind==='PERSONAL'&&!l.salary_already_recorded&&['REQUESTED','BOUGHT'].includes(l.status);
-  function cashPill(l){if(!l||l.kind!=='PERSONAL')return '';if(!cashOk(l))return l.worker_paid?'<span class="tag">💵 '+esc(Z('Worker cash','工人付现金'))+'</span>':'';return '<button class="pill '+(l.worker_paid?'on':'')+'" style="margin-top:4px" data-id="'+esc(l.id)+'" onclick="event.stopPropagation();Owner.cashSet(this.dataset.id)">'+(l.worker_paid?'💵 '+esc(Z('Worker cash · no deduction','工人付现金 · 不扣薪')):esc(Z('Salary deduction','扣薪')))+'</button>';}
-  async function cashSet(id){ if(CashBusy)return; const l=B.lines.find(x=>x.id===id); if(!cashOk(l))return; CashBusy=true;busy(1);
+  // v206 (Teo 17/12/2026): one button read as "press = deduct". Now a labelled two-way choice; the ticked one is what happens.
+  function cashPill(l){if(!l||l.kind!=='PERSONAL')return '';if(!cashOk(l))return l.worker_paid?'<span class="tag">💵 '+esc(Z('Worker cash','工人付现金'))+'</span>':'';const c=!!l.worker_paid,opt=(v,t)=>'<button class="pill '+(c===v?'on':'')+'" data-id="'+esc(l.id)+'" onclick="event.stopPropagation();Owner.cashSet(this.dataset.id,'+v+')">'+(c===v?'✓ ':'')+t+'</button>';return '<div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:6px"><span class="hint" style="margin:0">'+esc(Z('How the worker pays:','工人怎么付：'))+'</span>'+opt(false,esc(Z('Salary deduction','扣薪水')))+opt(true,'💵 '+esc(Z('Cash · no deduction','付现金 · 不扣薪')))+'</div>';}
+  async function cashSet(id,want){ if(CashBusy)return; const l=B.lines.find(x=>x.id===id); if(!cashOk(l))return; if(typeof want==='boolean'&&want===!!l.worker_paid)return; CashBusy=true;busy(1);
     try{ await rpc('shop_owner_cash_set',{id,cash:!l.worker_paid}); await reload(); if(PE&&$('#modalOverlay')?.classList.contains('on'))purchaseEditDraw(); else render(); toast(!l.worker_paid?Z('Worker pays cash · no salary deduction','工人付现金 · 不扣薪'):Z('Back to salary deduction','改回扣薪')); }
     catch(e){ toast(errZ(e.message)); } finally{ CashBusy=false;busy(0); } }
   function tdAll(m){ for(const id of TD.ids) TD.method[id] = m; drawTuDone(); }
