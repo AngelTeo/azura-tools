@@ -20,14 +20,14 @@ input{display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;borde
 <main class="shell"><div class="hero"><div><h1 id="title">充值管理</h1><div class="sub" id="role">TOP UP</div></div><button type="button" id="refresh" class="btn">↻ 刷新</button></div><div id="notice" role="status" aria-live="polite"></div><div id="app">Loading…</div></main>
 <script>
 'use strict';
-const APP_VERSION = 14;
+const APP_VERSION = 15;
 const pass = new URLSearchParams(location.hash.slice(1)).get('pass'), owner = !pass;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const sb = supabase.createClient(SB_URL, 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t', owner ? {} : {auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false,storageKey:'topupgo-vendor'}});
 const $ = s => document.querySelector(s), E = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const rm = n => 'RM ' + Number(n ?? 0).toFixed(2), dm = d => d ? String(d).slice(8, 10) + '/' + String(d).slice(5, 7) : '';
 const store = {get(k){try{return localStorage.getItem(k)}catch(e){return null}}, set(k,v){try{localStorage.setItem(k,v)}catch(e){}}, del(k){try{localStorage.removeItem(k)}catch(e){}}};
-const depositKey = 'topupgo-fund-pending-v1';
+const depositKey = 'topupgo-fund-pending-v1'; let depositBy = '';
 let data = null, hist = null, busy = false, depositText = '', justDone = null;
 let pendingDeposit = (() => { try { return JSON.parse(store.get(depositKey) || 'null'); } catch (e) { return null; } })();
 $('#ver').textContent = 'v' + APP_VERSION;
@@ -120,7 +120,7 @@ function render() {
     const reg = data.simreg || [];
     if (reg.length) h += '<div class="sectionhead">待补号码 (' + reg.length + ')<small>Kedai 仓库已发 SIM 卡</small></div>' + reg.map(x => '<div class="card"><b>' + E(x.worker) + ' <small>' + E(x.farm || '') + '</small></b><p class="muted">' + E(dm(x.date)) + ' 拿了库存 SIM' + (x.sell ? ' · 已扣 ' + rm(x.sell) : '') + '。选电讯台、填新号码，会存进工人资料。</p><select id="regtelco-' + E(x.request_id) + '" style="display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit"><option value="">电讯台（必选）</option>' + TELCOS.map(([c, l]) => '<option value="' + c + '">' + l + '</option>').join('') + '</select><input id="regtel-' + E(x.request_id) + '" type="tel" inputmode="numeric" maxlength="14" placeholder="新号码">' + b('✓ 存号码', 'primary full', 'simreg', x.request_id) + '</div>').join('');
     h += '<div class="card"><b>库存 SIM（还没分给人）</b><p class="muted">从充值店拿了 SIM 卡、还没给谁：先从预付余额扣，进 Kedai 仓库。以后 Kedai 仓库发给工人时才扣他薪水。现在库存 <b>' + Number(data.sim_free || 0) + '</b> 张。</p><input id="stqty" type="number" inputmode="numeric" min="1" max="20" step="1" placeholder="几张" value="' + E(stockDraft?.qty ?? '') + '"><input id="stsim" type="number" inputmode="decimal" min="0.01" max="100" step="0.01" placeholder="每张 SIM 价钱 RM（例 10）" value="' + E(stockDraft?.sim_price ?? '') + '"><input id="sttop" type="number" inputmode="decimal" min="0" max="500" step="0.01" placeholder="每张已充 TOP UP RM（没有就填 0）" value="' + E(stockDraft?.topup ?? '') + '">' + b(stockDraft ? '重试 · 登记库存' : '登记库存 SIM', 'primary full', 'stock') + ((data.stock || []).length ? '<p class="muted" style="margin-top:10px">' + data.stock.slice(0, 5).map(k => E(dm(k.day)) + ' · ' + k.qty + ' 张 · ' + rm(k.amount) + ' · 还在仓库 ' + Number(k.on_hand ?? 0)).join('<br>') + '</p>' : '') + '</div>';
-    h += '<div class="card"><b>加预付款</b><p class="muted">只记已经实际转给充值店的钱。</p><input id="fund" type="number" inputmode="decimal" min="0.01" max="100000" step="0.01" placeholder="例 800.00" value="' + E(pendingDeposit?.amount ?? depositText) + '" ' + (pendingDeposit ? 'readonly' : '') + '>' + b(pendingDeposit ? '重试 · 加预付款' : '加预付款', 'primary full', 'fund') + '</div>';
+    h += '<div class="card"><b>加预付款</b><p class="muted">只记已经实际转给充值店的钱。按下去会同时在 Kedai 记一笔付款（谁付的钱就进谁的待报销；Petty Cash 不用报销）。</p><select id="fundby" ' + (pendingDeposit?.payer ? 'disabled ' : '') + 'style="display:block;width:100%;min-height:44px;margin:6px 0;padding:10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit"><option value="">谁付的钱？（必选）</option>' + [['TBF','TBF · Teo'],['LEX','LEX'],['LZF','LZF · Mr Low'],['PETTY','Petty Cash · 公司备用金']].map(([c, l]) => '<option value="' + c + '"' + ((pendingDeposit?.payer ?? depositBy) === c ? ' selected' : '') + '>' + l + '</option>').join('') + '</select><input id="fund" type="number" inputmode="decimal" min="0.01" max="100000" step="0.01" placeholder="例 800.00" value="' + E(pendingDeposit?.amount ?? depositText) + '" ' + (pendingDeposit ? 'readonly' : '') + '>' + b(pendingDeposit ? '重试 · 加预付款' : '加预付款', 'primary full', 'fund') + '</div>';
     h += '<div class="card"><b>给充值店的链接</b><p class="muted">充值店打开这个链接，就看得到上面「未完成」的电话和金额（SIM 卡由店填价钱），做好一笔按一笔完成。只要传一次，以后一直用同一个。</p><div class="btnrow">' + b('📲 WhatsApp 传给充值店', 'primary', 'walink') + b('复制链接', '', 'link') + '</div><details style="margin-top:12px"><summary class="muted">链接外流了？换新链接</summary><p class="muted">换了以后旧链接马上失效，要把新链接再传给充值店。</p>' + b('换新链接', 'danger full', 'rotate') + '</details></div>';
     h += '<p class="muted" style="margin-top:14px">充值店按完成：扣预付余额，Kedai 自动记录并扣工人薪水一次（TOP UP 和 SIM 卡都一样）。不要在 Kedai 另外记付款。</p>';
   } else {
@@ -151,6 +151,7 @@ function loginForm() {
 }
 $('#refresh').onclick = load;
 $('#app').addEventListener('input', e => { if (e.target.id === 'fund') depositText = e.target.value; });
+$('#app').addEventListener('change', e => { if (e.target.id === 'fundby') depositBy = e.target.value; });
 $('#app').addEventListener('click', async e => {
   const btn = e.target.closest('[data-act]'); if (!btn || busy) return;
   const act = btn.dataset.act, id = btn.dataset.id; e.preventDefault();
@@ -189,9 +190,12 @@ $('#app').addEventListener('click', async e => {
     if (act === 'rotate') { if (!confirm('换新链接？旧链接马上失效。')) return; data = await rpc('rotate'); notice('已换新链接，记得把新链接传给充值店', true); }
     if (act === 'fund') {
       const amount = Number(pendingDeposit?.amount ?? $('#fund').value);
+      const payer = pendingDeposit?.payer ?? ($('#fundby') || {}).value ?? '';
       if (!Number.isFinite(amount) || amount <= 0) throw Error('请填实际转给充值店的金额');
-      if (!pendingDeposit) { if (!confirm(rm(amount) + ' 已经实际转给充值店了吗？')) return; pendingDeposit = {op: crypto.randomUUID(), amount}; store.set(depositKey, JSON.stringify(pendingDeposit)); }
-      data = await rpc('fund', pendingDeposit); store.del(depositKey); pendingDeposit = null; depositText = ''; notice('已加预付款', true);
+      if (!payer) throw Error('请选谁付的钱');
+      if (pendingDeposit && !pendingDeposit.payer) { pendingDeposit.payer = payer; store.set(depositKey, JSON.stringify(pendingDeposit)); }
+      if (!pendingDeposit) { if (!confirm(rm(amount) + ' 已经实际转给充值店了吗？（' + payer + ' 付）')) return; pendingDeposit = {op: crypto.randomUUID(), amount, payer}; store.set(depositKey, JSON.stringify(pendingDeposit)); }
+      data = await rpc('fund', pendingDeposit); store.del(depositKey); pendingDeposit = null; depositText = ''; depositBy = ''; notice('已加预付款，Kedai 已记付款', true);
     }
     render();
   } catch (x) { notice(zh(x.message) + ' — 请先刷新再重试 · refresh first'); }
