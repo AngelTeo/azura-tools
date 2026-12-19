@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 207;
+const APP_VERSION = 208;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -569,6 +569,29 @@ function hydrateReferencePreviews(auth){
 const klReceiptTime=x=>{const d=new Date(x);return Number.isFinite(d.getTime())?new Date(d.getTime()+8*3600000).toISOString().slice(0,16).replace('T',' '):String(x||'');};
 async function openRequestPhotos(id,auth,title){try{const ps=await rpc('shop_request_photo_get',{request_id:id,...auth});if(!Array.isArray(ps)||!ps.length)throw Error('No photos');openModal('<h2>'+esc(title)+'</h2>'+ps.map(b=>'<img src="data:image/jpeg;base64,'+esc(b)+'" style="display:block;width:100%;max-height:420px;object-fit:contain;background:#fff;margin:8px 0" onclick="zoomImg(this.src)">').join('')+'<button class="btn block" onclick="closeModal()">OK</button>');}catch(e){toast(title+' · '+e.message);}}
 /* ================= Leader phone: one straight line ================= */
+/* v208 (Teo 19/12/2026): phone Back button goes back one screen inside Kedai, instead of leaving to the platform.
+   Each screen change adds one browser history step. Back closes an open window first, then goes to the previous screen.
+   The in-app "← Home" buttons rewind the same steps, so Back never jumps around. Saving in progress = Back does nothing. */
+const NAV={stack:[],restoring:false,skip:0,apps:{},
+  key(a,u){return a+'|'+JSON.stringify([u.view,u.farm??null,u.key??null,u.request??null,u.kind??null,u.tab??null,u.round??null,u.store??null,u.what??null]);},
+  track(a,u){if(NAV.restoring||!u||!u.view)return;const k=NAV.key(a,u),s=NAV.stack;
+    if(!s.length){s.push({a,k,u:{...u}});try{history.replaceState({kedai:0},'');}catch(e){}return;}
+    if(s[s.length-1].k===k){s[s.length-1].u={...u};return;}
+    const i=s.findIndex(x=>x.k===k);
+    if(i>=0){const n=s.length-1-i;s.length=i+1;s[i].u={...u};NAV.skip++;try{history.go(-n);}catch(e){NAV.skip--;}return;}
+    s.push({a,k,u:{...u}});try{history.pushState({kedai:s.length-1},'');}catch(e){}},
+  hold(){try{history.pushState({kedai:NAV.stack.length-1},'');}catch(e){}},
+  pop(){if(NAV.skip>0){NAV.skip--;return;}const s=NAV.stack;
+    if(document.getElementById('modalOverlay')?.classList.contains('on')){closeModal();NAV.hold();return;}
+    if(document.body.classList.contains('busy')){NAV.hold();return;}
+    if(s.length<2)return;
+    s.pop();const p=s[s.length-1],mgr=document.body.classList.contains('mgr')&&typeof Shell!=='undefined';
+    NAV.restoring=true;
+    try{if(mgr&&p.a==='O'&&Shell.tab()!=='mgmt')Shell.show('mgmt');else if(mgr&&p.a==='L'&&Shell.tab()!=='leader')Shell.show('leader');else NAV.apps[p.a]?.(p.u);}
+    catch(e){}finally{NAV.restoring=false;}}
+};
+window.addEventListener('popstate',()=>NAV.pop());
+
 const Leader = (() => {
   const T={
 my:{title:'ဝယ်စာရင်း',sub:'မရောက်သေးတာ စာရင်းထဲ ကျန်နေမယ်',next:'နောက်တစ်ခေါက်',closes:'ပိတ်ချိန်',night:'ည',add:'ပစ္စည်း ထည့်မယ်',addHow:'ကိုယ်ပိုင် · အားလုံး · ခြံသုံး',wa:'📤 WhatsApp ပို့မယ်',sent:'ပို့ပြီး',resend:'အသစ် ထည့်ထားတယ် · ပြန်ပို့ပါ',carry:'⏰ မရောက်သေး',cur:'🆕 အသစ် ထည့်ထား',listCard:'ဝယ်စာရင်း',sub:'မရောက်သေးတာ စာရင်းထဲ ကျန်နေမယ်',bought:'🛍 ဝယ်ပြီး · ပို့ရန်စောင့်',nobuy:'✗ သူဌေး မဝယ်ပါ',empty:'စာရင်း မရှိသေးပါ',items:'ခု',
@@ -1232,9 +1255,10 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     if(D.status === 'REVOKED') return $('#app').innerHTML = codeScreen(true);
     if(D.status === 'PIN') return $('#app').innerHTML = pinScreen();
     $('#app').innerHTML = ui.view === 'add' ? addPage() : ui.view === 'food' ? foodPage() : ui.view === 'att' ? attPage() : ui.view === 'done' ? donePage() : ui.view==='receipts'?receiptPage():home();
-    drawBottom();hydrateReferencePreviews({farm:FARM,manager:MGR,device_key:deviceKey()});
+    drawBottom();hydrateReferencePreviews({farm:FARM,manager:MGR,device_key:deviceKey()});NAV.track('L',ui);
   }
   function goHome(){if(LeaderBusy||PhotoBusy)return;if(ui.view==='add'&&!saveCart())return;ui={view:'home'};SH=null;render();scrollTo(0,0);}
+  NAV.apps.L=u=>{if(u.view==='home')goHome();else{ui={...u};render();scrollTo(0,0);}};
   return {start,startManager,setLang,refreshLeader,openReceipts,receiveOne,receivePart,receiveFoodAll,deliveryNote,editQty,saveDeliveryForm,retryDelivery,recoverDelivery,recoverBatch,shCancel,photoOnly,photoStart,farmQty,personalReview,personalSubmit,foodPhoto,foodBack,pickPhotos,removePhoto,photoName,seePhotos,bW, bAdd, bOpen, bDel, openSheet, openVariantGroup, openOther, shW, shNew, shQty, shSet, shOk, specSelect, shSpecWorker, shTopPhone, shDel, pinKey, pickFarm, cancel, openTile, openHarvest, setOther, commitAdd, fstep, sameLast, commitFood,
           startAtt, markAll, mark, why, saveAtt, showCard, shareCard, topWa, attBoss, bossNotify, home: goHome, _state: () => ({D, ui, FARM, attDraft, MGR, LANG})};
 })();
@@ -1397,6 +1421,7 @@ const Owner = (() => {
     if(!WH&&!WHLoad){WHLoad=reload().then(()=>render()).catch(e=>{WHError=e.message;render();}).finally(()=>{WHLoad=null;});}
   }
   function go(v, extra){ if(v==='hand'||(v==='buy'&&extra?.tab==='ready')){v='deliver';extra=extra?.farm?{farm:extra.farm}:undefined;} if(['monthcards','monthcard'].includes(ui.view)&&!['monthcards','monthcard'].includes(v)){++MC.epoch;mcDiscard();MC.preparing=false;} if(v!=='item'||ui.key!==extra?.key||ui.request!==extra?.request){DetailDone.clear();DBuy=null;}if(v==='buy'&&extra?.tab)BuyTab=extra.tab; if(v==='topstmt'&&ui.view!=='topstmt'){TS=null;ST=null;} if(v==='petty'&&ui.view!=='petty')PC=null; ui = {view:v, ...(extra||{})}; render(); scrollTo(0,0);if(v==='prices')refreshCatalogue(); }
+  NAV.apps.O=u=>{const {view,...x}=u;go(view,x);};
 
   /* ---------- Management homepage UX ---------- */
   function handLink(kind){
@@ -4114,7 +4139,7 @@ const Owner = (() => {
   function render(){
     if(!WH&&['buy','buyhub','deliver','accounts','review','item','warehouse','whinventory','whhistory','whprofit','whorders','whpolicy','whbatches','whphones','whreturns','hand','spot','petty','refunds'].includes(ui.view)){$('#app').innerHTML=`<div class="hero"><h1>${Z('Checking warehouse','正在核对仓库')}</h1>${back()}</div><div class="card" style="padding:15px">${esc(WHError||Z('Loading official stock…','载入正式库存资料…'))}<button class="btn block" onclick="Owner.refresh()">${Z('Retry','重试')}</button></div>`;mgPageChrome($('#app'),ui.view);return;}
     $('#app').innerHTML = ({buyhub:buyHub,shop:shopPage,pork:porkPage,record:recordPage,deliver:deliverPage,accounts:accountsPage,refunds:refundPage,buy:buyPage, review:reviewPage, item:itemPage,warehouse:warehousePage,whinventory:whInventoryPage,whhistory:whHistoryPage,whprofit:whProfitPage,whorders:whOrdersPage,whpolicy:whPolicyPage,whbatches:whBatchesPage,whphones:phonePage,whreturns:whReturnsPage, food:foodPage, hand:handPage, spot:spotPage, med:medPage, acct:acctPage, people:peoplePage, prices:pricesPage, records:recordsPage,purchasehistory:purchaseHistoryPage,monthclose:monthClosePage,monthcards:monthCardsPage,monthcard:monthCardPage,receipts:ownerReceipts, settings:settingsPage, topstmt:topStmtPage, petty:pettyPage}[ui.view] || home)();
-    mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});
+    mgPageChrome($('#app'),ui.view);initDetailBuy();spotBar();medBar();hydrateReferencePreviews({manager:true});NAV.track('O',ui);
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, cancelPurchaseGo, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, cashSet, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbNone, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, buyFarm, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, cashGiven, spTopCash, spotTopWa, bossWaEdit, bossWaSave, spTopWorker, spTopNum, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
