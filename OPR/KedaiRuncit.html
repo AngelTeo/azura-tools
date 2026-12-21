@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 215;
+const APP_VERSION = 216;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -323,10 +323,11 @@ function icoBox(it, label, small, hide){
 const SOCKET_CODES=['TRAILING SOCKET'];
 const isSocketItem=it=>!!it&&!it.custom&&SOCKET_CODES.includes(String(it.code||'').toUpperCase());
 const socketN=d=>{const m=/^(\d{1,2}) 个插座$/.exec(String(d||'').trim());return m?Number(m[1]):0;};
-const PACK_ITEMS={'a23e1241-8f1f-44e4-b8f9-c83d0c585c59':{n:5,p:['pack','包','ထုပ်'],u:['piece','支','ချောင်း']},'08e0363f-b3eb-4843-91aa-d7c8eb378b70':{n:12,p:['carton','箱','သေတ္တာ'],u:['bottle','瓶','ပုလင်း']}};
+/* v216 (Teo 21/12/2026): LIGHTER moved to 大家共用 — its stock-in still counts 1 pack = 5 pieces */
+const PACK_ITEMS={'a23e1241-8f1f-44e4-b8f9-c83d0c585c59':{n:5,p:['pack','包','ထုပ်'],u:['piece','支','ချောင်း']},'60f40060-0f54-4bb1-ba66-e0fdf6fbbfe6':{n:5,p:['pack','包','ထုပ်'],u:['piece','支','ချောင်း']},'08e0363f-b3eb-4843-91aa-d7c8eb378b70':{n:12,p:['carton','箱','သေတ္တာ'],u:['bottle','瓶','ပုလင်း']}};
 const packN=id=>(PACK_ITEMS[id]||{}).n||0,packP=(id,i)=>(PACK_ITEMS[id]||{p:['pack','包','ထုပ်']}).p[i],packU=(id,i)=>(PACK_ITEMS[id]||{u:['piece','支','ချောင်း']}).u[i];
 function packHelper(itemId,qtySel,costSel){const n=packN(itemId);if(!n)return '';const zh=document.documentElement.lang!=='en',P=packP(itemId,1),U=packU(itemId,1),Pe=packP(itemId,0),Ue=packU(itemId,0);
-  return '<div class="card pack-helper" style="padding:10px;margin:8px 0" data-n="'+n+'" data-pz="'+P+'" data-uz="'+U+'" data-q="'+esc(qtySel)+'" data-c="'+esc(costSel)+'"><b>📦 '+(zh?'按'+P+'算 · 1 '+P+' = '+n+' '+U:'By '+Pe+' · 1 '+Pe+' = '+n+' '+Ue+'s')+'</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><div class="field" style="margin:0"><label>'+(zh?'几'+P:Pe+'s')+'</label><input type="number" min="1" max="9999" step="1" inputmode="numeric" data-k="n" oninput="packFill(this)"></div><div class="field" style="margin:0"><label>'+(zh?'每'+P+' RM':'RM per '+Pe)+'</label><input type="number" min="0.01" max="5000" step="0.01" inputmode="decimal" data-k="p" oninput="packFill(this)"></div></div><div class="hint" data-k="out">'+(zh?'填了会自动换成'+U+'数和每'+U+'价钱':'Fills '+Ue+'s and price per '+Ue)+'</div></div>';}
+  return '<div class="card pack-helper" style="padding:10px;margin:8px 0" data-n="'+n+'" data-pz="'+P+'" data-uz="'+U+'" data-q="'+esc(qtySel)+'" data-c="'+esc(costSel)+'"><b>📦 '+(zh?'按'+P+'算 · 1 '+P+' = '+n+' '+U:'By '+Pe+' · 1 '+Pe+' = '+n+' '+Ue+'s')+'</b><div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><div class="field" style="margin:0"><label>'+(zh?'几'+P:Pe+'s')+'</label><input type="number" min="1" max="9999" step="1" inputmode="numeric" data-k="n" oninput="packFill(this)"></div><div class="field" style="margin:0"><label>'+(zh?'每'+P+' RM':'RM per '+Pe)+'</label><input type="number" min="0.01" max="5000" step="0.01" inputmode="decimal" data-k="p" oninput="packFill(this)"></div></div><div class="hint" data-k="out">'+(zh?'按'+P+'：填这里，会自动换成'+U+'数和每'+U+'价钱 · 按'+U+'：这里不用填，直接在下面填'+U+'数':'By '+Pe+': fill here, it converts to '+Ue+'s · By '+Ue+': leave this empty and type '+Ue+'s below')+'</div></div>';}
 function packFill(el){const card=el.closest('.pack-helper');if(!card)return;const n=Number(card.dataset.n),packs=Number(card.querySelector('[data-k=n]').value),price=Number(card.querySelector('[data-k=p]').value),out=card.querySelector('[data-k=out]'),zh=document.documentElement.lang!=='en';
   const set=(sel,v)=>{const i=document.querySelector(sel);if(!i||i.readOnly||i.disabled)return;i.value=v;i.dispatchEvent(new Event('input',{bubbles:true}));i.dispatchEvent(new Event('change',{bubbles:true}));};
   let msg='';if(Number.isInteger(packs)&&packs>=1){set(card.dataset.q,packs*n);msg+=(zh?packs+' '+card.dataset.pz+' = '+packs*n+' '+card.dataset.uz:packs+' = '+packs*n);}
