@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 213;
+const APP_VERSION = 214;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -2590,11 +2590,12 @@ const Owner = (() => {
     h=h.replace('<div id="printarea">',historicalFoodPanel()+'<div id="printarea">');
     const oldFood=reviewLines().filter(l=>reviewReason(l)==='FOOD_UNIT');if(oldFood.length)h+='<div class="note warn">'+Z('Old grocery requests pending unit confirmation: ','旧订菜申请待核实单位：')+oldFood.length+' <button class="btn small" onclick="Owner.go(\'review\',{reason:\'FOOD_UNIT\'})">'+Z('View','查看')+'</button></div>';
     { const openN=faLines().length; if(openN) h += `<button class="btn primary block noprint" style="margin:8px 0" onclick="Owner.foodAllOpen()">✓ ${Z(`All arrived… (${openN} lines)`,`全部到了…（${openN} 笔）`)}</button>`; }
-    if(!rows.length) h += `<div class="card empty">${Z(`No items for ${esc(sup)}`, `${esc(sup)} 没有东西`)}</div>`;
-    else h += `<div class="tablewrap"><table><thead><tr><th>${Z('Food','食物')}</th>${FARMS.map(f => `<th class="num">${f}</th>`).join('')}<th class="num">TOTAL</th><th class="noprint"></th></tr></thead><tbody>${rows.map(r => {
+    const rowHtml=r=>{
       const tot = sumQty(r.lines), done = r.lines.every(l => l.status === 'BOUGHT');
       return `<tr><td><b>${esc(r.it.label)}</b><div class="hint">${esc(r.it.unit||'')}</div>${r.lines.map(refButton).join('')}</td>${FARMS.map(f => `<td class="num">${qf(r.lines,f) || '–'}</td>`).join('')}<td class="num"><b>${tot}</b></td>
-        <td class="noprint">${done ? `<span class="tag ok">${Z('Bought','已买')}</span>` : `<button class="btn small primary" onclick="Owner.buySheet('${r.it.id}','food')">${Z('Arrived…','到了…')}</button>`}</td></tr>`; }).join('')}</tbody></table></div>`;
+        <td class="noprint">${done ? `<span class="tag ok">${Z('Bought','已买')}</span>` : `<button class="btn small primary" onclick="Owner.buySheet('${r.it.id}','food')">${Z('Arrived…','到了…')}</button>`}</td></tr>`; };
+    if(!rows.length) h += `<div class="card empty">${Z(`No items for ${esc(sup)}`, `${esc(sup)} 没有东西`)}</div>`;
+    else h += `<div class="tablewrap"><table><thead><tr><th>${Z('Food','食物')}</th>${FARMS.map(f => `<th class="num">${f}</th>`).join('')}<th class="num">TOTAL</th><th class="noprint"></th></tr></thead><tbody>${(()=>{let cat=null;return rows.slice().sort((a,b)=>foIdx(a.it.code)-foIdx(b.it.code)).map(r=>{const ca=foCat(r.it.code),head=ca!==cat?`<tr class="cathead"><td colspan="${FARMS.length+3}" style="background:var(--soft,#f1f4ee);font-weight:700;padding:6px 10px">${esc(foCatName(ca))}</td></tr>`:'';cat=ca;return head+rowHtml(r);}).join('');})()}</tbody></table></div>`;
     h += `</div><div class="btnrow noprint" style="margin-top:14px"><button class="btn gold" ${rows.length?'':'disabled'} onclick="Owner.copySup('${sup}')">📋 ${Z('Copy WhatsApp Order','复制 WhatsApp 订单')}</button><button class="btn" ${rows.length?'':'disabled'} onclick="Owner.printSup()">🖨 ${Z('Print / PDF','列印 / PDF')}</button></div>
       <div class="hint noprint" style="margin-top:9px">${Z('Huat Tiong on account: when it arrives tap "Arrived…" — no price needed. The cost is the Huat Tiong invoice entered in Salary food, shared by everyone.','Huat Tiong 开单：送到后按「到了…」关单，不用填价钱。费用照 Huat Tiong 的单子录入 Salary 食物分摊，全场平分。')}</div>`;
     return h;
@@ -2615,7 +2616,7 @@ const Owner = (() => {
   async function foodAllSave(){const d=FA;if(!d)return;const ids=faLines().filter(l=>d.farms[l.farm]).map(l=>l.id);if(!ids.length||!d.recv||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||d.date>B.today)return;
     closeModal();FA=null;await act('shop_owner_food_account',{ids,date:d.date,received_confirmed:true,historical:false,client_id:d.client},r=>Z(`${r.count} closed · Huat Tiong on account`,`${r.count} 笔已关单 · Huat Tiong 开单`));}
   function pdfDate(s){ const d = new Date(s+'T00:00:00'); return `${d.getDate()}${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}${d.getFullYear()}`; }
-  function supText(sup){const F={deliver:foodDate()},rows=fItems(sup);
+  function supText(sup){const F={deliver:foodDate()},rows=fItems(sup).slice().sort((a,b)=>foIdx(a.it.code)-foIdx(b.it.code));
     let t = `AZURA DELTA · FOOD ORDER\nDate: ${dm(F.deliver)}/${F.deliver.slice(0,4)}\nSupplier: ${sup}\n\n`;
     for(const f of FARMS){ t += `====== ${f} ======\n`; for(const r of rows){ const v = qf(r.lines, f); if(v) t += `${r.it.label}: ${v} ${r.it.unit||''}\n`; } t += '\n'; }
     t += `====== TOTAL ======\n`; for(const r of rows) t += `${r.it.label}: ${sumQty(r.lines)} ${r.it.unit||''}\n`; return t; }
@@ -3057,6 +3058,10 @@ const Owner = (() => {
     await act('shop_owner_phone_set', {id, status:'REVOKED'}, Z('Phone locked','手机已锁')); }
 
   /* ---------- Items & prices ---------- */
+  /* v214 (Teo 21/12/2026): grocery categories are the same everywhere — catalogue, Huat Tiong table / PDF, Leader order */
+  const foIdx=code=>{const i=FO_SEED.findIndex(x=>x[0]===code);return i<0?999:i;};
+  const foCat=code=>(FO_SEED.find(a=>a[0]===code)||[])[2]||'';
+  const foCatName=ca=>ca?((OL!=='en'&&FO_CT.zh&&FO_CT.zh[ca])||ca):Z('Other','其他');
   function pricesPage(){
     let h = `<div class="hero"><div><h1>🏷 ${Z('Items & prices','商品与价格')}</h1><div class="sub">${Z('Leader-named items join the catalogue automatically. Set price and photo here.','工头新增的具名物品自动进入资料库；在这里补照片与价格。')}</div></div>${back()}</div>`;
     h+=`<div class="hint">${Z('Counts match the Leader catalogue; specifications are grouped.','商品数量与工头端一致，规格合并计算。')}</div>${CatLoadError?`<div class="note bad">${esc(CatLoadError)} <button class="btn small" onclick="Owner.refreshCatalogue()">${Z('Retry','重试')}</button></div>`:''}`;
@@ -3070,7 +3075,8 @@ const Owner = (() => {
     if(cur==='UBAT'){const ubat=priceEntries('PERSONAL',true).find(e=>e.group==='UBAT')||{group:'UBAT',root:null,variants:[]};h+=medicineCatalogueRow(ubat);return h;}
     for(const k of [cur]){
       h += `<div class="sectionhead">${KINDS[k].ico} ${KINDS[k].name}${k === 'FOOD' ? '' : ` <button class="btn small light" style="margin-left:8px" onclick="Owner.addItem('${k}')">${Z('+ Add item','+ 加物品')}</button>`}</div><div class="card" style="padding:8px 14px">`;
-      for(const e of priceEntries(k)) h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);
+      if(k==='FOOD'){let cat=null;for(const e of priceEntries(k).slice().sort((a,b)=>foIdx(a.item?.code)-foIdx(b.item?.code))){const ca=foCat(e.item?.code);if(ca!==cat){cat=ca;h+=`<div class="sectionhead" style="margin:12px 0 2px" data-catalogue-row="1" data-search="${esc(foCatName(ca))}">${esc(foCatName(ca))}</div>`;}h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);}}
+      else for(const e of priceEntries(k)) h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);
       h += '</div>';const allRestricted=priceEntries(k,true),restricted=allRestricted.filter(e=>e.group!=='UBAT');if(allRestricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
     return h;
   }
