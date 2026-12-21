@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 214;
+const APP_VERSION = 215;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -441,6 +441,11 @@ function fixedVariant(it){
  return null;
 }
 function catalogueVariant(it){if(it?.kind==='PERSONAL'&&!it.custom){if(it.id==='cd479642-6c04-4d12-bcb7-3d929b6cb8a1')return {group:'ROKOK MYANMAR',spec:'KING STAR'};if(it.id==='a043f4e4-5e0b-4e0a-a1d3-3b324aa3ba24')return {group:'ROKOK MYANMAR',spec:'BLUE ANCHOR'};}return fixedVariant(it);}
+/* v215 (Teo 21/12/2026): one set of item categories (园里用品 / 个人想买), stored in the database, shown the same everywhere */
+function grpOfItem(it){return it&&it.grp?{code:it.grp,zh:it.grp_zh||it.grp,en:it.grp_en||it.grp,my:it.grp_my||it.grp_en||it.grp,icon:it.grp_icon||'',sort:Number(it.grp_sort)||0}:null;}
+function grpOfEntry(e){const xs=e?.item?[e.item]:[...(e?.variants||[]),...(e?.legacy||[])];for(const i of xs){const g=grpOfItem(i);if(g)return g;}return null;}
+function grpName(g,lang){if(!g)return lang==='my'?'အခြား':lang==='zh'?'❔ 未分类':'❔ Not sorted';return (g.icon?g.icon+' ':'')+(lang==='my'?g.my:lang==='zh'?g.zh:g.en);}
+function grpSections(entries,getGrp=grpOfEntry){const m=new Map();for(const e of entries){const g=getGrp(e),k=g?g.code:'~';if(!m.has(k))m.set(k,{g,list:[]});m.get(k).list.push(e);}return [...m.values()].sort((a,b)=>(a.g?a.g.sort:1e9)-(b.g?b.g.sort:1e9));}
 function catalogEntries(list){
  const gs=new Map(),out=[];
  for(const it of list){const v=catalogueVariant(it);if(v){if(!gs.has(v.group))gs.set(v.group,[]);gs.get(v.group).push(it);}}
@@ -813,7 +818,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     const customKeys=Object.keys(ui.cart).filter(k=>pOnly(baseKey(k))||k.startsWith('b:')||(baseKey(k).startsWith('c:')&&!garment(cartItem(k))));
     return '<div class="lp-head"><div><h1>🛍️ '+esc(ct('PERSONAL','title'))+'</h1><div class="sub">'+esc(FARM)+' · '+esc(ct('PERSONAL','subtitle'))+' · '+leaderEntries(list).length+' '+esc(specLabel('items','样','မျိုး'))+'</div></div><button class="btn small" onclick="Leader.home()">'+esc(t('back'))+'</button></div>'
       +'<div class="lp-photo"><div class="lp-photo-title"><span style="font-size:30px">📷</span><span>'+esc(specLabel('Order by photo','照片订购','ဓာတ်ပုံဖြင့် မှာမယ်'))+'<small>'+esc(specLabel('No item name needed','不需要知道物品名称','ပစ္စည်းနာမည် မလိုပါ'))+'</small></span></div><div class="lp-photo-actions"><button class="btn" onclick="Leader.photoStart(true)">📷 '+esc(specLabel('Camera','拍照','ဓာတ်ပုံ ရိုက်မယ်'))+'</button><button class="btn" onclick="Leader.photoStart(false)">🖼 '+esc(specLabel('Gallery','相册','ဓာတ်ပုံ ရွေးမယ်'))+'</button></div></div>'
-      +'<div class="lp-grid">'+leaderEntries(list).map(personalTile).join('')+'</div>'
+      +grpSections(leaderEntries(list)).map(s=>'<div class="sectionhead">'+esc(grpName(s.g,LANG))+'</div><div class="lp-grid">'+s.list.map(personalTile).join('')+'</div>').join('')
       +(customKeys.length?'<div class="sectionhead">'+esc(specLabel('Other items in your draft','其他待提交物品','ပို့ရန်ကျန်သော အခြားပစ္စည်း'))+'</div>'+customKeys.map(personalReviewRow).join(''):'')
       +'<details class="lp-other"><summary>'+esc(t('otherHead'))+'</summary><div class="btnrow"><input class="grow" maxlength="40" placeholder="'+esc(t('other'))+'" value="'+esc(ui.other)+'" oninput="Leader.setOther(this.value)"><button class="btn" onclick="Leader.openOther()">+ '+esc(t('add'))+'</button></div></details><div class="bottom" id="bottombar"></div>';
   }
@@ -832,7 +837,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   function farmPage(list){const customKeys=Object.keys(ui.cart).filter(k=>pOnly(baseKey(k))||k.startsWith('b:')||baseKey(k).startsWith('c:')||!list.some(i=>i.id===baseKey(k)));
     return '<div class="lp-head"><div><h1>🧤 '+esc(ct('FARM','title'))+'</h1><div class="sub">'+esc(FARM)+' · '+esc(ct('FARM','subtitle'))+'</div></div><button class="btn small" onclick="Leader.home()">'+esc(t('back'))+'</button></div>'
       +'<div class="lp-photo"><div class="lp-photo-title"><span style="font-size:30px">📷</span><span>'+esc(specLabel('Order by photo','照片订购','ဓာတ်ပုံဖြင့် မှာမယ်'))+'<small>'+esc(specLabel('Parts / tools — no name needed','机器零件／工具 · 不必知道名称','စက်အပိုပစ္စည်း / ကိရိယာ · နာမည် မလိုပါ'))+'</small></span></div><div class="lp-photo-actions"><button class="btn" onclick="Leader.photoStart(true)">📷 '+esc(specLabel('Camera','拍照','ဓာတ်ပုံ ရိုက်မယ်'))+'</button><button class="btn" onclick="Leader.photoStart(false)">🖼 '+esc(specLabel('Gallery','相册','ဓာတ်ပုံ ရွေးမယ်'))+'</button></div></div>'
-      +'<div class="lp-grid">'+list.map(farmTile).join('')+'</div>'
+      +grpSections(list.map(item=>({item}))).map(s=>'<div class="sectionhead">'+esc(grpName(s.g,LANG))+'</div><div class="lp-grid">'+s.list.map(e=>farmTile(e.item)).join('')+'</div>').join('')
       +(customKeys.length?'<div class="sectionhead">'+esc(specLabel('Other items in your draft','其他待提交物品','ပို့ရန်ကျန်သော အခြားပစ္စည်း'))+'</div>'+customKeys.map(personalReviewRow).join(''):'')
       +'<details class="lp-other"><summary>'+esc(t('otherHead'))+'</summary><div class="btnrow"><input class="grow" maxlength="40" placeholder="'+esc(t('other'))+'" value="'+esc(ui.other)+'" oninput="Leader.setOther(this.value)"><button class="btn" onclick="Leader.openOther()">+ '+esc(t('add'))+'</button></div></details><div class="bottom" id="bottombar"></div>';
   }
@@ -1372,7 +1377,7 @@ const Owner = (() => {
   const wname = id => ((B.all_workers||[]).find(w=>w.id===id)||(B.former_workers||[]).find(w=>w.id===id)||{}).name || '?';
   function nextTrip(){ const t = B.today; for(let i = 0; i < 8; i++){ const x = addD(t, i); if(new Date(x+'T00:00:00').getDay() === B.trip_day) return x; } return t; }
   function groups(lines){ const m = new Map(); for(const l of lines){ const k = lkey(l); if(!m.has(k)) m.set(k, {key:k, kind:l.kind, name:lname(l), ico:ico(l), item_id:l.item_id, lines:[]}); m.get(k).lines.push(l); }
-    const o = {FARM:0, PERSONAL:1, SHARED:2, FOOD:3}; return [...m.values()].sort((a,b) => o[a.kind]-o[b.kind] || a.name.localeCompare(b.name)); }
+    const o = {FARM:0, PERSONAL:1, SHARED:2, FOOD:3}, gs = x => { const g = grpOfItem(IT(x.item_id)); return g ? g.sort : 1e9; }; return [...m.values()].sort((a,b) => o[a.kind]-o[b.kind] || gs(a)-gs(b) || a.name.localeCompare(b.name)); }
   const back = () => `<button class="btn small mg-back" onclick="Owner.go('home')">${Z('← Home','← 回首页')}</button>`;
 
   // Only the most recently requested refresh may publish a board snapshot.
@@ -1801,7 +1806,9 @@ const Owner = (() => {
     const rv=reviewLines();if(rv.length)h+=`<button class="attcard todo" style="width:100%;text-align:left;margin:8px 0" onclick="Owner.go('review')"><span class="aico">⚠️</span><span class="atxt"><b>${rv.length} ${Z('need review','笔需核实')}</b><small>${Z('Not included in normal purchase or hand-over','已从普通采购和交货清单分开')}</small></span><span class="aarr">›</span></button>`;
     if(BuyTab==='ordered')return whOrderedPage(h);
     let kind = '';
-    for(const x of g){ if(x.kind !== kind){ kind = x.kind; h += `<div class="sectionhead">${kind==='FOOD'?'🥬 '+Z('Extra groceries · shared by all','加买菜 · 全场平分'):KINDS[kind].ico+' '+KINDS[kind].name}</div>`; }
+    let gcode = null;
+    for(const x of g){ if(x.kind !== kind){ kind = x.kind; gcode = null; h += `<div class="sectionhead">${kind==='FOOD'?'🥬 '+Z('Extra groceries · shared by all','加买菜 · 全场平分'):KINDS[kind].ico+' '+KINDS[kind].name}</div>`; }
+      if((kind==='FARM'||kind==='PERSONAL') && x.key !== tk){ const gg = grpOfItem(IT(x.item_id)), c = gg ? gg.code : '~'; if(c !== gcode){ gcode = c; h += `<div class="mut" style="font-weight:800;font-size:13px;margin:10px 2px 4px">${esc(grpName(gg,OL))}</div>`; } }
       const old = Math.max(...x.lines.map(l => l.trip));
       h += `<div class="card bi"><div class="bitop"><input type="checkbox" class="wa-product-check" style="width:24px;height:24px;min-height:24px;flex:none;accent-color:var(--green);margin:0" data-key="${esc(x.key)}" ${x.lines.some(l=>l.status==='REQUESTED')&&!priorityStockPlan(x.lines).cover?'':'disabled'} ${WASelected.has(x.key)?'checked':''} aria-label="${esc(Z('Select ','勾选 ')+x.name)}" onchange="Owner.waToggle(this.dataset.key,this.checked)">${zoomBox(x)}<button class="biname" data-key="${esc(x.key)}" onclick="Owner.go('item',{key:this.dataset.key})"><b>${esc(x.name)} <span class="mut">× ${whPhysicalQty(x.lines)}</span></b>${old>1?`<small style="color:var(--${old>2?'red':'warn'})">${Z(`oldest waited ${old-1} wk`, `最久的已等 ${old-1} 个礼拜`)}</small>`:''}${x.lines.some(l=>l.status==='BOUGHT')?`<small style="color:var(--green)">${x.lines.filter(l=>l.status==='BOUGHT').length} ${Z('awaiting hand over','待交货')}</small>`:''}<span class="biarr">›</span></button></div>${priorityListHint(x.lines)}${x.key === tk ? topCardInfo(x.lines) : ''}${x.key===tk?(x.lines.length?matrix(x.lines):''):purchaseEntryRows(x.lines)}</div>`; }
     const plans=B.stockPlans||[];
@@ -2796,7 +2803,12 @@ const Owner = (() => {
     const r=await act('shop_owner_food_extra',{farm:SP.farm,items,client_id:uuid()},x=>Z(`${x.count} added to the Buying list`,`已加 ${x.count} 样进采购清单`));
     if(r){SFX={};SP=null;go('buy');}}
   function ownerSpotCatalog(list){
- return (SP.kind==='PERSONAL'?productEntries(chargingOrderItems(list,id=>SP.item===id)):list.map(item=>({item}))).map(e=>{
+ const es=SP.kind==='PERSONAL'?productEntries(chargingOrderItems(list,id=>SP.item===id)):list.map(item=>({item}));
+ if(SP.kind!=='PERSONAL'&&SP.kind!=='FARM')return ownerSpotCards(es);
+ return grpSections(es).map(s=>'</div><div class="sectionhead" style="margin-top:12px">'+esc(grpName(s.g,OL))+'</div><div class="itemsgrid">'+ownerSpotCards(s.list)).join('');
+}
+function ownerSpotCards(es){
+ return es.map(e=>{
  if(e.group){const on=e.variants.some(i=>i.id===SP.item);return `<button class="food pick ${on?'chosen':''}" style="width:100%" onclick="Owner.openSpotVariants('${e.group}')"><span style="display:flex;gap:2px;flex:none">${e.variants.map(i=>icoBox(i,i.label)).join('')}</span><span class="foodname"><b>${esc(e.group)}</b><small>${esc(on?variantSpecLabel(IT(SP.item),OL==='zh'):e.variants.map(i=>variantSpecLabel(i,OL==='zh')).join(' / '))}</small></span><span class="plusbig">›</span></button>`;}
  const i=e.item;return `<button class="food pick ${SP.item===i.id?'chosen':''}" style="width:100%" data-id="${esc(i.id)}" onclick="Owner.pickSpotItem(this.dataset.id)">${icoBox(i,i.label)}<span class="foodname"><b>${esc(i.label)}</b></span><span class="plusbig">${SP.item===i.id?'✓':'+'}</span></button>`;
  }).join('');
@@ -3076,6 +3088,7 @@ const Owner = (() => {
     for(const k of [cur]){
       h += `<div class="sectionhead">${KINDS[k].ico} ${KINDS[k].name}${k === 'FOOD' ? '' : ` <button class="btn small light" style="margin-left:8px" onclick="Owner.addItem('${k}')">${Z('+ Add item','+ 加物品')}</button>`}</div><div class="card" style="padding:8px 14px">`;
       if(k==='FOOD'){let cat=null;for(const e of priceEntries(k).slice().sort((a,b)=>foIdx(a.item?.code)-foIdx(b.item?.code))){const ca=foCat(e.item?.code);if(ca!==cat){cat=ca;h+=`<div class="sectionhead" style="margin:12px 0 2px" data-catalogue-row="1" data-search="${esc(foCatName(ca))}">${esc(foCatName(ca))}</div>`;}h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);}}
+      else if(k==='PERSONAL'||k==='FARM'){for(const sec of grpSections(priceEntries(k))){h+=`<div class="sectionhead" style="margin:12px 0 2px" data-catalogue-row="1" data-search="${esc(grpName(sec.g,'zh')+' '+grpName(sec.g,'en'))}">${esc(grpName(sec.g,OL))} · ${sec.list.filter(e=>!e.setupOnly).length}</div>${sec.g?'':`<div class="hint" data-catalogue-row="1" data-search="">${Z('Tap Edit item and choose a category.','按「编辑商品」选一个分类。')}</div>`}`;for(const e of sec.list)h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);}}
       else for(const e of priceEntries(k)) h+=e.group?catalogueGroupRow(e):catalogueItemRow(e.item,k);
       h += '</div>';const allRestricted=priceEntries(k,true),restricted=allRestricted.filter(e=>e.group!=='UBAT');if(allRestricted.length){h+=`<div class="sectionhead">🔒 ${Z('Management only','管理层专属')} · ${restricted.length+(k==='PERSONAL'?1:0)}</div><div class="hint">${Z('Not visible to Leaders and excluded from the count above.','工头看不到这些项目，不计入上方商品数量。')}</div><div class="card" style="padding:8px 14px">`;for(const e of restricted){for(const i of e.group?e.variants:[e.item])h+=catalogueItemRow(i,k);}if(k==='PERSONAL')h+='<div class="line" data-catalogue-row="1" data-search="PINJAM LOAN 借钱 借款" style="flex-wrap:wrap"><span style="display:flex;align-items:center;gap:10px"><span class="ico">💵</span><span><b>PINJAM</b><br><small class="mut">'+Z('Worker loan · Salary only','工人借钱 · 直接记录于 Salary')+'</small></span></span><button class="btn small light" onclick="location.href=\'Salary.html#loan\'">'+Z('New loan','新增借款')+' ›</button></div>';h+='</div>';} }
     return h;
@@ -3109,6 +3122,7 @@ const Owner = (() => {
       <div class="field"><label>${i.kind === 'PERSONAL' ? Z('Other sell prices (RM, optional, commas)','其他卖价（RM，可不填，用逗号分开）') : Z('Other prices (commas)','其他价钱（用逗号分开）')}</label><input id="pp" inputmode="decimal" value="${(i.prices||[]).filter(p => p != i.default).join(', ')}"></div>
       <button class="btn primary block" onclick="Owner.saveItem('${id}')">${Z(food ? 'Save prices' : 'Save name and prices', food ? '存价钱' : '存名字和价钱')}</button>
       ${whStockEligible(i)?`<div style="margin:10px 0"><button class="btn block" onclick="Owner.whCataloguePolicy('${id}')">⚙ ${Z('Stock / selling mode','库存／经营设定')}</button></div>`:''}
+      ${(i.kind==='PERSONAL'||i.kind==='FARM')&&!i.mgr_only?`<div class="field" style="margin-top:16px"><label>${Z('Category','分类')}</label><div class="pills">${grpChoices(i.kind).map(g=>`<button class="pill ${i.grp===g.code?'on':''}" onclick="${i.grp===g.code?'':`Owner.saveGrp('${id}','${g.code}')`}">${esc(grpName(g,OL))}</button>`).join('')}</div>${i.grp?'':`<div class="hint" style="color:var(--warn)">${Z('Not sorted yet — choose one','还没分类 — 选一个')}</div>`}</div>`:''}
       ${food ? '' : `<div class="field" style="margin-top:16px"><label>${Z('List','类别')}</label><div class="seg">${['PERSONAL','FARM','SHARED'].map(k => `<button class="${i.kind===k?'on':''}" onclick="${i.kind===k?'':`Owner.saveMove('${id}','${k}')`}">${KINDS[k].ico} ${KINDS[k].name}</button>`).join('')}</div></div>
       <div class="field"><label>${Z('Who can pick it','谁可以选')}</label><div class="seg"><button class="${i.mgr_only?'':'on'}" onclick="Owner.edMgr('${id}',false)">${Z('Leaders too','工头也可以')}</button><button class="${i.mgr_only?'on':''}" onclick="Owner.edMgr('${id}',true)">🔒 ${Z('Managers only','只给管理层')}</button></div></div>
       <button class="btn light danger block" style="margin-top:8px" onclick="closeModal();Owner.hideItem('${id}')">🗑 ${Z('Delete this item','删除这样物品')}</button>`}
@@ -3151,10 +3165,12 @@ const Owner = (() => {
     const saved=!!d.id, it=saved?IT(d.id):{};
     openModal(`<h2>${saved?'✅ '+esc(d.label):d.group==='UBAT'?Z('Add medicine','新增药物'):Z('Add new item','新增商品')}</h2>
       <div class="hint">${esc(d.group==='UBAT'?'UBAT · '+Z('Medicine','药物'):(KINDS[d.kind]?.name||d.kind))}</div>
-      ${saved?`<div class="note">${Z('Product name saved in official catalogue. Photo is optional.','商品名称已存入正式资料库。照片可以稍后补。')}</div><div class="field"><label>${Z('Choose or take a photo','选择照片或拍照')}</label><input id="catFile" type="file" accept="image/*" style="width:100%"></div><button id="catSave" class="btn primary block" onclick="Owner.catSavePhoto()">📷 ${Z('Save photo','保存照片')}</button>`:`<div class="field"><label>${Z('Item name','商品名称')}</label><input id="catName" maxlength="30" value="${esc(d.label||'')}" oninput="Owner.catEditName(this.value)" style="width:100%"></div><button id="catSave" class="btn primary block" onclick="Owner.catSaveName()">${Z('Save item','保存商品')}</button>`}
+      ${saved?`<div class="note">${Z('Product name saved in official catalogue. Photo is optional.','商品名称已存入正式资料库。照片可以稍后补。')}</div><div class="field"><label>${Z('Choose or take a photo','选择照片或拍照')}</label><input id="catFile" type="file" accept="image/*" style="width:100%"></div><button id="catSave" class="btn primary block" onclick="Owner.catSavePhoto()">📷 ${Z('Save photo','保存照片')}</button>`:`<div class="field"><label>${Z('Item name','商品名称')}</label><input id="catName" maxlength="30" value="${esc(d.label||'')}" oninput="Owner.catEditName(this.value)" style="width:100%"></div>${catNeedsGrp(d)?`<div class="field"><label>${Z('Category (required)','分类（必选）')}</label><div class="pills">${grpChoices(d.kind).map(g=>`<button class="pill ${d.grp===g.code?'on':''}" onclick="Owner.catPickGrp('${g.code}')">${esc(grpName(g,OL))}</button>`).join('')}</div></div>`:''}<button id="catSave" class="btn primary block" ${catNeedsGrp(d)&&!d.grp?'disabled':''} onclick="Owner.catSaveName()">${catNeedsGrp(d)&&!d.grp?Z('Choose a category first','先选分类'):Z('Save item','保存商品')}</button>`}
       <div id="catError" class="note bad" hidden style="margin-top:10px" role="alert"></div>
       <div class="modalfoot"><button class="btn block" onclick="Owner.catClose()">${saved?Z('Done / photo later','完成／稍后加照片'):Z('Cancel','取消')}</button></div>`);
   }
+  const catNeedsGrp=d=>(d.kind==='PERSONAL'||d.kind==='FARM')&&d.group!=='UBAT';
+  function catPickGrp(code){if(CatBusy)return;const d=catDraft();if(!d||d.id)return;const v=$('#catName')?.value;catPersist({...d,label:v!=null?v.slice(0,30):d.label,grp:code});catModal(CatDraft);}
   function catResume(){const d=catDraft();if(!d)return;CatDraft=d;lsSet('runcit_items_kind',d.kind);ui={view:'prices'};render();catModal(d);}
   async function catRefresh(){
     const b=await rpc('shop_owner_board',{});if(!Array.isArray(b?.items))throw Error('Invalid catalogue response');
@@ -3188,15 +3204,18 @@ const Owner = (() => {
   async function refreshCatalogue(){if(CatBusy)return;try{await catRefresh();}catch(e){CatLoadError=Z('Catalogue refresh failed; displayed list may be outdated: ','商品资料刷新失败，当前清单可能过时：')+errZ(e.message);if(ui.view==='prices')render();}}
   function addItem(kind,prefill=''){
     if(CatBusy)return;const old=catDraft();if(old){catResume();return;}
-    catPersist({kind,label:prefill,id:null});catModal(CatDraft);
+    // v215: a new size of an existing product starts in that product's category
+    let grp=null;if(prefill){const v=fixedVariant({kind,label:prefill})||garment({label:prefill});if(v){const sib=(B.items||[]).find(i=>i.kind===kind&&i.grp&&(fixedVariant(i)?.group===v.group||garment(i)?.group===v.group));grp=sib?.grp||null;}}
+    catPersist({kind,label:prefill,id:null,grp});catModal(CatDraft);
   }
   async function catSaveName(){
     if(CatBusy)return;const d=catDraft();if(!d||d.id)return;
     const label=String($('#catName')?.value||d.label||'').trim().replace(/\s+/g,' ').toUpperCase();
     if(!label||label.length>30){catError(Z('Enter 1–30 characters','请输入 1–30 个字'));return;}
+    if(catNeedsGrp(d)&&!d.grp){catError(Z('Choose a category first','先选分类'));return;}
     catPersist({...d,label});CatBusy=true;busy(1);const btn=$('#catSave');if(btn)btn.disabled=true;
     try{
-      const id=await rpc('shop_owner_item_add',{label,kind:d.kind,...(d.group==='UBAT'?{group:'UBAT'}:{})});
+      const id=await rpc('shop_owner_item_add',{label,kind:d.kind,...(d.group==='UBAT'?{group:'UBAT'}:{}),...(catNeedsGrp(d)?{grp:d.grp}:{})});
       if(typeof id!=='string'||!(/^[0-9a-f-]{36}$/i.test(id)))throw Error(Z('Could not confirm saved item. Retry the same name.','未能确认保存结果，请重试同一个名称。'));
       catPersist({...d,label,id});lsSet('runcit_items_kind',d.kind);ui={view:'prices'};
       if(!B.items.some(x=>x.id===id))B.items=[...B.items,{id,kind:d.kind,code:d.group==='UBAT'?'UBAT:pending':label,label,photo:null,...(d.group==='UBAT'?{mgr_only:true}:{})}];
@@ -3230,7 +3249,10 @@ const Owner = (() => {
   function moveItem(id){ const i = IT(id);
     openModal(`<h2>${esc(i.label)}</h2><div class="hint" style="margin-bottom:10px">${Z('Move to another list','换到别的类')}</div><div class="farmgrid">${['FARM','PERSONAL','SHARED'].map(k => `<button class="farmcard" style="min-height:80px" ${i.kind===k?'disabled':''} onclick="Owner.saveMove('${id}','${k}')"><span style="font-size:26px">${KINDS[k].ico}</span><b style="font-size:16px">${KINDS[k].name}</b><span class="mut" style="font-size:12px">${KINDS[k].sub}</span></button>`).join('')}</div>
       <div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Cancel','取消')}</button></div>`); }
-  async function saveMove(id, k){ closeModal(); await act('shop_owner_item_move', {item_id:id, kind:k}, Z('Moved','已换类')); }
+  async function saveMove(id, k){ closeModal(); await act('shop_owner_item_move', {item_id:id, kind:k}, Z('Moved — choose its category','已换类 — 记得选分类')); if(IT(id).id) editItem(id); }
+  /* v215: the categories of one list, taken from the loaded catalogue (DB is the source) */
+  function grpChoices(kind){const m=new Map();for(const it of B.items||[])if(it.kind===kind){const g=grpOfItem(it);if(g&&!m.has(g.code))m.set(g.code,g);}for(const g of (B.groups||[]))if(g.kind===kind&&!m.has(g.code))m.set(g.code,{code:g.code,zh:g.label_zh,en:g.label_en,my:g.label_my,icon:g.icon,sort:g.sort});return [...m.values()].sort((a,b)=>a.sort-b.sort);}
+  async function saveGrp(id,grp){if(CatBusy)return;CatBusy=true;busy(1);try{const r=await rpc('shop_owner_item_group_set',{item_id:id,grp});if(!r?.ok)throw Error(Z('Save not confirmed','保存未确认'));await catRefresh();toast(Z('Category saved','分类已存'));editItem(id);}catch(e){toast(errZ(e.message));}finally{CatBusy=false;busy(0);}}
 
   /* ---------- Records (since 31/10 takeover, plus last 35 days) with void ---------- */
 
@@ -4197,7 +4219,7 @@ const Owner = (() => {
   }
   return {start, refresh,editHistoryOpen,whEditOpen,whEditSave,financeEditOpen,financeEditSave,groupEditOpen,groupEditSave,deliveryEditOpen,deliveryEditSave,deliveryEditAdd,refundOpen,refundLoad,refundSearch,refundMore,refundForm,refundSave,refundResume,refundVerify,spotDate,topupEditOpen,topupEditSave,expenseEditOpen,expenseEditSave,bottleEditOpen,bottleEditSave,historyEditOpen,historyEditChoose,historyOpen,historyLoad,historyFilter,historyReset,historyPageMove,closeMonthOpen,closeOpenWorker,dvPick,dvCash,dvGift,dvSell,dvSet,dvAll,dvSave,dvRecover,hoSell,whQuickTotal,mrStart,mrSet,mrAdd,mrRemove,mrRow,mrSave,mrPhoto,mrPhotoRemove,mrDiscard,mrRecover,mrViewPhoto,openMonthCards,mcFilter,mcSearch,mcOpen,mcBack,mcNext,mcPrepare,mcShare,mcDownload,mcCopy,mcSetLang, seePhotos, whOpen, whSubmit, whChange, specialPlan, whTab, whSearch, whStockSearch, whStockFilter, whStockDetail, whHistoryFilter, foodReviewOpen, foodReviewChoose, foodReviewField, foodReviewSave, whPickStart, whPickCategory, whPickAction, whPickGroup, whCataloguePolicy, planAdd, planField, planSave, planCancel, planBuy, foodAllOpen, foodAllSet, foodAllFarm, foodAllSave, porkG, porkN, tfSel, tfAll, tfStart, tfSet, tfBy, tfAddSup, tfSave, tfUndo, bfSel, bfAll, bfStart, bfPrice, bfBy, bfSet, bfSave, fuUndo, askEdit, askSet, askSave, tuOne, tfOne, bfOne, detailSetSell, detailSameSell, detailBuyDate, detailSetQty, detailBatchField, detailToggle, detailWorkerToggle, detailWorkerFarm, detailWorkerChoose, farmRecipientToggle, farmRecipientChange, cancelPurchaseRequest, cancelPurchaseGo, purchaseEditOpen, purchaseEditField,purchaseEditMed,detailMedicine, purchaseEditSpec, purchaseEditRecipient, purchaseEditSave, togetherOpen, togetherField, togetherPick, togetherSell, togetherSave, itemsKind, catalogueSearch, refreshCatalogue, editProductGroup, hideItem, editItem, saveItem, edMgr, tuSel, tuAll, tuWa, nobuyTop, tuDone, cashSet, tdSet, tdAll, tdSup, tdBy, tdDate, tdNew, tdAddSup, tdSave, tuUndo, stSet, stTick, stAll, stPay, pvBy, pvSet, pvSave, stUndo, stXlsx, pfSet, rbStart, rbTick, rbNone, rbAll, rbSet, rbAmount, rbResume, rbSave, rbUndo, pcXlsx, detailHandSell, detailHandPaid, hoPaid, spSell, spPayer, mdBy, whiskeyCost, setLang, lang, go, setDay, setMe, copyList, detailBuy, detailBuyTick, detailSame, detailSetPrice, detailPayer, detailSaveBuy, detailHand, detailHandDate, detailHandShare, detailSaveHand, waToggle, waClear, buyFarm, waBatch, waBatchSend, waBatchCopy, buySheet, bsSet, bsTick, bsPrice, bsCash, bsStore, confirmBuy, confirmFoodAccount, accPrice, accSave, accStoreAdd, accReceiveOpen, accRecv, accReceiveSave, accReturn, waStore, waStoreBack, waMsg, accStorePhone, hideToggle, sfx, sfxSave, nobuy, finishTrip, copySup, copyWa, printSup,
           hoTick, hoDate, toggleShare, unbuy, purchaseCorrectionMode, purchaseCorrectionSave, deliveryPurchaseEdit, deliveryCorrectionOpen, handOver, sp, spWs, spCustom, spPrice, spot, whiskeyToggle, whiskeyAdd, whiskeyOpen, whiskeyRemove, spotChooseSpec, spotWorkerToggle, spotWorkerQty, spotWorkerSpec, spotSpecPayer, spotClear, spotCustomChoose, spotMode, spotTopField, cashGiven, spTopCash, spotTopWa, bossWaEdit, bossWaSave, spTopWorker, spTopNum, openSpotVariants, pickSpotItem, pickLeader, saveLeader, pinFor, savePin, unlead,
-          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, photoMove, catResume, moveItem, saveMove, md, mdAmt, mdQty, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkW, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
+          approve, saveApprove, lockPhone, editPrice, savePrice, addItem, photo, photoDel, catClose, catEditName, catSaveName, catSavePhoto, photoMove, catResume, moveItem, saveMove, saveGrp, catPickGrp, md, mdAmt, mdQty, medSave, medMedicine, medSelect, recordKind, recordMed, porkOpen, porkRound, porkStep, porkStore, porkSave, porkStoreAdd, porkPhone, porkItemAdd, porkWa, porkArrive, porkTick, porkPrice, porkW, porkPayer, porkDate, porkRef, porkOk, porkArriveSave, medWant, medWantSave, medicineAdd, medicineGroupOpen, medicineSaveEdit, mgrOnly, sendWa, editLine, edSet, edSpec, saveEdit, spDet, voidRec, _state: () => ({B, ui, HO, SP, MD, ED, TD, TS, PC, DBuy, DHand})};
 })();
 
 
