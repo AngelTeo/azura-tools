@@ -84,7 +84,7 @@ function reportHTML() {
 }
 
 function waDoneText(list) {
-  return '*TOP UP 已完成 ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + (isSim(j) ? '买新 SIM 卡 · New SIM card' : j.phone) + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2)).join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
+  return '*TOP UP ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + (isSim(j) ? 'New SIM card' : j.phone) + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2) + ' ✅').join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
 }
 function jobCard(j, mode) {
   const head = owner ? '<div class="who">' + E(j.worker || '—') + ' <small>' + E(j.farm || '') + '</small></div>' : '';
