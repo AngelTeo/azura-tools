@@ -49,7 +49,35 @@ ZH['Enter the SIM card price'] = '请填 SIM 卡价钱 · Enter the SIM card pri
 ZH['Enter a valid new phone number'] = '新号码不对（9 到 12 个数字）· Check the new number';
 ZH['Choose the telco'] = '请选电讯台 · Choose the telco';
 ZH['Enter SIM count, SIM price and top-up'] = '请填张数、SIM 价钱和已充金额';
+const stockKey = 'topupgo-stock-pending-v1';
+function validStock({qty, sim_price, topup}) {
+  return Number.isInteger(qty) && qty >= 1 && qty <= 20
+    && Number.isFinite(sim_price) && sim_price > 0 && sim_price <= 100 && sim_price === Number(sim_price.toFixed(2))
+    && Number.isFinite(topup) && topup >= 0 && topup <= 500 && topup === Number(topup.toFixed(2));
+}
+function readStockDraft() {
+  const saved = localStorage.getItem(stockKey);
+  if (saved === null) return null;
+  const draft = JSON.parse(saved);
+  if (!draft || typeof draft.op !== 'string' || !/^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(draft.op) || !validStock(draft)) {
+    throw Error('本机的库存 SIM 登记记录无法恢复');
+  }
+  const {op, qty, sim_price, topup} = draft;
+  return {op, qty, sim_price, topup};
+}
+// Serialize draft creation and removal between tabs when Web Locks is available.
+const withStockDraftLock = task => navigator.locks ? navigator.locks.request(stockKey, task) : task();
 let stockDraft = null;
+if (owner) { try { stockDraft = readStockDraft(); } catch (e) {} }
+function showStockRetry() {
+  if (!stockDraft) return;
+  for (const [id, value] of [['#stqty', stockDraft.qty], ['#stsim', stockDraft.sim_price], ['#sttop', stockDraft.topup]]) {
+    const field = $(id);
+    field.value = value;
+    field.readOnly = true;
+  }
+  $('[data-act="stock"]').textContent = '重试 · 登记库存';
+}
 const TELCOS = [['UMOBILE','U Mobile'],['DIGI','Digi'],['TUNETALK','Tune Talk'],['REDONE','redONE'],['HOTLINK','Hotlink']];
 const simInputs = j => '<select id="simtelco-' + E(j.id) + '" style="display:block;width:100%;min-height:44px;margin-top:5px;padding:10px;border:1px solid var(--line);border-radius:10px;background:white;color:var(--ink);font:inherit"><option value="">电讯台（必选）· Telco (required)</option>' + TELCOS.map(([c, l]) => '<option value="' + c + '">' + l + '</option>').join('') + '</select>' + '<input id="sim-' + E(j.id) + '" type="number" inputmode="decimal" min="0.01" max="500" step="0.01" placeholder="新 SIM 卡价钱 RM · SIM card price"><input id="simtel-' + E(j.id) + '" type="tel" inputmode="numeric" maxlength="14" placeholder="新号码（会存进工人资料）· New number">';
 const isSim = j => j && j.kind === 'SIM';
@@ -129,6 +157,7 @@ function render() {
     h += '<p class="muted" style="margin-top:14px">只在真的充值成功后才按。按错了请联络老板 · Press only after a successful top-up. Mistake? Contact the owner.</p>';
   }
   $('#app').innerHTML = h;
+  showStockRetry();
 }
 
 async function load() {
@@ -179,10 +208,29 @@ $('#app').addEventListener('click', async e => {
       justDone = data.jobs.find(x => x.id === id) || j; notice(''); }
     if (act === 'cancel') { const j = data.jobs.find(x => x.id === id); if (!confirm('取消 ' + (j?.worker || '') + ' ' + (isSim(j) ? '新 SIM 卡' : rm(j?.amount)) + '？\n充值店那边会消失，这一笔回到 Kedai 由你处理。')) return; data = await rpc('cancel', {id}); }
     if (act === 'stock') {
-      const qty = Number(stockDraft?.qty ?? $('#stqty').value), sim_price = Number(stockDraft?.sim_price ?? $('#stsim').value), topup = Number(stockDraft?.topup ?? ($('#sttop').value || 0));
-      if (!Number.isInteger(qty) || qty < 1 || qty > 20 || !(sim_price > 0) || sim_price > 100 || !(topup >= 0) || topup > 500) throw Error('Enter SIM count, SIM price and top-up');
-      if (!stockDraft) { if (!confirm('库存 SIM ' + qty + ' 张 × (' + rm(sim_price) + (topup ? ' + 已充 ' + rm(topup) : '') + ') = ' + rm(qty * (sim_price + topup)) + '\n\n从预付余额扣，进 Kedai 仓库？')) return; stockDraft = {op: crypto.randomUUID(), qty, sim_price, topup}; }
-      data = await rpc('stock', stockDraft); stockDraft = null; notice('已登记库存 SIM，Kedai 仓库可以发货了', true);
+      const draft = await withStockDraftLock(() => {
+        const pending = stockDraft ?? readStockDraft();
+        if (pending) return pending;
+        const qty = Number($('#stqty').value), sim_price = Number($('#stsim').value), topup = Number($('#sttop').value || 0);
+        if (!validStock({qty, sim_price, topup})) throw Error('Enter SIM count, SIM price and top-up');
+        if (!confirm('库存 SIM ' + qty + ' 张 × (' + rm(sim_price) + (topup ? ' + 已充 ' + rm(topup) : '') + ') = ' + rm(qty * (sim_price + topup)) + '\n\n从预付余额扣，进 Kedai 仓库？')) return null;
+        const confirmed = {op: crypto.randomUUID(), qty, sim_price, topup};
+        try {
+          localStorage.setItem(stockKey, JSON.stringify(confirmed));
+        } catch (e) {
+          throw Error('本机无法保存库存 SIM 登记，尚未送出');
+        }
+        return confirmed;
+      });
+      if (!draft) return;
+      stockDraft = draft;
+      showStockRetry();
+      const result = await rpc('stock', draft);
+      if (!Array.isArray(result?.stock)) throw Error('未收到库存 SIM 登记回执');
+      await withStockDraftLock(() => {
+        if (readStockDraft()?.op === draft.op) localStorage.removeItem(stockKey);
+      });
+      data = result; stockDraft = null; notice('已登记库存 SIM，Kedai 仓库可以发货了', true);
     }
     if (act === 'simreg') {
       const telco = ($('#regtelco-' + CSS.escape(id)) || {}).value || '', tel = (($('#regtel-' + CSS.escape(id)) || {}).value || '').replace(/\D/g, '');
