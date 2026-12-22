@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 216;
+const APP_VERSION = 217;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -447,6 +447,13 @@ function grpOfItem(it){return it&&it.grp?{code:it.grp,zh:it.grp_zh||it.grp,en:it
 function grpOfEntry(e){const xs=e?.item?[e.item]:[...(e?.variants||[]),...(e?.legacy||[])];for(const i of xs){const g=grpOfItem(i);if(g)return g;}return null;}
 function grpName(g,lang){if(!g)return lang==='my'?'အခြား':lang==='zh'?'❔ 未分类':'❔ Not sorted';return (g.icon?g.icon+' ':'')+(lang==='my'?g.my:lang==='zh'?g.zh:g.en);}
 function grpSections(entries,getGrp=grpOfEntry){const m=new Map();for(const e of entries){const g=getGrp(e),k=g?g.code:'~';if(!m.has(k))m.set(k,{g,list:[]});m.get(k).list.push(e);}return [...m.values()].sort((a,b)=>(a.g?a.g.sort:1e9)-(b.g?b.g.sort:1e9));}
+/* v217 (Teo 22/12/2026): a worker's two numbers show what each is for (TopUp / WhatsApp, from hub_worker.topup_slot / wa_slot); the TopUp number comes first and is picked by default */
+function topNums(w,needTelco2){if(!w)return [];const set=w.topup_slot!=null||w.wa_slot!=null,ts=Number(w.topup_slot)||1,ws=Number(w.wa_slot)||1,out=[];
+  if(w.phone)out.push({k:1,phone:String(w.phone),telco:w.telco||''});
+  if(w.phone2&&(!needTelco2||w.telco2))out.push({k:2,phone:String(w.phone2),telco:w.telco2||''});
+  for(const n of out)n.tag=set?[ts===n.k?'TopUp':'',ws===n.k?'WhatsApp':''].filter(Boolean).join(' · '):'';
+  return out.sort((a,b)=>(a.k===ts?0:1)-(b.k===ts?0:1));}
+function topNumText(n){return n.phone+(n.telco?' · '+n.telco:'')+(n.tag?' · '+n.tag:'');}
 function catalogEntries(list){
  const gs=new Map(),out=[];
  for(const it of list){const v=catalogueVariant(it);if(v){if(!gs.has(v.group))gs.set(v.group,[]);gs.get(v.group).push(it);}}
@@ -893,10 +900,10 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
 }
   function topWorkerValid(w,r){const wk=(D.workers||[]).find(x=>x.id===w)||{};return amtOk(r)&&((String(r.phone)===String(wk.phone||'')&&String(r.telco)===String(wk.telco||''))||(wk.phone2&&wk.telco2&&String(r.phone)===String(wk.phone2)&&String(r.telco)===String(wk.telco2)));}
   function topWorkerFields(w,r){
-  const primary=String(w.phone||''),second=String(w.phone2||''),can2=!!(second&&w.telco2);
-  const btn=(n,phone,telco)=>`<button class="pill ${String(r.phone)===String(phone)?'on':''}" onclick="Leader.shTopPhone('${w.id}',${n})">${esc(phone)} · ${esc(telco||'—')}</button>`;
+  const second=String(w.phone2||''),can2=!!(second&&w.telco2);
+  const btn=n=>`<button class="pill ${String(r.phone)===n.phone?'on':''}" onclick="Leader.shTopPhone('${w.id}',${n.k})">📱 ${esc(topNumText(n))}</button>`;
   const valid=phoneValid(r.phone)&&String(r.telco||'').trim();
-  return `<div style="width:100%"><b>${esc(t('phone'))}</b><div class="pills" style="flex-wrap:wrap;padding:3px 0">${primary?btn(1,primary,w.telco):''}${can2?btn(2,second,w.telco2):''}</div>${second&&!can2?`<div class="hint">${specLabel('Phone 2 needs its own telco in Master Hub.','第二号码需在 Master Hub 确认独立 Telco。','ဒုတိယ ဖုန်းနံပါတ်အတွက် ဖုန်းလိုင်းအချက်အလက် လိုအပ်သည်။')}</div>`:''}${!valid?`<div class="note warn">${specLabel('Phone / telco missing — ask management to update Master Hub.','电话或 Telco 不完整，请管理层更新 Master Hub。','ဖုန်းနံပါတ် သို့မဟုတ် ဖုန်းလိုင်း အချက်အလက် မပြည့်စုံပါ။ တာဝန်ခံကို ပြောပါ။')}</div>`:''}</div><span class="pills" style="padding:0;flex-wrap:wrap">${[5,10,20,30,40,50].map(a=>`<button class="pill ${String(r.amt)===String(a)?'on':''}" onclick="Leader.shSet('${w.id}','amt','${a}',1)">RM ${a}</button>`).join('')}</span><input inputmode="decimal" style="max-width:130px" placeholder="${esc(t('amount'))} RM" value="${[5,10,20,30,40,50].map(String).includes(String(r.amt))?'':esc(r.amt||'')}" oninput="Leader.shSet('${w.id}','amt',this.value)">`;
+  return `<div style="width:100%"><b>${esc(t('phone'))}</b><div class="pills" style="flex-wrap:wrap;padding:3px 0">${topNums(w,true).map(btn).join('')}</div>${second&&!can2?`<div class="hint">${specLabel('Phone 2 needs its own telco in Master Hub.','第二号码需在 Master Hub 确认独立 Telco。','ဒုတိယ ဖုန်းနံပါတ်အတွက် ဖုန်းလိုင်းအချက်အလက် လိုအပ်သည်။')}</div>`:''}${!valid?`<div class="note warn">${specLabel('Phone / telco missing — ask management to update Master Hub.','电话或 Telco 不完整，请管理层更新 Master Hub。','ဖုန်းနံပါတ် သို့မဟုတ် ဖုန်းလိုင်း အချက်အလက် မပြည့်စုံပါ။ တာဝန်ခံကို ပြောပါ။')}</div>`:''}</div><span class="pills" style="padding:0;flex-wrap:wrap">${[5,10,20,30,40,50].map(a=>`<button class="pill ${String(r.amt)===String(a)?'on':''}" onclick="Leader.shSet('${w.id}','amt','${a}',1)">RM ${a}</button>`).join('')}</span><input inputmode="decimal" style="max-width:130px" placeholder="${esc(t('amount'))} RM" value="${[5,10,20,30,40,50].map(String).includes(String(r.amt))?'':esc(r.amt||'')}" oninput="Leader.shSet('${w.id}','amt',this.value)">`;
 }
   function specWorkerFields(w,r,stepper){const it=cartItem(SH.key),last=sizeLast(it,w.id);return `<div class="pills" style="flex-wrap:wrap;width:100%;padding:0">${specOptions(it).map(v=>`<button class="pill ${r.det===v?'on':''}" style="min-height:44px" data-w="${esc(w.id)}" data-v="${esc(v)}" onclick="Leader.shSet(this.dataset.w,'det',this.dataset.v,1)">${esc(v)}${last===v&&r.det!==v?' ↺':''}</button>`).join('')}</div>`;}
  function shSpecWorker(w){const opts=specOptions(cartItem(SH.key));if(SH.rows[w]&&opts.includes(SH.spec)){SH.rows[w].det=SH.spec;drawSheet();}}
@@ -922,7 +929,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     }
     h += `<div class="modalfoot">${ui.cart[SH.key] ? `<button class="btn danger" onclick="Leader.shDel()">${t('remove')}</button>` : ''}<button class="btn" onclick="Leader.shCancel()">${t('cancel')}</button><button class="btn primary" id="shok" onclick="Leader.shOk()">${t('ok')}</button></div>`;
     const box=$('#modalBox'),scroll=box?.scrollTop||0;openModal(h);if(box)box.scrollTop=scroll;sheetBtn();saveCart(); }
-  function shW(w){if(!SH||PhotoBusy||LeaderBusy)return;if(SH.rows[w]){delete SH.rows[w];drawSheet();return;}const it=cartItem(SH.key),opts=specOptions(it);if(it.photoOnly&&!SH.photos?.length&&!Object.values(SH.rows||{}).some(r=>r.photos?.length))return;SH.rows[w]={qty:1};if(opts.length)SH.rows[w].det='';if(isTop(it)){const wk=(D.workers||[]).find(x=>x.id===w)||{};SH.rows[w].phone=wk.phone||'';SH.rows[w].telco=wk.telco||'';}drawSheet();}
+  function shW(w){if(!SH||PhotoBusy||LeaderBusy)return;if(SH.rows[w]){delete SH.rows[w];drawSheet();return;}const it=cartItem(SH.key),opts=specOptions(it);if(it.photoOnly&&!SH.photos?.length&&!Object.values(SH.rows||{}).some(r=>r.photos?.length))return;SH.rows[w]={qty:1};if(opts.length)SH.rows[w].det='';if(isTop(it)){const wk=(D.workers||[]).find(x=>x.id===w)||{},n0=topNums(wk,true)[0];SH.rows[w].phone=n0?n0.phone:'';SH.rows[w].telco=n0?n0.telco:'';}drawSheet();}
  function shNew(){if(!SH||PhotoBusy||LeaderBusy)return;const k=baseKey(SH.key);if(!confirm(specLabel('Start another style? Unsaved edits will be discarded.','另开款式？本弹窗未确认修改将舍弃。','နောက်တစ်မျိုး ထည့်မယ်။ မသိမ်းရသေးတာ ပယ်မယ်။')))return;openSheet('b:'+uuid()+':'+k);}
  function shQty(w,d){if(!SH||PhotoBusy)return;if(w==='_')SH.qty=Math.max(1,Math.min(999,SH.qty+d));else SH.rows[w].qty=Math.max(1,Math.min(20,SH.rows[w].qty+d));saveCart();drawSheet();}
   function shSet(w,k,v,redraw){if(!SH||PhotoBusy)return;if(w==='_')SH[k]=v;else SH.rows[w][k]=v;saveCart();if(redraw)drawSheet();else sheetBtn();}
@@ -2874,9 +2881,9 @@ function ownerSpotCards(es){
   function spotTopField(k,v){if(['topPhone','topAmount','topTelco'].includes(k)){SP[k]=v;SP.client_id=null;spotBar();}}
   /* v187: picking a worker fills his registered phone and telco; a second number shows as a choice */
   const spTopW=()=>workers(SP.farm).find(w=>w.id===SP.worker)||{};
-  function spTopWorker(id){if(SpotSubmitBusy)return;const w=workers(SP.farm).find(x=>x.id===id)||{};SP.worker=id;SP.topPhone=w.phone||'';SP.topTelco=w.telco||'';SP.client_id=null;render();}
+  function spTopWorker(id){if(SpotSubmitBusy)return;const w=workers(SP.farm).find(x=>x.id===id)||{},n0=topNums(w)[0];SP.worker=id;SP.topPhone=n0?n0.phone:'';SP.topTelco=n0?n0.telco:'';SP.client_id=null;render();}
   function spTopNum(k){const w=spTopW();if(k===2){if(!w.phone2)return;SP.topPhone=w.phone2;SP.topTelco=w.telco2||'';}else{SP.topPhone=w.phone||'';SP.topTelco=w.telco||'';}SP.client_id=null;render();}
-  function spotTopNums(){if(!SP.worker)return '';const w=spTopW();if(!w.phone&&!w.phone2)return '<div class="hint">'+Z('No phone number registered for this worker — type it below.','这个工人还没登记电话号码，请在下面填写。')+'</div>';const pill=(k,ph,tc)=>ph?'<button class="pill '+(String(SP.topPhone||'')===String(ph)?'on':'')+'" onclick="Owner.spTopNum('+k+')">📱 '+esc(ph)+(tc?' · '+esc(tc):'')+'</button>':'';return '<div class="pills" style="flex-wrap:wrap;margin-top:8px">'+pill(1,w.phone,w.telco)+pill(2,w.phone2,w.telco2)+'</div>';}
+  function spotTopNums(){if(!SP.worker)return '';const w=spTopW();if(!w.phone&&!w.phone2)return '<div class="hint">'+Z('No phone number registered for this worker — type it below.','这个工人还没登记电话号码，请在下面填写。')+'</div>';const pill=n=>'<button class="pill '+(String(SP.topPhone||'')===n.phone?'on':'')+'" onclick="Owner.spTopNum('+n.k+')">📱 '+esc(topNumText(n))+'</button>';return '<div class="pills" style="flex-wrap:wrap;margin-top:8px">'+topNums(w).map(pill).join('')+'</div>';}
   function spotTopDetail(){const phone=String(SP.topPhone||'').trim();if(!phoneValid(phone))return null;const tc=String(SP.topTelco||'').replace(/·/g,' ').trim();return topDetail(phone.replace(/[ ()-]/g,'')+(tc?' · '+tc:'')+' · RM '+String(SP.topAmount||''));}
   function spPrice(v){ SP.price = parseFloat(v) || null; spotBar(); }
   function spSell(v){ SP.sell = whPolicy(SP.item).fixed_sell??(parseFloat(v) || null); spotBar(); }
