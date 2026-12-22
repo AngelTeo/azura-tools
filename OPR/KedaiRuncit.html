@@ -247,7 +247,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 217;
+const APP_VERSION = 218;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -1084,7 +1084,9 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   }
   function topWaText(rows){
     const d=new Date(),dd=String(d.getDate()).padStart(2,'0')+'/'+String(d.getMonth()+1).padStart(2,'0');
-    return '*'+FARM+' · TOP UP · '+dd+'*\n'+'='.repeat(15)+'\n'+rows.map((x,i)=>(i+1)+'. '+x.name+'\n*'+x.phone+'*\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount).toFixed(2)).join('\n\n');
+    /* v218 (Teo 22/12/2026): same layout as the message to the top-up shop; farm · worker under each number */
+    const farm=String(FARM).replace(/\s+/g,''),nm=n=>String(n||'').toLowerCase().replace(/(^|[\s.-])([a-z])/g,(m,a,b)=>a+b.toUpperCase());
+    return '*TOP UP · '+dd+'*\n'+'='.repeat(15)+'\n'+rows.map(x=>x.phone+'\n'+(x.telco?x.telco+'\n':'')+'RM '+Number(x.amount)+'\n\n'+farm+' · '+nm(x.name)).join('\n\n');
   }
   function topWa(){const rows=ui.topSent||[];if(!rows.length)return;bossWa(topWaText(rows));}
 
