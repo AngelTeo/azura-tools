@@ -688,7 +688,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 134;
+const APP_VERSION = 135;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -738,7 +738,7 @@ async function loadData(){
   const notVoid = q => q.is('voided_at', null);
   const [co, wk, rt, cp, py, pp, nt, at, go, pm, fd, ps, av, rm] = await Promise.all([
     fetchAll('hub_company','id,code'),
-    fetchAll('hub_worker','id,worker_no,name,title,join_date,stop_date,stop_reason,stop_note,phone,shares_food,cost_co', q=>q.is('voided_at',null).order('worker_no')),
+    fetchAll('hub_worker','id,worker_no,name,title,join_date,stop_date,stop_reason,stop_note,phone,phone2,wa_slot,shares_food,cost_co', q=>q.is('voided_at',null).order('worker_no')),
     fetchAll('hub_worker_rate','id,worker_id,rate_type,rate,effective_from', q=>notVoid(q).order('effective_from').order('created_at')),
     fetchAll('hub_worker_company','id,worker_id,company_id,effective_from', q=>notVoid(q).order('effective_from').order('created_at')),
     fetchAll('hub_worker_payee','id,worker_id,beneficiary_name,account_no,effective_from,slot,channel', q=>notVoid(q).order('effective_from').order('created_at')),
@@ -765,7 +765,7 @@ async function loadData(){
     return { id:w.id, no:w.worker_no, name:w.name, title:w.title||'',
       rateType: last && last.rate_type==='MONTHLY' ? 'monthly' : 'daily', rate: last ? Number(last.rate) : 0,
       rateHistory: rates.map(r => ({from:r.effective_from, rate:Number(r.rate), type:r.rate_type==='MONTHLY'?'monthly':'daily'})),
-      farm, phone:w.phone||'', bankAccount: pay ? pay.account_no : '', beneficiary: pay ? pay.beneficiary_name : '', bankAccount2: pay2 ? pay2.account_no : '', beneficiary2: pay2 ? pay2.beneficiary_name : '', payCh: pay ? (pay.channel||'MERCHANTRADE') : '', payCh2: pay2 ? (pay2.channel||'MERCHANTRADE') : '',
+      farm, phone:w.phone||'', waPhone:(w.wa_slot === 2 && w.phone2) ? w.phone2 : (w.phone||''), bankAccount: pay ? pay.account_no : '', beneficiary: pay ? pay.beneficiary_name : '', bankAccount2: pay2 ? pay2.account_no : '', beneficiary2: pay2 ? pay2.beneficiary_name : '', payCh: pay ? (pay.channel||'MERCHANTRADE') : '', payCh2: pay2 ? (pay2.channel||'MERCHANTRADE') : '',
       passport: pas ? pas.passport_no : '', joinDate:w.join_date||'', stopDate:w.stop_date||'',
       stopReason:w.stop_reason||'', stopNotes:w.stop_note||notes[w.id]||'', status: w.stop_date ? 'stopped' : 'active', sharesFood: w.shares_food !== false, costCo: w.cost_co || '' };
   });
@@ -2447,7 +2447,8 @@ function waTextSlip(w, mk){ const s = calcWorkerSummary(w, mk), mo = Number(mk.s
   const sal = Math.round(((s.net||0) + (s.topUp||0)) * 100) / 100;
   return MY_MON[mo-1] + 'လ လစာစာရွက်ပါ\nဒီလ ရမယ့် လစာ RM ' + (cash ? Number(amt||0) : sal).toFixed(2) + (cash ? ' (ငွေသား)' : '\nအကောင့်ထဲ ဝင်မယ့်ငွေ RM ' + Number(amt||0).toFixed(2) + ' (ငွေလွှဲခ နှုတ်ပြီး)') + '\nမေးစရာရှိရင် ပြောပါနော်။'; }
 async function toPng(blob){ if(blob.type === 'image/png') return blob; const bm = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bm.width; c.height = bm.height; c.getContext('2d').drawImage(bm, 0, 0); return await new Promise(r => c.toBlob(r, 'image/png')); }
-function waChat(w){ const n = waNum(w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; } window.open('https://wa.me/' + n, '_blank'); }
+// v135 (Owner 22/12/2026)：WhatsApp 用工人标「WhatsApp」的那个号码（hub_worker.wa_slot）
+function waChat(w){ const n = waNum(w.waPhone || w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; } window.open('https://wa.me/' + n, '_blank'); }
 // blobP = Promise of the image; onSent runs after it was handed to WhatsApp
 async function waSend(w, blobP, fname, text, onSent){
   if(isPhoneDev()){
@@ -2458,7 +2459,7 @@ async function waSend(w, blobP, fname, text, onSent){
       onSent && onSent(); return; }
     cfDownload(blob, fname); toast('Picture saved. Open WhatsApp and send it.', 3500); onSent && onSent(); return;
   }
-  const n = waNum(w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; }
+  const n = waNum(w.waPhone || w.phone); if(!n){ toast('⚠ ' + w.name + ' has no phone number. Add it in Workers first.', 3500); return; }
   const pngP = Promise.resolve(blobP).then(toPng);
   let copied = false;
   try{ if(navigator.clipboard && window.ClipboardItem){ await navigator.clipboard.write([new ClipboardItem({'image/png': pngP})]); copied = true; } }catch(e){ console.warn('clipboard', e); }
