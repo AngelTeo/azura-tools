@@ -84,8 +84,10 @@ function reportHTML() {
 }
 
 function waDoneText(list) {
-  return '*TOP UP ' + dm(data.today) + '*\n\n' + list.map((j, i) => (i + 1) + '. *' + (isSim(j) ? 'New SIM card' : j.phone) + '*\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount).toFixed(2) + ' ✅').join('\n\n') + (list.length > 1 ? '\n\nTOTAL: ' + list.length + ' · RM ' + list.reduce((a, j) => a + Number(j.amount), 0).toFixed(2) : '');
+  // v17: same look as the order sent to the shop (Kedai provTopText) + ✅ after the amount
+  return '*TOP UP · ' + dm(data.today) + '*\n' + '='.repeat(15) + '\n' + list.map(j => (isSim(j) ? 'New SIM card' : j.phone) + '\n' + (j.telco && j.telco !== '-' ? j.telco + '\n' : '') + 'RM ' + Number(j.amount) + ' ✅').join('\n\n');
 }
+
 function jobCard(j, mode) {
   const head = owner ? '<div class="who">' + E(j.worker || '—') + ' <small>' + E(j.farm || '') + '</small></div>' : '';
   let foot = '';
