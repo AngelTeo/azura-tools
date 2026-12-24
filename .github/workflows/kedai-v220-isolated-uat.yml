@@ -1,0 +1,32 @@
+name: Kedai v220 isolated Chromium UAT
+on:
+  push:
+    branches: ['uat/kedai-v220-dual-fix-20261224']
+permissions:
+  contents: read
+jobs:
+  browser-uat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install test browser
+        run: |
+          python -m pip install playwright==1.58.0
+          python -m playwright install --with-deps chromium
+      - name: Verify exact candidate blob and syntax
+        run: |
+          test "$(git hash-object OPR/KedaiRuncit.html)" = "689f14feb6c2b9052d5f813c232ae71901b38c52"
+          python - <<'PY'
+          import re,pathlib
+          s=pathlib.Path('OPR/KedaiRuncit.html').read_text()
+          pathlib.Path('/tmp/kedai-uat.js').write_text('\n'.join(re.findall(r'<script(?:\s[^>]*)?>(.*?)</script>',s,re.S)))
+          PY
+          node --check /tmp/kedai-uat.js
+      - name: Chromium stock-plan recovery and purchase flow
+        run: python uat/kedai-v220/test_stock_plan.py --html OPR/KedaiRuncit.html
+      - name: Chromium pork and joint flow
+        run: python uat/kedai-v220/test_pork_browser.py --html OPR/KedaiRuncit.html
