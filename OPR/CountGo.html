@@ -1,6 +1,6 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CountGo v1</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC','Noto Sans Myanmar','Myanmar Text','Padauk',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
 .top .in{max-width:760px;margin:auto;display:flex;align-items:center;gap:10px;padding:10px 14px}
@@ -54,11 +54,11 @@ h1{font-size:23px;margin:2px 0 4px;letter-spacing:-.5px}
 dialog{border:0;border-radius:14px;padding:0;max-width:92vw}dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog img{display:block;max-width:92vw;max-height:80vh}
 </style></head><body>
-<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v2</small></div><div class="who" id="who"></div></div></div>
+<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v5 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="root"><div id="view"></div></div>
 <div class="bar hide" id="bar"><div class="in">
   <div class="grow" style="flex:1"><div class="prog"><i id="pg" style="width:0"></i></div><div class="tiny" id="pgt">0 / 0</div></div>
-  <button class="btn p" id="sub">送出</button></div></div>
+  <button class="btn p" id="sub">ပို့မယ် 送出</button></div></div>
 <dialog id="big"><img id="bigimg" alt=""><div style="padding:10px;text-align:center"><button class="btn sm" onclick="document.getElementById('big').close()">关闭</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="cropcare_engine.js?v=3"></script>
@@ -69,18 +69,27 @@ const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const FARMS=['AD1','AD2','AD3'];
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan'];
 let sb=null,ME=null,S={products:[]},FARM=localStorage.getItem('cg_farm')||'AD1',D={},REF={},SHOT={},SYS={};
+let MODE='login',DEV=null,OK_FARMS=FARMS.slice();   /* MODE: login＝老板/EX 登入　pin＝工头 PIN */
+const DKEY='runcit_device_key';  /* 跟 Kedai Runcit 共用同一台手机的识别码，一个 PIN 两边通用 */
+function deviceKey(){let k=null;try{k=localStorage.getItem(DKEY)}catch(e){}
+  if(!k){k=(crypto.randomUUID?crypto.randomUUID():'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{const r=Math.random()*16|0;return (c==='x'?r:(r&3|8)).toString(16)}));
+    try{localStorage.setItem(DKEY,k)}catch(e){}}
+  return k}
+async function rpc(fn,obj){const {data,error}=await sb.rpc(fn,{p:obj});if(error)throw error;return data}
 
 /* 分箱（Teo 26/12 定）*/
 const BOXES=[
- {k:'A',  nm:'A 桶箱', c:'#c0392b', ids:['pyriproxyfen-10ec','cyper-h2o','karate-28ec','hi-lambda','cofenrin-10ec','yifenthrin-10ec','mancozeb','amino','mkp']},
- {k:'B',  nm:'B 桶箱', c:'#d4870f', ids:['stage-50sc','pollux-481sc','bnb','chlorothalonil-75wp','kulatox','excel-cab','cmb','jumbo','sop-potassium-sulphate','yara-safe-k','k-rich']},
- {k:'C',  nm:'C 桶箱', c:'#2f6f8f', ids:['profile-5ec','emamex-57ec','ematin-215','emamix-215ec','linodor-20sl','impride-305sc','impride-70wg','amigo-350','daco-350','ferland-20-20-20','genesis','triple-ten']},
- {k:'🔒',nm:'特效药箱', c:'#6b3fa0', ids:['simodis','coregis','deltarin-10ec','pegasus-4717sc','taci-od','linovi','invinsi','match-050ec','palystra','brightage-25ec','oberon-240sc','difuse-sc']},
- {k:'✕', nm:'停用箱',  c:'#8a857a', ids:['matta-5g','ch-malaxion','suchthion-38ec','agbin','linorio-236ec','bharat-neem-oil','bloommax','nutrife','revon','harpon-66wp','previcur-840']},
- {k:'💧',nm:'滴灌',    c:'#2d7a4f', ids:['calcium-nitrate','ab-set','h2gro','maxcrop-original-plus','seaweed','hydrogen-peroxide-50','trichoderma','cp-bio']},
- {k:'+', nm:'展着剂',  c:'#3b3a36', ids:['stick-z','jwa','silicone-surfactant','bm-penetrant']},
- {k:'🌿',nm:'除草剂',  c:'#5a7a2d', ids:['ammo-supre','summizin-50wp']},
+ {k:'A',  nm:Z('A ပုံး သေတ္တာ','A 桶箱'), c:'#c0392b', ids:['pyriproxyfen-10ec','cyper-h2o','karate-28ec','hi-lambda','cofenrin-10ec','yifenthrin-10ec','mancozeb','amino','mkp']},
+ {k:'B',  nm:Z('B ပုံး သေတ္တာ','B 桶箱'), c:'#d4870f', ids:['stage-50sc','pollux-481sc','bnb','chlorothalonil-75wp','kulatox','excel-cab','cmb','jumbo','sop-potassium-sulphate','yara-safe-k','k-rich']},
+ {k:'C',  nm:Z('C ပုံး သေတ္တာ','C 桶箱'), c:'#2f6f8f', ids:['profile-5ec','emamex-57ec','ematin-215','emamix-215ec','linodor-20sl','impride-305sc','impride-70wg','amigo-350','daco-350','ferland-20-20-20','genesis','triple-ten']},
+ {k:'🔒',nm:Z('အထူးဆေး သေတ္တာ','特效药箱'), c:'#6b3fa0', ids:['simodis','coregis','deltarin-10ec','pegasus-4717sc','taci-od','linovi','invinsi','match-050ec','palystra','brightage-25ec','oberon-240sc','difuse-sc']},
+ {k:'✕', nm:Z('မသုံးတော့တဲ့ သေတ္တာ','停用箱'),  c:'#8a857a', ids:['matta-5g','ch-malaxion','suchthion-38ec','agbin','linorio-236ec','bharat-neem-oil','bloommax','nutrife','revon','harpon-66wp','previcur-840']},
+ {k:'💧',nm:Z('စက်ရေ','滴灌'),    c:'#2d7a4f', ids:['calcium-nitrate','ab-set','h2gro','maxcrop-original-plus','seaweed','hydrogen-peroxide-50','trichoderma','cp-bio']},
+ {k:'+', nm:Z('ကပ်စေတဲ့ဆေး','展着剂'),  c:'#3b3a36', ids:['stick-z','jwa','silicone-surfactant','bm-penetrant']},
+ {k:'🌿',nm:Z('မြက်သတ်ဆေး','除草剂'),  c:'#5a7a2d', ids:['ammo-supre','summizin-50wp']},
 ];
+const Z=(my,zh)=>`${my}<span class="zh">${zh}</span>`,Zt=(my,zh)=>my+' / '+zh;
+document.head.insertAdjacentHTML('beforeend','<style>.zh{display:block;font-size:11.5px;color:#6b7280;font-weight:600;line-height:1.3;margin-top:1px}.lb .zh,.sys .zh{font-size:10.5px}h1 .zh{font-size:14px;color:#4b5563}.box b .zh{font-size:11px}.mid i{display:block;margin-top:1px}.sys{display:block;width:fit-content;max-width:100%}.nf{flex-direction:column;align-items:flex-start;line-height:1.25;text-align:left}.nf .zh{margin-top:0}.diff .tiny{display:block;margin-top:3px}.it .diff{margin-top:6px}</style>');
 const $=s=>document.querySelector(s),h=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date(Date.now()+288e5).toISOString().slice(0,10);
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
@@ -101,6 +110,7 @@ function loadD(){try{D=JSON.parse(localStorage.getItem(dkey())||'{}')}catch(e){D
 
 /* 分批读：Supabase 一次最多回 1000 行，超过就会被默默砍掉（26/12 StoreGo 1103 行踩到） */
 async function selAll(cols){const out=[];for(let from=0;from<60000;from+=1000){const r=await sb.from(T).select('col,id,doc').in('col',cols).range(from,from+999);if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
+const toB64=blob=>new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(',')[1]);r.onerror=no;r.readAsDataURL(blob)});
 async function shrink(file,max){max=max||1280;const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)});
   const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.72))}
@@ -113,50 +123,98 @@ async function loadRefs(ids){ // 参考图：prod/<pid>.jpg
 function items(){const seen=new Set();const out=[];
   BOXES.forEach(b=>{const list=b.ids.map(id=>S.products.find(p=>p.id===id)).filter(Boolean);list.forEach(p=>seen.add(p.id));if(list.length)out.push({box:b,list})});
   const rest=S.products.filter(p=>!seen.has(p.id)&&p.active!==false&&p.active!=='false');
-  if(rest.length)out.push({box:{k:'?',nm:'其他 · 还没分箱',c:'#6b6559'},list:rest});
+  if(rest.length)out.push({box:{k:'?',nm:Z('အခြား · သေတ္တာ မခွဲရသေး','其他 · 还没分箱'),c:'#6b6559'},list:rest});
   return out}
 
 function rowHTML(p){
   const d=D[p.id]||{},done=d.packs!=null||d.pct!=null;
   const ref=REF[p.id],shot=SHOT[p.id];
-  const src=shot?shot.url:(ref||'');
+  const src=shot?shot.url:(ref||`storego_img/${p.id}.jpg`);
   const st=sysText(p);
   return `<div class="it ${done?'done':''}" data-pid="${h(p.id)}">
     <div class="ph ${shot?'shot':''}" data-act="cam" data-pid="${h(p.id)}">${src?`<img src="${h(src)}" alt="">`:'<em>📷</em>'}<span class="cam">📷</span></div>
     <div class="mid"><b>${p.nickname?`<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:1px 8px;margin-right:5px;font-size:12px">${h(p.nickname)}</span>`:''}${h(p.name)}</b><i>${h(packLabel(p))}</i>
-      <div class="sys">系统说应该有 <b>${st==null?'—':h(st)}</b>${st&&st!=='0'?' <span class="tiny">· 去找出来</span>':''}</div>
+      <div class="sys">စနစ်မှာ ရှိရမယ် <b>${st==null?'—':h(st)}</b>${st&&st!=='0'?' <span class="tiny">· သွားရှာပါ</span>':''}<span class="zh">系统说应该有${st&&st!=='0'?' · 去找出来':''}</span></div>
       <div class="inp">
-        <span class="lb">未开封</span>
+        <span class="lb">မဖွင့်ရသေး<span class="zh">未开封</span></span>
         <div class="stp"><button data-act="m" data-pid="${h(p.id)}">−</button><input type="number" inputmode="numeric" min="0" data-f="packs" data-pid="${h(p.id)}" value="${d.packs!=null?d.packs:''}" placeholder="0"><button data-act="pp" data-pid="${h(p.id)}">+</button></div>
-        <span class="lb">开封的剩</span>
+        <span class="lb">ဖွင့်ထားတာ ကျန်<span class="zh">开封的剩</span></span>
         <div class="pct"><input type="number" inputmode="numeric" min="0" max="100" data-f="pct" data-pid="${h(p.id)}" value="${d.pct!=null?d.pct:''}" placeholder="0"><span style="font-weight:800">%</span></div>
       </div>
       <div class="diff" data-pid="${h(p.id)}">${diffHTML(p)}</div>
-      ${d.pct>0&&!shot?'<div class="tiny warnpic" style="color:var(--amber);margin-top:5px">⚠ 写了巴仙要拍一张照片</div>':''}
-      ${done?'':`<button class="btn sm nf" data-act="nf" data-pid="${h(p.id)}">找不到 · 园里没有</button>`}
+      ${d.pct>0&&!shot?'<div class="tiny warnpic" style="color:var(--amber);margin-top:5px">⚠ % ရေးရင် ဓာတ်ပုံ ရိုက်ပါ<span class="zh">写了巴仙要拍一张照片</span></div>':''}
+      ${done?'':`<button class="btn sm nf" data-act="nf" data-pid="${h(p.id)}">ရှာမတွေ့ · ခြံမှာ မရှိဘူး<span class="zh">找不到 · 园里没有</span></button>`}
     </div></div>`}
 
 function diffHTML(p){const d=D[p.id];if(!d||(d.packs==null&&d.pct==null))return '';
   const pb=packBase(p),q=sysOf(p.id);if(pb==null||q==null)return '';
   const mine=(Number(d.packs||0)+Number(d.pct||0)/100)*pb,gap=mine-q;
-  if(Math.abs(gap)<pb*0.05)return '<span class="ok">✓ 跟系统对得上</span>';
+  if(Math.abs(gap)<pb*0.05)return '<span class="ok">✓ စနစ်နဲ့ ကိုက်ညီတယ်<span class="zh">跟系统对得上</span></span>';
   const a=Math.abs(gap),u=(p.unit||'').toLowerCase();
   const txt=(a>=1000&&u==='ml')?`${Math.round(a/100)/10} L`:(a>=1000&&u==='g')?`${Math.round(a/100)/10} kg`:`${Math.round(a)} ${p.unit||''}`;
-  return `<span class="bad">${gap<0?'少了':'多了'} ${h(txt)}</span> <span class="tiny">· 再找一次，真的没有就照点到的送出</span>`}
+  return `<span class="bad">${gap<0?'လိုနေတယ်':'ပိုနေတယ်'} ${h(txt)}<span class="zh">${gap<0?'少了':'多了'}</span></span> <span class="tiny">· နောက်တစ်ခါ ရှာပါ။ တကယ် မရှိရင် ရေတွက်ရတဲ့အတိုင်း ပို့ပါ<span class="zh">再找一次，真的没有就照点到的送出</span></span>`}
 
 function render(){
   const gs=items();
   let n=0,tot=0;gs.forEach(g=>g.list.forEach(p=>{tot++;const d=D[p.id]||{};if(d.packs!=null||d.pct!=null)n++}));
-  $('#view').innerHTML=`<h1>点货 · ${h(today())}</h1>
-   <div class="seg">${FARMS.map(f=>`<button data-act="farm" data-f="${f}" class="${f===FARM?'on':''}">${f}</button>`).join('')}</div>
-   <div class="card amber tiny"><b>怎么点：</b>整瓶整包没开过的，写「未开封」几瓶。开过的那一瓶，写还剩多少巴仙，<b>并拍一张照片</b>。园里没有的写 0。全部填完才按送出。中途关掉不会丢，回来还在。</div>
-   ${gs.map((g,gi)=>`<div class="box"><u style="background:${g.box.c}">${g.box.k}</u><b>${h(g.box.nm)}</b><span data-bc="${gi}">${g.list.filter(p=>{const d=D[p.id]||{};return d.packs!=null||d.pct!=null}).length} / ${g.list.length}</span></div>
+  $('#view').innerHTML=`<h1>ပစ္စည်း ရေတွက် · ${h(today())}<span class="zh">点货</span></h1>
+   ${OK_FARMS.length>1?`<div class="seg">${OK_FARMS.map(f=>`<button data-act="farm" data-f="${f}" class="${f===FARM?'on':''}">${f}</button>`).join('')}</div>`:`<div class="card tiny" style="text-align:center;font-weight:800">${h(FARM)}</div>`}
+   ${abHTML()}
+   <div class="card amber tiny"><b>ဘယ်လို ရေတွက်မလဲ：</b>မဖွင့်ရသေးတဲ့ ဘူးအလုံးကို「မဖွင့်ရသေး」မှာ အရေအတွက် ရေးပါ။ ဖွင့်ထားတဲ့ ဘူးကို ဘယ်လောက် ကျန်လဲ % ရေးပြီး <b>ဓာတ်ပုံ တစ်ပုံ ရိုက်ပါ</b>။ ခြံမှာ မရှိရင် 0 ရေးပါ။ အကုန် ဖြည့်ပြီးမှ ပို့ပါ။ ကြားထဲ ပိတ်သွားရင် မပျောက်ပါဘူး။<span class="zh" style="margin-top:6px"><b>怎么点：</b>整瓶整包没开过的，写「未开封」几瓶。开过的那一瓶，写还剩多少巴仙，<b>并拍一张照片</b>。园里没有的写 0。全部填完才按送出。中途关掉不会丢，回来还在。</span></div>
+   ${gs.map((g,gi)=>`<div class="box"><u style="background:${g.box.c}">${g.box.k}</u><b>${g.box.nm}</b><span data-bc="${gi}">${g.list.filter(p=>{const d=D[p.id]||{};return d.packs!=null||d.pct!=null}).length} / ${g.list.length}</span></div>
      ${g.list.map(rowHTML).join('')}`).join('')}
    <div style="height:10px"></div>`;
   $('#bar').classList.remove('hide');
   $('#pg').style.width=(tot?Math.round(n/tot*100):0)+'%';
-  $('#pgt').textContent=`${n} / ${tot} 样`;
+  $('#pgt').textContent=`${n} / ${tot} မျိုး`;
   $('#sub').disabled=!n}
+
+/* ---- AB 肥：倒一套按一次 ---- */
+let AB={id:null,hm:null,t:0};
+function abToday(){return S.ledger.filter(x=>x.t==='ab'&&x.farm===FARM&&x.date===today()&&!x.void).length}
+function abHTML(){
+  if(MODE!=='pin'&&MODE!=='login')return '';
+  const n=abToday(), fresh=AB.id&&(Date.now()-AB.t<300000);
+  return `<div class="card" style="border:2px solid var(--green);text-align:center;padding:14px 12px">
+    <button class="btn p" data-act="ablog" style="width:100%;font-size:21px;padding:16px 10px;line-height:1.35">
+      🪣 ဘာဂျာ A/B လောင်းပြီး<span style="display:block;font-size:14px;font-weight:700;opacity:.9">AB 肥倒了一套 · 按一次</span></button>
+    <div class="tiny" style="margin-top:8px">${n?`ဒီနေ့ <b>${n}</b> ကြိမ် လောင်းပြီး<span class="zh">今天已倒 ${n} 次</span>`:'ဒီနေ့ မလောင်းရသေး<span class="zh">今天还没倒</span>'}</div>
+    ${fresh?`<div class="tiny" style="margin-top:6px;color:var(--green);font-weight:800">✅ မှတ်ပြီး ${h(AB.hm)}<span class="zh">已记录 ${h(AB.hm)}</span>
+      <button class="btn sm" data-act="abundo" style="margin-top:6px">↩ ပြန်ဖျက် 撤销</button></div>`:''}
+  </div>`}
+async function abLog(){
+  const b=document.querySelector('[data-act="ablog"]');if(b)b.disabled=true;
+  try{
+    let r;
+    if(MODE==='pin'){r=await rpc('ab_log',{device_key:DEV,farm:FARM})}
+    else{ /* 老板自己按：直接写 */
+      const now=new Date(),pad=x=>String(x).padStart(2,'0');
+      const lo=new Date(now.getTime()+(8*60+now.getTimezoneOffset())*60000);
+      const id=`Lab_${lo.getFullYear()}${pad(lo.getMonth()+1)}${pad(lo.getDate())}_${pad(lo.getHours())}${pad(lo.getMinutes())}${pad(lo.getSeconds())}_${FARM}`;
+      const doc={t:'ab',pid:'ab-set',farm:FARM,qty:1,date:today(),at:now.toISOString(),by:ME.name};
+      const {error}=await sb.from('store_doc').upsert({col:PRE+'ledger',id,doc},{onConflict:'col,id'});
+      if(error)throw error;
+      r={ok:true,id,hm:`${pad(lo.getHours())}:${pad(lo.getMinutes())}`};
+    }
+    AB={id:r.id,hm:r.hm,t:Date.now()};
+    S.ledger.push({id:r.id,t:'ab',pid:'ab-set',farm:FARM,qty:1,date:today()});
+    toast(`✅ မှတ်ပြီး ${r.hm} 已记录`);render();
+  }catch(x){
+    const m=String(x.message||x);
+    toast(m.includes('Just logged')?'⚠ ခုနက မှတ်ပြီးသား / 刚刚已经记过了':
+          m.includes('Type your PIN')?'⚠ PIN ရိုက်ပါ / 要输 PIN，重新打开':('⚠ '+m));
+    if(b)b.disabled=false;
+  }}
+async function abUndo(){
+  if(!AB.id)return;
+  try{
+    if(MODE==='pin'){await rpc('ab_undo',{device_key:DEV,id:AB.id})}
+    else{const x=S.ledger.find(v=>v.id===AB.id)||{};
+      const {error}=await sb.from('store_doc').upsert({col:PRE+'ledger',id:AB.id,doc:{...x,t:'ab',pid:'ab-set',farm:FARM,qty:1,date:today(),void:true,voidBy:ME.name,voidAt:new Date().toISOString()}},{onConflict:'col,id'});
+      if(error)throw error}
+    S.ledger=S.ledger.filter(v=>v.id!==AB.id);AB={id:null,hm:null,t:0};
+    toast('↩ ပြန်ဖျက်ပြီး 已撤销');render();
+  }catch(x){toast('⚠ '+(String(x.message||x).includes('Too late')?'5 မိနစ် ကျော်သွားပြီ / 超过 5 分钟了，叫老板改':(x.message||x)))}}
 
 /* ---- 事件 ---- */
 document.addEventListener('input',e=>{const t=e.target,f=t.dataset.f,pid=t.dataset.pid;if(!f||!pid)return;
@@ -170,28 +228,30 @@ function refreshCounts(pid){
   const gs=items();let n=0,tot=0;
   gs.forEach((g,gi)=>{let gn=0;g.list.forEach(p=>{tot++;const d=D[p.id]||{};if(d.packs!=null||d.pct!=null){n++;gn++}});
     const el=document.querySelector(`[data-bc="${gi}"]`);if(el)el.textContent=`${gn} / ${g.list.length}`});
-  $('#pg').style.width=(tot?Math.round(n/tot*100):0)+'%';$('#pgt').textContent=`${n} / ${tot} 样`;$('#sub').disabled=!n;
+  $('#pg').style.width=(tot?Math.round(n/tot*100):0)+'%';$('#pgt').textContent=`${n} / ${tot} မျိုး`;$('#sub').disabled=!n;
   if(pid){const row=document.querySelector(`.it[data-pid="${pid}"]`);if(row){const d=D[pid]||{};row.classList.toggle('done',d.packs!=null||d.pct!=null);
     const p2=S.products.find(x=>x.id===pid);const dv=row.querySelector('.diff');if(dv&&p2)dv.innerHTML=diffHTML(p2);
     const nf=row.querySelector('.nf');if(nf&&(d.packs!=null||d.pct!=null))nf.remove();
     let w=row.querySelector('.warnpic');const need=d.pct>0&&!SHOT[pid];
-    if(need&&!w){w=document.createElement('div');w.className='tiny warnpic';w.style.cssText='color:var(--amber);margin-top:5px';w.textContent='⚠ 写了巴仙要拍一张照片';row.querySelector('.mid').appendChild(w)}
+    if(need&&!w){w=document.createElement('div');w.className='tiny warnpic';w.style.cssText='color:var(--amber);margin-top:5px';w.innerHTML='⚠ % ရေးရင် ဓာတ်ပုံ ရိုက်ပါ<span class="zh">写了巴仙要拍一张照片</span>';row.querySelector('.mid').appendChild(w)}
     else if(!need&&w)w.remove()}}}
 
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,pid=a.dataset.pid;
   if(act==='farm'){FARM=a.dataset.f;localStorage.setItem('cg_farm',FARM);loadD();render();return}
-  if(act==='nf'){D[pid]={packs:0,pct:0,nf:1};saveD();render();toast('记了「园里没有」');return}
+  if(act==='ablog'){await abLog();return}
+  if(act==='abundo'){await abUndo();return}
+  if(act==='nf'){D[pid]={packs:0,pct:0,nf:1};saveD();render();toast(Zt('ခြံမှာ မရှိဘူး မှတ်ပြီ','记了园里没有'));return}
   if(act==='pp'||act==='m'){D[pid]=D[pid]||{};const cur=Number(D[pid].packs||0);D[pid].packs=Math.max(0,cur+(act==='pp'?1:-1));saveD();render();return}
   if(act==='cam'){const i=document.createElement('input');i.type='file';i.accept='image/*';i.capture='environment';
-    i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;try{const blob=await shrink(f);SHOT[pid]={blob,url:URL.createObjectURL(blob)};toast('照片已拍，送出时一起上传');render()}catch(x){toast('⚠ 照片处理失败')}};
+    i.onchange=async()=>{const f=i.files&&i.files[0];if(!f)return;try{const blob=await shrink(f);SHOT[pid]={blob,url:URL.createObjectURL(blob)};toast(Zt('ဓာတ်ပုံ ရပြီ','照片已拍'));render()}catch(x){toast(Zt('⚠ ဓာတ်ပုံ မရပါ','照片处理失败'))}};
     i.click();return}
 });
 
 $('#sub').addEventListener('click',async()=>{
   const miss=Object.entries(D).filter(([pid,d])=>d.pct>0&&!SHOT[pid]);
-  if(miss.length&&!confirm(`有 ${miss.length} 样写了巴仙但没拍照。还是要送出吗？`))return;
-  const btn=$('#sub');btn.disabled=true;btn.textContent='送出中…';
-  const date=today(),at=new Date().toISOString(),rows=[];let up=0,fail=0;
+  if(miss.length&&!confirm(`${miss.length} မျိုး % ရေးထားပြီး ဓာတ်ပုံ မရိုက်ရသေးဘူး။ ပို့မလား?\n有 ${miss.length} 样写了巴仙但没拍照，还是要送出吗？`))return;
+  const btn=$('#sub');btn.disabled=true;btn.textContent='ပို့နေသည်…';
+  const date=today(),at=new Date().toISOString(),rows=[],photos=[];let up=0,fail=0;
   for(const [pid,d] of Object.entries(D)){
     const p=S.products.find(x=>x.id===pid);if(!p)continue;
     const pb=packBase(p);const packs=Number(d.packs||0)+Number(d.pct||0)/100;
@@ -199,40 +259,96 @@ $('#sub').addEventListener('click',async()=>{
       note:`CountGo：未开封 ${d.packs||0} ${p.packWord||'瓶'}${d.pct!=null?`＋开封的剩 ${d.pct}%`:''}${d.nf?'｜工头回报：园里找不到':''}`};
     const sq=sysOf(pid);if(sq!=null)rec.sys=Math.round(sq*100)/100;
     if(pb!=null)rec.qty=Math.round(packs*pb*100)/100;
-    if(SHOT[pid]){const path=`count/${date}/${FARM}/${pid}.jpg`;
-      try{const {error}=await sb.storage.from(BUCKET).upload(path,SHOT[pid].blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;rec.photo=path;up++;
-        if(!REF[pid]){try{await sb.storage.from(BUCKET).upload(`prod/${pid}.jpg`,SHOT[pid].blob,{contentType:'image/jpeg',upsert:false})}catch(x){}}
-      }catch(x){fail++}}
+    if(SHOT[pid]){
+      if(MODE==='pin'){photos.push({pid,farm:FARM,b64:await toB64(SHOT[pid].blob)});rec.photo=`db:${date}/${FARM}/${pid}`;up++}
+      else{const path=`count/${date}/${FARM}/${pid}.jpg`;
+        try{const {error}=await sb.storage.from(BUCKET).upload(path,SHOT[pid].blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;rec.photo=path;up++;
+          if(!REF[pid]){try{await sb.storage.from(BUCKET).upload(`prod/${pid}.jpg`,SHOT[pid].blob,{contentType:'image/jpeg',upsert:false})}catch(x){}}
+        }catch(x){fail++}}}
     rows.push({col:PRE+'ledger',id:rec.id,doc:rec});
   }
-  try{const {error}=await sb.from(T).upsert(rows,{onConflict:'col,id'});if(error)throw error;
+  try{
+    if(MODE==='pin'){await rpc('count_save',{device_key:DEV,rows,photos})}
+    else{const {error}=await sb.from(T).upsert(rows,{onConflict:'col,id'});if(error)throw error}
     localStorage.removeItem(dkey());D={};SHOT={};
-    $('#view').innerHTML=`<div class="card green"><h1>✅ 送出了</h1><p><b>${FARM}</b>　${date}<br>${rows.length} 样已经记进系统${up?`，${up} 张照片已上传`:''}${fail?`<br><span style="color:var(--red)">⚠ ${fail} 张照片上传失败，药的数字有记到</span>`:''}</p>
-      <p class="tiny">Teo 会对账，对不上的会回来问。</p><button class="btn p full" onclick="location.reload()">再点另一个园</button></div>`;
+    $('#view').innerHTML=`<div class="card green"><h1>✅ ပို့ပြီးပါပြီ<span class="zh">送出了</span></h1><p><b>${FARM}</b>　${date}<br>${rows.length} မျိုး စနစ်ထဲ ရောက်ပြီ / 样已记进系统${up?`，${up} 张照片已上传`:''}${fail?`<br><span style="color:var(--red)">⚠ ${fail} 张照片上传失败，药的数字有记到</span>`:''}</p>
+      <p class="tiny">Teo 会对账，对不上的会回来问。</p><button class="btn p full" onclick="location.reload()">နောက်ခြံ ရေတွက်မယ်<span class="zh">再点另一个园</span></button></div>`;
     $('#bar').classList.add('hide');
-  }catch(x){btn.disabled=false;btn.textContent='送出';toast('⚠ 送不出：'+(x.message||x))}
+  }catch(x){btn.disabled=false;btn.textContent='ပို့မယ် 送出';toast(Zt('⚠ မပို့နိုင်ပါ','送不出')+'：'+(x.message||x))}
 });
+
+/* ---- PIN 画面（工头用） ---- */
+function pinScreen(name,msg){
+  $('#root').innerHTML=`<div class="gate" style="max-width:340px">
+    <h2>CountGo</h2>
+    <p style="font-weight:800;font-size:18px;margin:4px 0 2px">${h(name||'')}</p>
+    <p class="muted">PIN ရိုက်ပါ<br><span style="font-size:12px">输入你的 PIN（4 位）</span></p>
+    ${msg?`<p style="color:var(--red);font-weight:800">${h(msg)}</p>`:''}
+    <input id="pin" type="tel" inputmode="numeric" maxlength="4" autocomplete="off"
+      style="width:160px;font-size:34px;letter-spacing:12px;text-align:center;padding:10px;border:2px solid var(--line);border-radius:12px;margin:8px 0">
+    <br><button class="btn p" id="pinok" style="margin-top:8px">ဝင်မယ် 进入</button></div>`;
+  const go=async()=>{const v=($('#pin').value||'').trim();if(!/^\d{4}$/.test(v)){pinScreen(name,'4 လုံး ရိုက်ပါ / 要 4 位');return}
+    $('#pinok').disabled=true;$('#pinok').textContent='…';
+    try{const r=await rpc('shop_unlock',{device_key:DEV,pin:v});
+      if(r&&r.ok){boot();return}
+      pinScreen(name,`PIN မှားနေတယ်။ ကျန် ${r&&r.left!=null?r.left:'?'} ကြိမ် / PIN 错了，还剩 ${r&&r.left!=null?r.left:'?'} 次`);
+    }catch(x){pinScreen(name,(x.message||String(x)))}};
+  $('#pinok').onclick=go;
+  $('#pin').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
+  $('#pin').focus();
+}
+function waitScreen(code){
+  $('#root').innerHTML=`<div class="gate" style="max-width:340px"><h2>CountGo</h2>
+    <p class="muted">ဒီဖုန်းကို သူဌေး အတည်ပြုပေးရပါမယ်<br><span style="font-size:12px">这台手机要老板批准</span></p>
+    <p style="font-size:40px;font-weight:900;letter-spacing:6px;margin:10px 0">${h(code||'')}</p>
+    <p class="muted" style="font-size:13px">ဒီကုဒ်ကို သူဌေးကို ပြပါ<br>把这 6 位码给老板</p></div>`;
+}
+
+async function loadData(){
+  if(MODE==='pin'){
+    const data=await rpc('count_data',{device_key:DEV});
+    COLS.forEach(c=>S[c]=[]);
+    for(const r of (data||[]))if(r.col.startsWith(PRE))S[r.col.slice(PRE.length)].push({...r.doc,id:r.id});
+  }else{
+    const data=await selAll(COLS.map(c=>PRE+c));
+    COLS.forEach(c=>S[c]=[]);
+    for(const r of (data||[]))S[r.col.slice(PRE.length)].push({...r.doc,id:r.id});
+  }
+}
 
 async function boot(){
   if(!window.supabase){gate('连不上资料库，请检查网络后重新整理。');return}
   sb=window.supabase.createClient(SB_URL,SB_KEY);
-  let ss=null;try{ss=(await sb.auth.getSession()).data.session}catch(x){gate('连不上资料库：'+x.message);return}
-  if(!ss){gate('还没登入。请回主页登入后再打开 CountGo。');return}
-  const {data:me}=await sb.from('hub_app_user').select('display_name,role,status').eq('id',ss.user.id).maybeSingle();
-  if(!me||me.status!=='ACTIVE'){gate('你的账号没有 CountGo 权限。');return}
-  const [{data:see},{data:edit}]=await Promise.all([sb.rpc('hub_can',{p_system:'COUNT',p_action:'see'}),sb.rpc('hub_can',{p_system:'COUNT',p_action:'edit'})]);
-  if(!see){gate('你的账号没有 CountGo 权限。');return}
-  if(!edit){gate('你只能看，不能点货。请找 Teo 开权限。');return}
-  ME={name:me.display_name,role:me.role};
-  $('#who').innerHTML=`${h(ME.name)}<br><a href="StoreGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">📦 StoreGo</a><a href="SprayGo.html" style="color:var(--green);font-weight:750;text-decoration:none">🧴 SprayGo</a>`;
-  try{const data=await selAll(COLS.map(c=>PRE+c));
-    COLS.forEach(c=>S[c]=[]);
-    for(const r of (data||[]))S[r.col.slice(PRE.length)].push({...r.doc,id:r.id});
-  }catch(x){gate('读不到资料：'+(x.message||x));return}
+  let ss=null;try{ss=(await sb.auth.getSession()).data.session}catch(x){ss=null}
+
+  if(ss){ /* ---- 老板 / EX：登入模式 ---- */
+    const {data:me}=await sb.from('hub_app_user').select('display_name,role,status').eq('id',ss.user.id).maybeSingle();
+    if(!me||me.status!=='ACTIVE'){gate('你的账号没有 CountGo 权限。');return}
+    const [{data:see},{data:edit}]=await Promise.all([sb.rpc('hub_can',{p_system:'COUNT',p_action:'see'}),sb.rpc('hub_can',{p_system:'COUNT',p_action:'edit'})]);
+    if(!see){gate('你的账号没有 CountGo 权限。');return}
+    if(!edit){gate('你只能看，不能点货。请找 Teo 开权限。');return}
+    MODE='login';ME={name:me.display_name,role:me.role};OK_FARMS=FARMS.slice();
+    $('#who').innerHTML=`${h(ME.name)}<br><a href="StoreGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">📦 StoreGo</a><a href="SprayGo.html" style="color:var(--green);font-weight:750;text-decoration:none">🧴 SprayGo</a>`;
+  }else{ /* ---- 工头：PIN 模式 ---- */
+    MODE='pin';DEV=deviceKey();
+    let r;try{r=await rpc('count_hello',{device_key:DEV,ua:navigator.userAgent.slice(0,200)})}
+    catch(x){gate('连不上：'+(x.message||x));return}
+    if(r.status==='PENDING'){waitScreen(r.code);return}
+    if(r.status==='REVOKED'){gate('ဒီဖုန်း ပိတ်ထားတယ်။ သူဌေးကို မေးပါ / 这台手机已停用，找老板');return}
+    if(r.status==='PIN'){pinScreen(r.name);return}
+    if(r.status!=='ACTIVE'){gate('ဖုန်း အဆင်မပြေပါ / 手机状态不对：'+r.status);return}
+    ME={name:r.name,role:'LEADER'};
+    OK_FARMS=(r.farms||[]).filter(f=>FARMS.includes(f));
+    if(!OK_FARMS.length){gate('ဘယ်ခြံမှ မသတ်မှတ်ရသေး / 还没分配园区，找老板');return}
+    if(!OK_FARMS.includes(FARM))FARM=OK_FARMS[0];
+    $('#who').innerHTML=`${h(ME.name)}<br><span class="tiny">${h(OK_FARMS.join(' · '))}</span>`;
+  }
+
+  try{await loadData()}catch(x){gate('读不到资料：'+(x.message||x));return}
   if(!S.products.length){gate('药品清单是空的。');return}
   try{SYS=(typeof stockAt==='function')?(stockAt(S,today(),{last:'recorded'}).st||{}):{}}catch(x){SYS={};console.warn('算不到系统库存',x)}
   loadD();render();
-  await loadRefs(S.products.map(p=>p.id));render();
+  if(MODE==='login'){await loadRefs(S.products.map(p=>p.id));render()}
 }
 boot();
 })();

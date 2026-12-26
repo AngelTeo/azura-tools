@@ -54,7 +54,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v23</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v26</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
 <script src="cropcare_engine.js?v=3"></script><script>/* StoreGo v21 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
@@ -178,10 +178,10 @@ function vShelf(){const {pr}=plan();const t=today();const q=(sub.q||'').toLowerC
   <div class="seg">${[['all','全部'],...FARMS.map(f=>[f,f]),['仓库',`仓库 ${Object.values(PL).filter(v=>v>1e-6).length}`]].map(([v,l])=>`<button class="${F.farm===v?'on':''}" data-sf="farm" data-v="${h(v)}">${h(l)}</button>`).join('')}</div>
   ${panel}<div class="seg">${segK}</div><div class="seg"><button class="${onlyUsed?'on':''}" data-sub="used" data-v="1">配方用得到的</button><button class="${!onlyUsed?'on':''}" data-sub="used" data-v="0">全部 ${S.products.filter(p=>p.active!==false).length} 种</button></div>
   <p class="tiny">${L.length} 种</p><div class="card"><div class="list">${cards||'<div class="empty">没有符合的药</div>'}</div></div>`}
-function histBlock(id){const p=P(id);const L=S.ledger.filter(x=>x.pid===id&&['count','recv','dist','move'].includes(x.t)).sort((a,b)=>(b.date+(b.at||''))<(a.date+(a.at||''))?-1:1);if(!L.length)return '';
-  const TX={count:'点算',recv:'到货',dist:'分货',move:'调货'};const n=sub.hist===id?L.length:Math.min(8,L.length);
+function histBlock(id){const p=P(id);const L=S.ledger.filter(x=>x.pid===id&&['count','recv','dist','move','ab'].includes(x.t)).sort((a,b)=>(b.date+(b.at||''))<(a.date+(a.at||''))?-1:1);if(!L.length)return '';
+  const TX={count:'点算',recv:'到货',dist:'分货',move:'调货',ab:'🪣 倒 AB'};const n=sub.hist===id?L.length:Math.min(8,L.length);
   const q=x=>{const w=x.t==='move'?packWordAt(p,x.to):packWordAt(p,x.farm);return x.packs!=null?`${fmt(x.packs)} ${w}`:qtyText(p,x.qty)};
-  return `<h3 style="margin-top:14px">记录</h3><table class="t" style="font-size:13px"><tr><th>日期</th><th>做什么</th><th>哪里</th><th class="n">多少</th><th>谁</th><th></th></tr>${L.slice(0,n).map(x=>`<tr style="${x.void?'opacity:.45;text-decoration:line-through':''}"><td>${dd(x.date)}${x.at&&x.by!=='21/11 盘点'?`<div class="tiny">${(()=>{try{return new Date(x.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})}catch(e){return ''}})()}</div>`:''}</td><td>${TX[x.t]}</td><td>${x.t==='move'?`${h(x.from)}→${h(x.to)}`:x.t==='recv'?'仓库':h(x.farm||'仓库')}</td><td class="n">${q(x)}</td><td>${h(x.by||'')}</td><td>${x.void?'作废':(x.t==='move'||x.t==='count')?`<button class="btn sm neededit" style="padding:2px 8px" data-act="hist-void" data-id="${h(x.id)}" data-pid="${h(id)}">作废</button>`:''}</td></tr>`).join('')}</table>${L.length>n?`<button class="btn sm" style="margin-top:6px" data-act="hist-all" data-id="${h(id)}">看全部 ${L.length} 笔</button>`:''}<p class="tiny">分货 / 到货按错，去「采购 → 等分货」那张单改。喷药用掉的是照配方每天自动扣，不在这里列。</p>`}
+  return `<h3 style="margin-top:14px">记录</h3><table class="t" style="font-size:13px"><tr><th>日期</th><th>做什么</th><th>哪里</th><th class="n">多少</th><th>谁</th><th>📷</th><th></th></tr>${L.slice(0,n).map(x=>`<tr style="${x.void?'opacity:.45;text-decoration:line-through':''}"><td>${dd(x.date)}${x.at&&x.by!=='21/11 盘点'?`<div class="tiny">${(()=>{try{return new Date(x.at).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})}catch(e){return ''}})()}</div>`:''}</td><td>${TX[x.t]}</td><td>${x.t==='move'?`${h(x.from)}→${h(x.to)}`:x.t==='recv'?'仓库':h(x.farm||'仓库')}</td><td class="n">${q(x)}</td><td>${h(x.by||'')}</td><td>${x.photo?`<button class="btn sm" data-act="cphoto" data-id="${h(x.id)}">📷</button>`:''}</td><td>${x.void?'作废':(x.t==='move'||x.t==='count')?`<button class="btn sm neededit" style="padding:2px 8px" data-act="hist-void" data-id="${h(x.id)}" data-pid="${h(id)}">作废</button>`:''}</td></tr>`).join('')}</table>${L.length>n?`<button class="btn sm" style="margin-top:6px" data-act="hist-all" data-id="${h(id)}">看全部 ${L.length} 笔</button>`:''}<p class="tiny">分货 / 到货按错，去「采购 → 等分货」那张单改。喷药用掉的是照配方每天自动扣，不在这里列。</p>`}
 async function histVoid(lid,pid){const x=S.ledger.find(v=>v.id===lid);if(!x)return;const p=P(pid);const what=x.t==='move'?`调货 ${x.from}→${x.to}`:`${x.farm} 点算`;if(!confirm(`作废这笔？\n${dd(x.date)} ${what} ${p?.name}\n\n作废后库存会重新算。`))return;
   await put('ledger',{...x,void:true,voidBy:ME.name,voidAt:nowIso()});toast('已作废');sheetDrug(pid);render(true)}
 function sheetDrug(id){const p=P(id);const {pr}=plan();const sup=SUP(p.shops?.[0]);
@@ -521,6 +521,21 @@ document.addEventListener('click',async e=>{if(e.target.closest('#zoom')){const 
     case 'sup-save':{const old=SUP(id)||{};const x={...old,id:id||uid('S')};for(const k of ['name','phone','leadDays','terms','bank','note'])x[k]=$('#sp-'+k).value.trim();x.leadDays=Number(x.leadDays)||null;if(!x.name){toast('⚠ 要名字');return}
       await put('suppliers',x);await audit(`${id?'改':'加'}供应商 ${x.name}`,'suppliers',x.id);closeSheet();render();break}
     case 'edit-drug':sheetEditDrug(id);break;
+    case 'cphoto':{const x=S.ledger.find(v=>v.id===id);if(!x||!x.photo){toast('没有照片');break}
+      try{
+        if(String(x.photo).startsWith('db:')){
+          const {data,error}=await sb.rpc('count_photo_b64',{p:{date:x.date,farm:x.farm,pid:x.pid}});
+          if(error)throw error; if(!data||!data.ok){toast('照片找不到了');break}
+          sheet(`<h2>📷 ${h(P(x.pid)?.name||x.pid)}</h2><p class="tiny">${h(x.farm)} · ${dd(x.date)} · ${h(x.by||'')}</p>
+            <img src="data:image/jpeg;base64,${data.b64}" style="width:100%;border-radius:12px;border:1px solid var(--line)">
+            <div class="row" style="margin-top:10px"><button class="btn grow" data-act="close">关闭</button></div>`);
+        }else{
+          const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(x.photo,300);
+          if(error){toast('⚠ 打不开：'+error.message);break}
+          window.open(data.signedUrl,'_blank');
+        }
+      }catch(e){toast('⚠ '+(e.message||e))}
+      break}
     case 'drug-photo':{const f=$('#dg-photo')?.files?.[0];if(!f){toast('先选一张照片');break}
       if(MOCK){toast('（测试模式不上传）');break}
       try{await savePhoto(id,f);toast('✅ 照片存好了');closeSheet();render()}
