@@ -54,7 +54,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .ckl{display:flex;flex-direction:column;gap:8px}.ckr{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px;display:flex;flex-wrap:wrap;gap:8px 10px;align-items:flex-start}.ckr.ok{border-color:#9fd0b6;background:#f4fbf7}.ckr.bad{border-color:#e9a5a5;background:#fff8f8}.ckr .pic{flex:0 0 auto}.ckr .grow{flex:1;min-width:0}.ckc{flex:1 1 100%;min-width:0;display:flex;gap:6px;align-items:center}.ckc .btn{min-width:44px;height:44px;padding:0 10px;font-size:18px}.ckc .btn.s{font-size:15px}.ckc input.num{flex:1;min-width:0;width:0;height:44px;font-size:19px;font-weight:800;text-align:center}.ckd{flex:1 1 100%;min-width:0;font-size:14px;font-weight:700}.ckd.g{color:var(--green)}.ckd.r{color:var(--red)}.ckn{flex:1 1 100%;min-width:0;width:0;font-size:16px}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v22</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v23</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
 <script src="cropcare_engine.js?v=3"></script><script>/* StoreGo v21 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
@@ -95,8 +95,18 @@ async function audit(what,c,id){try{await put('audit',{id:uid('A'),at:nowIso(),b
 /* ---------------- shared bits ---------------- */
 const KINDS=['杀虫剂','杀菌剂','营养 / 叶面肥','展着剂','生物制剂','还不知道'];
 const kindBadge=k=>{const c={'杀虫剂':'red','杀菌剂':'blue','营养 / 叶面肥':'green','展着剂':'grey'}[k]||'amber';return `<span class="badge ${c}">${h(k||'还不知道')}</span>`};
-const pic=(p,f)=>`<div class="pic" data-act="zoom" data-id="${h(p?.id)}"><img src="storego_img/${h(imgId(p,f))}.jpg" alt="" onerror="this.parentNode.removeAttribute('data-act');this.replaceWith(document.createTextNode('🧴'))"></div>`;
-function zoom(id){const p=P(id);const z=document.getElementById('zoom');z.innerHTML=`<img src="storego_img/${h(id)}.jpg" alt=""><div class="zc">${h(p?.name||'')}<span>点一下关掉</span></div>`;z.hidden=false}
+const PHOTO={};  /* pid -> Storage 上的照片网址（工头／老板自己传的，盖过 repo 里的静态图） */
+const imgSrc=k=>PHOTO[k]||`storego_img/${k}.jpg`;
+const pic=(p,f)=>`<div class="pic" data-act="zoom" data-id="${h(p?.id)}"><img src="${h(imgSrc(imgId(p,f)))}" alt="" onerror="this.parentNode.removeAttribute('data-act');this.replaceWith(document.createTextNode('🧴'))"></div>`;
+function zoom(id){const p=P(id);const z=document.getElementById('zoom');z.innerHTML=`<img src="${h(imgSrc(id))}" alt=""><div class="zc">${h(p?.name||'')}<span>点一下关掉</span></div>`;z.hidden=false}
+async function loadPhotos(){if(MOCK||!sb)return;const ids=S.products.map(x=>x.id);if(!ids.length)return;
+  try{const {data}=await sb.storage.from(BUCKET).createSignedUrls(ids.map(i=>`prod/${i}.jpg`),3600);
+    (data||[]).forEach((d,i)=>{if(d&&d.signedUrl&&!d.error)PHOTO[ids[i]]=d.signedUrl})}catch(x){}}
+async function savePhoto(pid,file){const blob=await shrink(file);
+  const {error}=await sb.storage.from(BUCKET).upload(`prod/${pid}.jpg`,blob,{contentType:'image/jpeg',upsert:true});
+  if(error)throw error;
+  const {data}=await sb.storage.from(BUCKET).createSignedUrl(`prod/${pid}.jpg`,3600);
+  if(data&&data.signedUrl)PHOTO[pid]=data.signedUrl+'&t='+Date.now();}
 function packs(p,base){const pb=packBase(p);return pb?base/pb:null}
 function qtyText(p,base){if(base==null)return '—';if(p&&p.sub)return `${fmt(base/1000)} L`;const n=packs(p,base);if(unitOf(p)==='g'&&packBase(p)>=1000&&n!=null&&n<1)return `${fmt(base/1000)} kg`;return n==null?`${fmt(base)} ${unitOf(p)}`:`${fmt(n)} ${packWord(p)}`}
 function plan(){return {pr:project(S,60),t:today()}}
@@ -452,7 +462,8 @@ function sheetSup(id){const x=SUP(id)||{id:'',name:'',phone:'',leadDays:3,terms:
   sheet(`<h2>${id?'编辑':'新'}供应商</h2>${[['name','名字'],['phone','电话（手机号才能 WhatsApp）'],['leadDays','几天到'],['terms','付款方式'],['bank','银行资料'],['note','备注']].map(([k,l])=>`<label class="l">${l}</label><input class="txt" id="sp-${k}" value="${h(x[k]??'')}" ${k==='leadDays'?'inputmode="numeric"':''}>`).join('')}
   <div class="row" style="margin-top:12px"><button class="btn p grow" data-act="sup-save" data-id="${h(id)}">存</button><button class="btn" data-act="close">取消</button></div>`)}
 function sheetEditDrug(id){const p=P(id)||{id:'',name:'',kind:'还不知道',unit:'ml',packSize:'',packUnit:'L',shops:[],active:true,target:''};
-  sheet(`<h2>${id?'编辑药品':'新药'}</h2><label class="l">药名</label><input class="txt" id="dg-name" value="${h(p.name)}"><label class="l">分类</label><select id="dg-kind">${KINDS.map(k=>`<option ${k===p.kind?'selected':''}>${h(k)}</option>`).join('')}</select>
+  sheet(`<h2>${id?'编辑药品':'新药'}</h2>${id?`<label class="l">照片（工人点货、喷药时看这张）</label>
+  <div class="row top" style="gap:10px;align-items:center">${pic(p)}<div class="grow"><input type="file" accept="image/*" id="dg-photo" style="width:100%"><div class="tiny" style="margin-top:4px">拍一张或从相册选，按「存照片」。会盖掉旧的。</div></div><button class="btn s" data-act="drug-photo" data-id="${h(id)}">存照片</button></div>`:''}<label class="l">药名</label><input class="txt" id="dg-name" value="${h(p.name)}"><label class="l">分类</label><select id="dg-kind">${KINDS.map(k=>`<option ${k===p.kind?'selected':''}>${h(k)}</option>`).join('')}</select>
   <label class="l">打什么 / 作用</label><input class="txt" id="dg-target" value="${h(p.target||'')}">
   <label class="l">包装（一瓶 / 一包多大）</label><div class="row"><input class="num" inputmode="decimal" id="dg-size" value="${h(p.packSize??'')}"><select id="dg-pu" style="width:90px">${['ml','L','g','kg','set'].map(u=>`<option ${u===p.packUnit?'selected':''}>${u}</option>`).join('')}</select></div>
   <label class="l">供应商</label><select id="dg-shop"><option value="">未指定</option>${S.suppliers.map(s=>`<option value="${h(s.id)}" ${s.id===p.shops?.[0]?'selected':''}>${h(s.name)}</option>`).join('')}</select>
@@ -508,6 +519,10 @@ document.addEventListener('click',async e=>{if(e.target.closest('#zoom')){const 
     case 'sup-save':{const old=SUP(id)||{};const x={...old,id:id||uid('S')};for(const k of ['name','phone','leadDays','terms','bank','note'])x[k]=$('#sp-'+k).value.trim();x.leadDays=Number(x.leadDays)||null;if(!x.name){toast('⚠ 要名字');return}
       await put('suppliers',x);await audit(`${id?'改':'加'}供应商 ${x.name}`,'suppliers',x.id);closeSheet();render();break}
     case 'edit-drug':sheetEditDrug(id);break;
+    case 'drug-photo':{const f=$('#dg-photo')?.files?.[0];if(!f){toast('先选一张照片');break}
+      if(MOCK){toast('（测试模式不上传）');break}
+      try{await savePhoto(id,f);toast('✅ 照片存好了');closeSheet();render()}
+      catch(x){toast('⚠ 照片存不进去：'+(x.message||x))}break}
     case 'drug-save':{const old=P(id)||{};const st=sheetEditDrug.st;const x={...old,id:id||$('#dg-name').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-')||uid('p'),name:$('#dg-name').value.trim(),kind:$('#dg-kind').value,target:$('#dg-target').value.trim(),
       packSize:Number($('#dg-size').value)||null,packUnit:$('#dg-pu').value,unit:$('#dg-pu').value==='set'?'set':['g','kg'].includes($('#dg-pu').value)?'g':'ml',shops:$('#dg-shop').value?[$('#dg-shop').value]:[],track:st.track,active:st.active};if(!x.name){toast('⚠ 要药名');return}
       await put('products',x);await audit(`${id?'改':'加'}药品 ${x.name}（${packLabel(x)}）`,'products',x.id);closeSheet();render();break}
@@ -542,6 +557,7 @@ async function boot(){
   document.body.classList.toggle('noedit',!ME.edit);document.body.classList.toggle('notowner',!ME.owner);
   $('#who').innerHTML=`${h(ME.name)}<br><a href="SprayGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">🧴 SprayGo</a><a href="DripGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">💧 DripGo</a><a href="#" data-go="set" style="color:var(--green);font-weight:750;text-decoration:none">⚙ 设定</a>`;
   try{await load()}catch(x){gate('读不到资料：'+(x.message||x));return}
+  await loadPhotos();
   if(!S.cfg.length){$('#view').innerHTML='<div class="card amber"><b>资料还没搬上来。</b><p class="tiny">请等 Claude 把 21/11 盘点、药品、配方搬上资料库。</p></div>';return}
   render();
   setInterval(async()=>{if(!document.hidden&&!$('#modal').innerHTML){try{await load();render()}catch(x){}}},90000)}
