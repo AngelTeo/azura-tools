@@ -99,6 +99,8 @@ const dkey=()=>`cg_draft_${FARM}_${today()}`;
 function saveD(){try{localStorage.setItem(dkey(),JSON.stringify(D))}catch(e){}}
 function loadD(){try{D=JSON.parse(localStorage.getItem(dkey())||'{}')}catch(e){D={}}}
 
+/* 分批读：Supabase 一次最多回 1000 行，超过就会被默默砍掉（26/12 StoreGo 1103 行踩到） */
+async function selAll(cols){const out=[];for(let from=0;from<60000;from+=1000){const r=await sb.from(T).select('col,id,doc').in('col',cols).range(from,from+999);if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
 async function shrink(file,max){max=max||1280;const img=await new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=no;i.src=URL.createObjectURL(file)});
   const k=Math.min(1,max/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=Math.round(img.width*k);c.height=Math.round(img.height*k);
   c.getContext('2d').drawImage(img,0,0,c.width,c.height);return await new Promise(r=>c.toBlob(r,'image/jpeg',.72))}
@@ -223,7 +225,7 @@ async function boot(){
   if(!edit){gate('你只能看，不能点货。请找 Teo 开权限。');return}
   ME={name:me.display_name,role:me.role};
   $('#who').innerHTML=`${h(ME.name)}<br><a href="StoreGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">📦 StoreGo</a><a href="SprayGo.html" style="color:var(--green);font-weight:750;text-decoration:none">🧴 SprayGo</a>`;
-  try{const {data,error}=await sb.from(T).select('col,id,doc').in('col',COLS.map(c=>PRE+c));if(error)throw error;
+  try{const data=await selAll(COLS.map(c=>PRE+c));
     COLS.forEach(c=>S[c]=[]);
     for(const r of (data||[]))S[r.col.slice(PRE.length)].push({...r.doc,id:r.id});
   }catch(x){gate('读不到资料：'+(x.message||x));return}

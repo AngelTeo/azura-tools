@@ -78,10 +78,11 @@ const today=()=>todayStr();
 function toast(t){const n=$('#toast');n.textContent=t;n.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>n.hidden=true,t.startsWith('⚠')?6000:2600)}
 
 /* ---------------- data ---------------- */
+/* 分批读：Supabase 一次最多回 1000 行，超过就会被默默砍掉（26/12 StoreGo 1103 行踩到） */
+async function selAll(cols){const out=[];for(let from=0;from<60000;from+=1000){const r=await sb.from(T).select('col,id,doc').in('col',cols).range(from,from+999);if(r.error)throw r.error;out.push(...(r.data||[]));if((r.data||[]).length<1000)break}return out}
 async function load(){
   if(MOCK){for(const c of COLS)S[c]=(MOCK[PRE+c]||[]).map(x=>({...x}));for(const c of LEGACY)S['old_'+c]=(MOCK[c]||[]).slice();return}
-  const cols=[...COLS.map(c=>PRE+c),...LEGACY];const {data,error}=await sb.from(T).select('col,id,doc').in('col',cols);
-  if(error)throw error;COLS.forEach(c=>S[c]=[]);LEGACY.forEach(c=>S['old_'+c]=[]);
+  const cols=[...COLS.map(c=>PRE+c),...LEGACY];const data=await selAll(cols);COLS.forEach(c=>S[c]=[]);LEGACY.forEach(c=>S['old_'+c]=[]);
   for(const r of data){const doc={...r.doc,id:r.id};if(r.col.startsWith(PRE))S[r.col.slice(PRE.length)].push(doc);else S['old_'+r.col].push(doc)}
 }
 async function put(c,doc){doc=JSON.parse(JSON.stringify(doc));const id=doc.id;
