@@ -53,7 +53,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v22</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v23</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
 <script src="cropcare_engine.js?v=4"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
@@ -140,7 +140,8 @@ async function drawCard(f,d){const r=plan(f,d);const L=r.lines.filter(l=>!l.off)
   /* rows: measure */
   const rows=cardRows(f,d,r,L,true).map(({l,p,cls,sub,st})=>{
     g.font=F(700,19);const subL=sub?wrapTxt(g,sub,MIDW):[];g.font=F(400,19);const stL=st?wrapTxt(g,st,MIDW):[];
-    const th=46+subL.length*30+stL.length*30;const h=Math.max(136,th+24);return {l,p,cls,subL,stL,th,h}});
+    const nick=p?.nickname||'';const fullL=nick?[p.name]:[];
+    const th=46+fullL.length*28+subL.length*30+stL.length*30;const h=Math.max(136,th+24);return {l,p,cls,subL,stL,nick,fullL,th,h}});
   const ROWS=rows.reduce((a,x)=>a+x.h,0);const H=24+163+13+80+5+ROWS+16+32*3+30;
   c.width=Math.round(W*K);c.height=Math.round(H*K);g.scale(K,K);g.fillStyle='#fff';g.fillRect(0,0,W,H);
   const rr=(x,y,w,h,rad)=>{g.beginPath();g.roundRect?g.roundRect(x,y,w,h,rad):g.rect(x,y,w,h)};
@@ -155,7 +156,8 @@ async function drawCard(f,d){const r=plan(f,d);const L=r.lines.filter(l=>!l.off)
   let y=285;for(const R of rows){const {l,p,cls}=R;if(cls!=='ok'){g.fillStyle=cls==='no'?'#fef2f2':'#fffbeb';g.fillRect(24,y,980,R.h)}
     g.fillStyle='#e5e7eb';g.fillRect(24,y+R.h-2,980,2);
     const im=await loadImg(`storego_img/${l.use}.jpg`);if(im){const s=Math.min(92/im.width,112/im.height);g.fillStyle='#fff';g.fillRect(32,y+(R.h-112)/2,92,112);g.drawImage(im,32+(92-im.width*s)/2,y+(R.h-112)/2+(112-im.height*s)/2,im.width*s,im.height*s)}
-    let ty=y+(R.h-R.th)/2;g.fillStyle=cls==='no'?'#b91c1c':'#1f2937';g.font=F(800,34);g.fillText(p?.name||l.use,MIDX,ty+36);ty+=46;
+    let ty=y+(R.h-R.th)/2;g.fillStyle=cls==='no'?'#b91c1c':'#1f2937';g.font=F(800,34);g.fillText(R.nick||p?.name||l.use,MIDX,ty+36);ty+=46;
+    if(R.fullL.length){g.fillStyle='#6b7280';g.font=F(400,20);for(const s of R.fullL){g.fillText(s,MIDX,ty+22);ty+=28}}
     g.fillStyle='#b45309';g.font=F(700,19);for(const s of R.subL){g.fillText(s,MIDX,ty+23);ty+=30}
     g.fillStyle='#4b5563';g.font=F(400,19);for(const s of R.stL){g.fillText(s,MIDX,ty+23);ty+=30}
     g.fillStyle=C;g.font=F(900,44);g.textAlign='right';g.fillText(`${Number(l.dose)} ${unit(p)}`,826,y+R.h/2+16);
