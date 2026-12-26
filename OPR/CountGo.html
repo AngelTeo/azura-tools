@@ -54,7 +54,7 @@ h1{font-size:23px;margin:2px 0 4px;letter-spacing:-.5px}
 dialog{border:0;border-radius:14px;padding:0;max-width:92vw}dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog img{display:block;max-width:92vw;max-height:80vh}
 </style></head><body>
-<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货</small></div><div class="who" id="who"></div></div></div>
+<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v2</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="root"><div id="view"></div></div>
 <div class="bar hide" id="bar"><div class="in">
   <div class="grow" style="flex:1"><div class="prog"><i id="pg" style="width:0"></i></div><div class="tiny" id="pgt">0 / 0</div></div>
@@ -121,7 +121,7 @@ function rowHTML(p){
   const st=sysText(p);
   return `<div class="it ${done?'done':''}" data-pid="${h(p.id)}">
     <div class="ph ${shot?'shot':''}" data-act="cam" data-pid="${h(p.id)}">${src?`<img src="${h(src)}" alt="">`:'<em>📷</em>'}<span class="cam">📷</span></div>
-    <div class="mid"><b>${h(p.name)}</b><i>${h(packLabel(p))}</i>
+    <div class="mid"><b>${p.nickname?`<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:1px 8px;margin-right:5px;font-size:12px">${h(p.nickname)}</span>`:''}${h(p.name)}</b><i>${h(packLabel(p))}</i>
       <div class="sys">系统说应该有 <b>${st==null?'—':h(st)}</b>${st&&st!=='0'?' <span class="tiny">· 去找出来</span>':''}</div>
       <div class="inp">
         <span class="lb">未开封</span>

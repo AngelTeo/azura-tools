@@ -205,7 +205,7 @@ function head(ey,t,sub,cta=''){return `<div class="hero"><div><div class="eyebro
 function render(){renderNav();if(!loaded){$('root').innerHTML='<div class="loading">载入中…</div>';return}
   const y=window.scrollY;$('root').innerHTML=tab==='day'?vDay():tab==='order'?vOrder():vHist();wire();if(tab==='order')ocalc();window.scrollTo(0,y)}
 function doseLine(si,di,x){const L=dripProducts();
-  return `<div class="dose"><select data-dose-id="${si}:${di}" aria-label="加了什么">${['<option value="">选料…</option>',...L.map(p=>`<option value="${e(p._id)}" ${x.id===p._id?'selected':''}>${e(p.name)}</option>`)].join('')}</select>
+  return `<div class="dose"><select data-dose-id="${si}:${di}" aria-label="加了什么">${['<option value="">选料…</option>',...L.map(p=>`<option value="${e(p._id)}" ${x.id===p._id?'selected':''}>${e(p.nickname?p.nickname+' · '+p.name:p.name)}</option>`)].join('')}</select>
   <input class="inp sm" inputmode="decimal" data-dose-amt="${si}:${di}" value="${e(x.amt??'')}" placeholder="多少" aria-label="用量"><span class="u">${e(U(byId(x.id)))}</span>
   <button class="x" data-act="deldose" data-id="${si}:${di}" aria-label="删掉">×</button></div>`}
 function vDay(){const s=sheet;const saved=findDay(farm,date);
