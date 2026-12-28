@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-Hans"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>FarmCore</title>
+<style>body{font:16px/1.6 system-ui;margin:0;padding:48px 20px;text-align:center;background:#f6f4ec;color:#24362c}a{color:#146646;font-weight:700}</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
+<body><h2>FarmCore</h2><p id="msg">正在读取正式账……</p><p><a href="../../index.html">← 回主页</a></p>
+<script>
+/* FarmCore 接线 v2（28/12/2026）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
+   这里在载入时填正式账、接保存、改少数计算设定。正式开关在资料库：没打开就是只读版。
+   所有保存只走 cropcare_tx_v9，页面没有直接写资料表。 */
+(async()=>{'use strict';
+const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
+const V22_SHA='4ed4abdc78a4e7d4706445e05e694eee48e050b46f5f6701a2cd0e1fbe573fd0',ENGINE_SHA='e24880a0710d73db57ee3920d46c2ba0c48c5ca310a53cb8fae5902bd132711a';
+const say=m=>{document.getElementById('msg').textContent=m},stop=m=>{throw Error(m)};
+const hex=async b=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].map(x=>x.toString(16).padStart(2,'0')).join('');
+const canon=x=>x&&typeof x==='object'?Array.isArray(x)?'['+x.map(canon).join(',')+']':'{'+Object.keys(x).sort().map(k=>JSON.stringify(k)+':'+canon(x[k])).join(',')+'}':JSON.stringify(x);
+const COLS=['sg16_products','sg16_ledger','sg16_po','sg16_suppliers','sg16_recipe','sg16_farmplan','sg16_cfg'];
+try{
+ if(!window.supabase)stop('连不上资料库，请检查网络后重新整理。');
+ const sb=window.supabase.createClient(SB_URL,SB_KEY);
+ const ss=(await sb.auth.getSession()).data.session;if(!ss)stop('还没登入。请回主页登入后再打开。');
+ const me=(await sb.from('hub_app_user').select('display_name,role,status').eq('id',ss.user.id).maybeSingle()).data;
+ if(!me||me.status!=='ACTIVE'||me.role!=='OWNER')stop('这一页只给管理层看。');
+ const err=e=>Error(String(e?.message||e||'没有保存'));
+ const FC=window.__FC={enabled:false,seq:0,rows:[],full:[],meta:{},cards:{},me};
+ const mark=async()=>{const c=await sb.from('store_doc').select('id',{count:'exact',head:true}).in('col',COLS),l=await sb.from('store_doc').select('updated_at').in('col',COLS).order('updated_at',{ascending:false}).limit(1);if(c.error||l.error)throw err(c.error||l.error);return {n:c.count,at:l.data?.[0]?.updated_at||''}};
+ const fcWork=r=>r.col==='sg16_ledger'&&r.doc.fc===true&&['spray','skip','dripuse','dripskip'].includes(r.doc.t);
+ async function fetchAll(){
+  for(let t=0;;t++){
+   const m=await mark(),rows=[];
+   for(let from=0;;from+=1000){const r=await sb.from('store_doc').select('col,id,doc,updated_at').in('col',COLS).order('col').order('id').range(from,from+999);if(r.error)throw err(r.error);rows.push(...r.data);if(r.data.length<1000)break}
+   const z=await mark();if(z.n!==m.n||z.at!==m.at||rows.length!==m.n){if(t>=3)throw Error('资料正在更新，请等一下再试。');continue}
+   if(!rows.length)throw Error('正式账读回来是空的，先不显示。');
+   for(const r of rows){if(r.col==='sg16_suppliers')for(const k of ['bank','email','address','reg'])delete r.doc[k];if('photo' in r.doc)delete r.doc.photo}
+   const s=await sb.rpc('farmcore_status');FC.enabled=!s.error&&s.data?.enabled===true;FC.seq=s.error?0:Number(s.data?.seq)||0;
+   FC.full=rows;FC.at=m.at;
+   /* FarmCore 自己记的喷药、滴灌，交给 V22 画面当「可更正的回报」；其余照原账 */
+   const live=rows.filter(r=>!fcWork(r)),at=new Date(Date.now()+288e5).toISOString().slice(0,16).replace('T',' ')+' MYT',rowCounts={};live.forEach(r=>rowCounts[r.col]=(rowCounts[r.col]||0)+1);
+   const ids=FC.meta.originalLedgerIds||[];ids.length=0;rows.forEach(r=>{if(r.col==='sg16_ledger')ids.push(r.id)});
+   FC.rows.length=0;for(const r of live)FC.rows.push(r);Object.assign(FC.meta,{catalogAsOf:at,ledgerCheckedAt:at,ledgerAsOf:m.at,rowCounts,originalLedgerIds:ids});
+   return}
+ }
+ const work=(...t)=>FC.full.filter(r=>fcWork(r)&&!r.doc.void&&t.includes(r.doc.t)).map(r=>({...r.doc,id:r.id}));
+ const pname=pid=>FC.full.find(r=>r.col==='sg16_products'&&r.id===pid)?.doc.name||pid;
+ const nextMix=m=>'ABC'[('ABC'.indexOf(m)+1)%3],nextDay=d=>new Date(Date.parse(d)+864e5).toISOString().slice(0,10);
+ FC.sprayState=()=>{const reviews={};for(const x of work('spray','skip')){const k=x.farm+'|'+x.date;reviews[k]={key:k,farm:x.farm,date:x.date,actualDate:x.actualDate||null,period:x.period,tanks:x.tanks||0,items:(x.items||[]).map(i=>({pid:i.pid,name:pname(i.pid),unit:i.unit,qty:Number(i.qty)})),action:x.t==='skip'?(x.makeup?'makeup':x.keep?'keep':'delay'):null,reason:x.t==='skip'?x.reason:null,cardId:null,estimateSnapshot:x.plan||undefined,version:x.version||1,recordedAt:x.at,actor:x.by,correctionReason:x.correctionReason||null}}
+  return {revision:FC.seq,plans:{},mix:{},cards:FC.cards,reviews,recipes:[],versions:[],tanks:[],events:[]}};
+ FC.sprayStore={getItem:()=>JSON.stringify(FC.sprayState()),setItem(){throw Error('不能存在本机')}};
+ const dripEvents=()=>work('dripuse','dripskip').sort((a,b)=>String(a.at).localeCompare(String(b.at))).map((x,i)=>({id:x.id,revision:i+1,action:x.t==='dripuse'?'actual':'skip',farm:x.farm,date:x.date,slot:x.slot,pid:x.pid,qty:Number(x.qty)||0,unit:x.unit,planned:x.planned,mode:x.mode||'',reason:x.reason||'',effectiveAt:x.effectiveAt||null,recordedAt:x.at}));
+ const dripState=()=>{const e=dripEvents();return JSON.stringify({revision:e.length,events:e})};
+ FC.dripStore={getItem:()=>dripState(),setItem(){throw Error('不能存在本机')}};
+ const newOp=()=>'I'+Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
+ const RO='只读版，没有保存。请在现有系统记录。';
+ FC.rpc=async(name,q)=>{if(name==='cropcare_tx_v9'&&!FC.enabled&&q.p_action!=='status')throw Error(RO);const r=await sb.rpc(name,q);if(r.error)throw err(r.error);if(name==='cropcare_tx_v9'&&r.data?.state==='saved'){await fetchAll();FC.remake?.()}return r.data};
+ /* 一笔只有一个编号：断线就用同一编号问资料库，存了没有 */
+ FC.save=async(kind,payload)=>{
+  if(!FC.enabled)throw Error(RO);const op=newOp(),args={p_op:op,p_kind:kind,p_payload:payload},digest=await hex(new TextEncoder().encode(canon({kind,args})));
+  let r;for(let t=0;t<3;t++){r=await sb.rpc('cropcare_tx_v9',{p_action:'submit',p_kind:kind,p_op:op,p_digest:digest,p_args:args});if(!r.error||r.error.code==='P0001'||/^[45]\d\d$/.test(String(r.status))&&r.error.code)break;await new Promise(f=>setTimeout(f,1200))}
+  if(r.error){if(r.error.code)throw err(r.error);throw Error('网络断了，不确定有没有保存。请刷新看记录，不要马上再按一次。')}
+  if(r.data?.state!=='saved')throw Error('没有保存');
+  const v=await sb.rpc('cropcare_tx_verify_v9',{p_kind:kind,p_op:op,p_digest:digest});await fetchAll();FC.remake?.();
+  if(v.error||v.data?.verified!==true)throw Error('已送出，但读回对不上。请刷新核对，不要重复记。');
+  return op};
+ const curWork=(f,d)=>FC.full.filter(r=>r.col==='sg16_ledger'&&!r.doc.void&&r.doc.farm===f&&r.doc.date===d&&['spray','skip'].includes(r.doc.t)).map(r=>r.id)[0]||null;
+ FC.sprayChange=async(q,make)=>{
+  if(!FC.enabled&&!['card','recall'].includes(q.kind))throw Error(RO);
+  if(['tanks','copy','editRecipe','version'].includes(q.kind))throw Error('配方、桶数和换版，照旧在原来的 SprayGo「配方」页改。');
+  if(q.kind==='planCard'||q.kind==='plan'&&q.decision&&q.decision.mode!=='NORMAL')throw Error('SPECIAL／RESCUE 方案还没批准，不能存。要加药请用一般加药。');
+  /* 先用 V22 原规则在内存里走一遍，通过才送资料库 */
+  let raw=JSON.stringify(FC.sprayState());const s=make({getItem:()=>raw,setItem:(k,v)=>{raw=v}}).change(q),k=q.farm+'|'+q.date;
+  /* 药单要拿掉的药不在今天这一桶里＝这张特效药单是给别的桶的。先挡住，要老板看过才出 */
+  if(q.kind==='card'){const p=s.cards[k].at(-1).plan,rc=FC.full.find(r=>r.col==='sg16_recipe'&&r.id===p.ver)?.doc.mixes?.[p.mix]||p.active||[],ids=new Set(rc.map(i=>i.pid)),bad=(p.omit||[]).map(o=>typeof o==='string'?o:o.pid).filter(x=>!ids.has(x));
+   if(bad.length&&!window.confirm('⚠ '+q.farm+' 这天是 Mix '+p.mix+'，但药单要拿掉的 '+bad.map(pname).join('、')+' 不在 Mix '+p.mix+' 里。\n\n这张特效药单多半是给别的桶的（漏喷后错位）。请先核对 Mix 和加药。\n\n已经核对过，仍然要出卡？'))throw Error('没有出卡。请先「换 Mix」或改「加病害药」。')}
+  if(['card','recall'].includes(q.kind)){FC.cards=s.cards;return s}
+  const base={farm:q.farm,date:q.date,expect:curWork(q.farm,q.date)};
+  if(q.kind==='review'){const r=s.reviews[k],p=r.estimateSnapshot||{};await FC.save('spray_day',{...base,action:'review',why:r.correctionReason||null,ver:p.ver||null,mix:p.mix||null,nextMix:p.mix?nextMix(p.mix):null,extras:p.extras||[],plan:p,review:{period:r.period,actualDate:r.actualDate,tanks:r.tanks,items:r.items.map(({pid,unit,qty})=>({pid,unit,qty})),action:r.action,reason:r.reason}})}
+  else if(q.kind==='withdrawReview')await FC.save('spray_day',{...base,action:'withdraw',why:q.reason});
+  else if(q.kind==='plan')await FC.save('spray_day',{...base,action:'plan',extras:s.plans[k].extras,omit:s.plans[k].omit,tanks:s.plans[k].tanks??null});
+  else if(q.kind==='mix')await FC.save('spray_day',{...base,action:'mix',mix:q.mix||null});
+  else throw Error('这个动作还没接上');
+  delete FC.cards[k];return null};
+ FC.dripChange=async(q,make)=>{
+  if(!FC.enabled)throw Error(RO);let raw=dripState();const x=make({getItem:()=>raw,setItem:(k,v)=>{raw=v}}).change(q),e=x.events.at(-1);
+  const cur=work('dripuse','dripskip').find(r=>r.farm===e.farm&&r.date===e.date&&r.slot===e.slot&&r.pid===e.pid);
+  await FC.save('drip_day',{action:e.action,farm:e.farm,date:e.date,slot:e.slot,pid:e.pid,qty:e.qty,unit:e.unit,planned:e.planned,mode:e.mode,reason:e.reason,effectiveAt:e.effectiveAt,expect:cur?.id||null})};
+ FC.photo=async(name,q)=>{const B=sb.storage.from('storego-receipts');
+  if(name==='fc_open_photo'){if(!FC.full.some(r=>r.col==='sg16_po'&&(r.doc.photos||[]).includes(q.path)))throw Error('找不到照片');const r=await B.createSignedUrl(q.path,300);if(r.error)throw err(r.error);window.open(r.data.signedUrl,'_blank');return}
+  if(!FC.enabled)throw Error(RO);if(!(q.blob instanceof Blob)||q.blob.type!=='image/jpeg'||q.blob.size>8e6)throw Error('照片格式不正确');
+  const path='po/'+q.po+'/'+Date.now()+'.jpg',r=await B.upload(path,q.blob,{contentType:'image/jpeg'});if(r.error)throw err(r.error);
+  await FC.save('po_photo',{date:new Date(Date.now()+288e5).toISOString().slice(0,10),po:q.po,path})};
+ /* 采购、调货：用线上 v4 的算法，库存换成 FarmCore 的账 */
+ const ebuf=await (await fetch('../cropcare_engine.js',{cache:'no-cache'})).arrayBuffer();if(await hex(ebuf)!==ENGINE_SHA)stop('计算档版本不一样，先不打开。');
+ let eng=new TextDecoder().decode(ebuf);const cut="const {st}=stockAt(S,t,{last:'recorded'})";if(eng.split(cut).length!==3||eng.split('const P=pool(S)').length!==2)stop('计算档对不上，先不打开。');
+ eng=eng.split(cut).join('const st=S.__st').replace('const P=pool(S)','const P=S.__pool');const V4=new Function('module',eng+';return module.exports')({exports:{}});
+ FC.buyPlan=(reference)=>{const S={products:[],recipe:[],farmplan:[],cfg:[],ledger:[],po:[],suppliers:[]};for(const r of FC.full){const c=r.col.slice(5);if(S[c])S[c].push({...r.doc,id:r.id})}
+  /* 当天写了桶数的加药，照那个桶数算 */
+  for(const x of S.ledger)if(x.t==='plan'&&x.extras)x.extras=x.extras.map(e=>{const t=Number(S.cfg.find(c=>c.id==='main')?.tanks?.[x.farm]);return e.tanks&&t?{...e,dose:e.dose*e.tanks/t}:e});
+  S.__st={};S.__pool={};for(const f of V4.FARMS){S.__st[f]={};for(const [pid,v] of Object.entries(reference.ref[f])){const n=pid==='ab-set'?v.estimatedEquivalent:v.balance;if(Number.isFinite(n))S.__st[f][pid]=n}}
+  for(const [pid,v] of Object.entries(reference.ref.WAREHOUSE))if(v.balance>0)S.__pool[pid]=v.balance;
+  const pr=V4.project(S,60),b=V4.buyPlan(S);return {plan:{...b,ready:true,actionable:FC.enabled,reason:FC.enabled?'':'只读版'},project:pr}};
+ await fetchAll();
+ /* 画面档和教学卡在网站上是加密的；钥匙在资料库，老板登入后才拿得到 */
+ const kr=await sb.rpc('farmcore_key');if(kr.error||!/^[0-9a-f]{64}$/.test(kr.data||''))stop('拿不到 FarmCore 的钥匙，请重新登入。');
+ const ck=await crypto.subtle.importKey('raw',Uint8Array.from(kr.data.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
+ const open=async n=>{const r=await fetch(n,{cache:'no-cache'});if(!r.ok)throw Error('读不到 '+n);const b=await r.arrayBuffer();return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:new TextEncoder().encode(n)},ck,b.slice(12))};
+ FC.cardsHtml=async()=>new TextDecoder().decode(await open('cards.bin'));
+ const buf=await open('v22.bin');if(await hex(buf)!==V22_SHA)stop('FarmCore 画面档跟锁定版本不一样，先不打开。');
+ let html=new TextDecoder().decode(buf);
+ const swap=(a,b,n=1)=>{const p=html.split(a);if(p.length-1!==n)stop('接线位置对不上（'+a.slice(0,30)+'｜'+(p.length-1)+'），先不打开。');html=p.join(b)};
+ const soft=(a,b)=>{html=html.split(a).join(b)};
+ // 资料
+ swap("const realStore=JSON.parse($('storego-real').textContent);const rawStoreBroker=createReviewBroker(realStore.rows,day);","const realStore={rows:window.__FC.rows,meta:window.__FC.meta};let rawStoreBroker=createReviewBroker(realStore.rows,day);");
+ swap("const agriBroker=createReviewBroker(JSON.parse($('agri-old').textContent).rows,day);","let agriBroker=createReviewBroker(realStore.rows,day);");
+ swap('const legacyHistory37=[]','const legacyHistory37='+JSON.stringify(await(async()=>{const r=await sb.from('spray_doc').select('id,doc').in('col',['sprays']).order('id').range(0,999);if(r.error)throw err(r.error);return r.data})()).replace(/</g,'\\u003c'));
+ swap("createTrial({storage:v35Storage,day,","createTrial({storage:window.__FC.dripStore,day,");
+ swap("const scoped=v35Storage?{getItem:k=>v35Storage.getItem(k+'-V39-real-20261226'),setItem:(k,v)=>v35Storage.setItem(k+'-V39-real-20261226',v)}:null;","const scoped=window.__FC.sprayStore;");
+ swap("spray35=TrialSprayV35.create(realStore.rows,day,linkedLegacy,scoped)}","window.__FC.makeSpray=st=>TrialSprayV35.create(realStore.rows,day,linkedLegacy,st);window.__FC.makeDrip=st=>FCDripRules.createTrial({storage:st,day,baseRows:()=>rawStoreBroker.rows(),makeData:FCRealStock25.makeData});window.__FC.remake=()=>{rawStoreBroker=createReviewBroker(realStore.rows,day);agriBroker=createReviewBroker(realStore.rows,day);spray35=window.__FC.makeSpray(scoped)};spray35=window.__FC.makeSpray(scoped)}");
+ swap("const el=document.createElement('script');el.src='./farmbook-cards.js';","const el={};window.__FC.cardsHtml().then(t=>{sources.FarmBookCards=t;resolve()},reject);");swap("el.onerror=()=>reject(Error('图卡载入失败'));document.head.appendChild(el);","");
+ // 保存
+ swap("data=await navigator.locks.request('farmcore-spray-v37-journal',{mode:'exclusive'},()=>spray35.change(q));","data=await navigator.locks.request('farmcore-save',{mode:'exclusive'},()=>window.__FC.sprayChange(q,window.__FC.makeSpray))||spray35.get();");
+ swap("const data=await navigator.locks.request('farmcore-drip-local-journal',{mode:'exclusive'},()=>dripTrial.change(q));result={data:{revision:data.revision},error:null};","await navigator.locks.request('farmcore-save',{mode:'exclusive'},()=>window.__FC.dripChange(q,window.__FC.makeDrip));result={data:{revision:dripTrial.read().revision},error:null};");
+ swap("let result={data:null,error:{message:'不支持的匿名请求'}};\n try{\n if(msg.type.startsWith('photo-')){",
+  "let result={data:null,error:{message:'不支持的匿名请求'}};\n try{\n const fcName=msg.arg?.name||'';\n if(msg.type==='rpc'&&['cropcare_tx_v9','cropcare_tx_verify_v9'].includes(fcName)){try{result={data:await window.__FC.rpc(fcName,msg.arg.q),error:null}}catch(x){status(x.message);result={data:null,error:{message:x.message}}}}\n else if(msg.type==='rpc'&&['fc_po_photo','fc_open_photo'].includes(fcName)){try{await window.__FC.photo(fcName,msg.arg.q);result={data:true,error:null}}catch(x){result={data:null,error:{message:x.message}}}}\n else if((msg.type==='rpc'&&['fc_ferti_plan_change','fc_ferti_actual_test_confirm','fc_trial_spray_review_v34','cropcare_ferti_day_v1'].includes(fcName))||/^photo-(?!read)/.test(msg.type)){status('这一项还没接正式库，没有保存。');result={data:null,error:{message:'这一项还没接正式库，没有保存。'}}}\n else if(msg.type.startsWith('photo-')){");
+ swap("FCForecast25.forecast(rows,state,day,FCV35Legacy,TrialSprayV35,realStore.meta,reference)},error:null}","FCForecast25.forecast(rows,state,day,FCV35Legacy,TrialSprayV35,realStore.meta,reference),buy:window.__FC.buyPlan(reference)},error:null}");
+ // 计算：备注没写桶数＝全部桶；账面余额含已回报的喷药、滴灌；AB 用工头「开了 1 set」实数
+ swap('legacyNotes=true','legacyNotes=false',2);
+ swap('baseBalance:old.balance','baseBalance:v.balance');swap("sprayReviews34:target==='StoreGo'?trialSums:undefined","sprayReviews34:target==='StoreGo'?[]:undefined");
+ swap("const elapsed=Math.max(0,Math.round((Date.parse(day)-Date.parse(c.date))/86400000)-1);\n const raw=stock+flow-elapsed/rate;","const abOpen=L.filter(x=>x.t==='ab'&&x.farm===f&&(x.date>c.date||x.date===c.date&&String(x.at||'')>String(c.at||''))),abUntil=abOpen.length?abOpen[0].date:day;\n const elapsed=Math.max(0,Math.round((Date.parse(abUntil)-Date.parse(c.date))/86400000)-1);\n const raw=stock+flow-elapsed/rate-abOpen.reduce((n,x)=>n+(Number(x.qty)||0),0);");
+ // StoreGo 采购
+ {const a=html.indexOf('>',html.indexOf('id="sources"'))+1,z=html.indexOf('</'+'script>',a),pages=JSON.parse(html.slice(a,z)),i=pages.StoreGo.indexOf('/* StoreGo v21 UI');if(i<0)stop('StoreGo 接线位置对不上，先不打开。');
+  let ui=pages.StoreGo.slice(i);const sw=(x,y)=>{if(!ui.includes(x))stop('StoreGo 接线位置对不上（'+x.slice(0,24)+'），先不打开。');ui=ui.split(x).join(y)};
+  sw('!ccPhysical(S)||!buyPlan(S).ready','!buyPlan(S).ready');sw('buyPlan(S)','FCBUY()');sw('project(S,60)','FCPR()');sw('SGFORECAST=q.data.forecast;','SGFORECAST=q.data.forecast;window.__fcBuy=q.data.buy;');
+  sw('let SGREF=window.__FC_REVIEW_CONFIG?.storeRef||null','const mvKey=m=>[m.pid,m.from,m.to,m.forPid||m.pid].join("|");const FCCP=x=>JSON.parse(JSON.stringify(x)),FCBUY=()=>window.__fcBuy?FCCP(window.__fcBuy.plan):{ready:false,actionable:false,moves:[],buys:[],covered:[],poolAlloc:[],short:{}},FCPR=()=>window.__fcBuy?FCCP(window.__fcBuy.project):{};let SGREF=window.__FC_REVIEW_CONFIG?.storeRef||null');
+  let pre=pages.StoreGo.slice(0,i);const sp=(x,y)=>{if(pre.split(x).length!==2)stop('StoreGo 接线位置对不上（'+x.slice(0,24)+'），先不打开。');pre=pre.replace(x,()=>y)};
+  /* 顶替药、分装货（Amino、JWA 等）、AB 肥都能下单、收货、分货、调货；数量由资料库再核一次 */
+  sp("!['pid','packs','alloc'].includes(k))||!p||p.sub||p.home||!['ml','g'].includes(p.unit)||!(p.unit==='ml'?['ml','L','l']:['g','kg','KG']).includes(p.packUnit)||!base(p)","!['pid','packs','alloc','for'].includes(k))||!p||!base(p)");
+  sp("return {pid,packs:n,alloc};});","return {pid,packs:n,alloc,...(it.for?{for:it.for}:{})};});");
+  sp("||p.home||p.sub||!['ml','g','set'].includes(p.unit)","||!['ml','g','set'].includes(p.unit)");
+  sp("product.sub||product.home||product.track","product.track");
+  sp("if(!measured&&src?.kind==='po'&&q.qty!==q.packs*primaryBase(p))fail('订单和园区包装不一致');","");
+  sw('（选填，本切片暂不上传）','（选填）');sw("photoSelected:!!$('#rphoto')?.files?.length","photoSelected:false");
+  sw("async function recvSave(id){try{","async function recvSave(id){const fcFile=$('#rphoto')?.files?.[0];try{");
+  sw("ccSaveNotice(r);if(['saved','cancelled','refreshed'].includes(r.state)){","ccSaveNotice(r);if(r.state==='saved'&&!r.recovered&&fcFile){try{const blob=await shrink(fcFile),u=await sb.rpc('fc_po_photo',{po:id,blob});if(u.error)throw Error(u.error.message);await load()}catch(x){alert('货已经收好，但照片没存进去：'+(x.message||x))}}if(['saved','cancelled','refreshed'].includes(r.state)){");
+  sw("const {data,error}=await sb.storage.from(BUCKET).createSignedUrl(path,300);if(error){toast('⚠ 打不开：'+error.message);break}window.open(data.signedUrl,'_blank');break}","const {error}=await sb.rpc('fc_open_photo',{path});if(error)toast('⚠ 打不开：'+error.message);break}");
+  pages.StoreGo=pre+ui;html=html.slice(0,a)+JSON.stringify(pages).replace(/</g,'\\u003c')+html.slice(z)}
+ // 帐号、网络、入口
+ swap("display_name:'演示 Owner'","display_name:"+JSON.stringify(me.display_name||'Owner'));
+ swap("connect-src 'none'; frame-src 'self'","connect-src 'self' "+SB_URL+"; frame-src 'self'");
+ swap("StoreGo:[['CountGo','CountGo 测试盘点']],",'');swap("location.href='./inventory-review.html'","status('旧对账明细不放上网。')");swap('</head>',"<style>#review-links,#inventory-review,main section[aria-label^=\"人员运营\"]{display:none!important}</style></head>");
+ swap('<title>FarmCore · Owner Test Platform</title>','<title>FarmCore</title>');
+ swap('<b>OWNER TEST PLATFORM</b> · 独立验收（非正式系统）',FC.enabled?'<b>FarmCore</b> · 正式系统 · 管理层':'<b>只读版</b> · 正式账 '+FC.meta.catalogAsOf+' · 不能保存，记录照旧在现有系统填');
+ // 字眼照实写
+ for(const [a,b] of [["AZURA DELTA · v22 isolated", "AZURA DELTA"], ["AZURA DELTA · V39 · 独立验收", "AZURA DELTA"], ["AZURA DELTA · 独立验收", "AZURA DELTA"], ["Owner（测试）", "管理层"], ["Owner · 独立测试", "管理层"], ["26/12 真实快照 · 与 SprayGo V39、DripGo 共用本机预计库存；非实盘，不写正式库。", "正式账 · 账面库存，还没全部点算。"], ["V39 · 冻结正式历史与独立试记，非实际喷药指令。试记保存在本浏览器，与 StoreGo 试算共用；不连正式库。", "正式账 · 喷了没一回报，StoreGo 库存马上跟着变。"], ["滴灌配方及实际核对 · 与 StoreGo 共用预计库存，不写正式库。", "滴灌配方及实际核对 · 与 StoreGo 同一本账。"], ["实测与 AB 管理同一入口。测试，不写正式库。", "实测还没接正式库，先看排程。"], ["真实业务资料 · 独立试操作", "账面库存"], ["26/12 真实资料 · 账面库存按点算及后续流水，预计库存按已记录收发及消耗试算（非实盘）。", "由最近一次点算，加收货、分货、调货，减实际用量得出。没点算过的货是账面数，不是实物数。"], ["26/12 真实资料快照", "正式账"], ["账面试算 · 预计首缺（非实盘）", "照现在排程，最早哪天不够"], ["25/12 账面快照及试记推算，未计算未确认入库或未来调货；不是实盘，也不是采购或作业指令。", "由账面库存推算，还没算在途和未来调货。"], ["此测试保存只记录本次会话，原始账面及正式库存不", "保存后账面跟着实数走，旧记录不"], [" 试点记录已保存（", " 点算已保存（"], ["（测试模式没有照片）", "（没有照片）"], ["已保存 · 独立测试记录", "已保存"], [" · 已试记", " · 已回报"], ["))+' · 试记'", "))+' · 已回报'"], ["已保存测试原卡", "已出卡"], ["测试资料：历史库存是账面推算，不是实物库存；测试卡不得用于实际喷药。", "库存是账面数，实物以点算为准。"], ["原测试工作卡", "原喷药卡"], ["本机测试纪录", "喷药纪录"], ["尚未试记", "还没有记录"], ["原工作卡 · 测试版本", "原喷药卡"], ["无测试原卡", "没有原卡"], ["本机更正与排程审计", "更正与排程记录"], ["测试原卡 · ", "喷药卡 · "], ["查看测试卡图片", "查看喷药卡图片"], ["撤回测试记录原因", "撤回原因"], ["仅保存测试原卡，不是实际喷药指令？", "出这张喷药卡？"], ["测试 · NOT FOR FIELD USE · စမ်းသပ်ရန်သာ", "AZURA DELTA · FARMCORE"], ["仅供 Owner 验收，不得作为现场指令 · TEST ONLY", "照卡喷药，喷完回报"], ["filename='TEST_'", "filename='SPRAY_'"], ["测试卡图片 · 不得执行", "喷药卡图片"], ["存测试图（PNG）", "存图片（PNG）"], ["已请求保存测试 PNG（未发送 WhatsApp）", "已存图片（没有自动发 WhatsApp）"], ["测试图未生成", "图片没有生成"], ["id:'TEST-'+f", "id:'CARD-'+f"], ["只调整该园该日的测试药单；存计划不扣实际库存。", "只改这个园这一天的药单；存了不扣库存，回报喷了才扣。"], ["一键加进测试药单", "一键加进药单"], ["已加进测试药单", "已加进药单"], ["仅将 V22 历史组合放入测试草稿，不是实际喷药批准。继续？", "把这个历史组合放进今天的药单？"], ["Owner · 本机测试", "管理层"], ["'本机测试':'正式历史快照'", "'FarmCore':'旧记录'"], ["已保存试记 · StoreGo 已同步", "已保存，库存已更新"], ["TEST · 仅验收预览 · 不可作为现场工作指令", "AZURA DELTA · FARMCORE"], ["TEST_${farmSel}", "DRIP_${farmSel}"], ["按实际回报确认，库存同步 StoreGo 试算。", "照实际回报，库存马上更新。"], ["只能撤回本机试记", "只能撤回今天的回报"], ["撤回试记 · ", "撤回 · "], ["试记已修改，请刷新", "资料已改变，请刷新"], ["测试排程 · 不是正式任务发布", "照标准算出的排程"], ["测试预览 · 非正式工作指令。", "照标准算出。"], ["仅本机测试，不覆盖正式资料。", ""]])soft(a,b);
+ setInterval(async()=>{if(document.hidden||FC.busy)return;FC.busy=true;try{const z=await mark();if(z.at!==FC.at||z.n!==FC.full.length){await fetchAll();FC.remake?.()}}catch(_){}finally{FC.busy=false}},60000);
+ document.open();document.write(html);document.close();
+}catch(x){say(x.message||String(x))}
+})();
+</script></body></html>
