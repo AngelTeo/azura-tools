@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CountGo v1</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>CountGo v6</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC','Noto Sans Myanmar','Myanmar Text','Padauk',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,7 +54,7 @@ h1{font-size:23px;margin:2px 0 4px;letter-spacing:-.5px}
 dialog{border:0;border-radius:14px;padding:0;max-width:92vw}dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog img{display:block;max-width:92vw;max-height:80vh}
 </style></head><body>
-<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v5 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
+<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v6 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="root"><div id="view"></div></div>
 <div class="bar hide" id="bar"><div class="in">
   <div class="grow" style="flex:1"><div class="prog"><i id="pg" style="width:0"></i></div><div class="tiny" id="pgt">0 / 0</div></div>
@@ -62,13 +62,15 @@ dialog img{display:block;max-width:92vw;max-height:80vh}
 <dialog id="big"><img id="bigimg" alt=""><div style="padding:10px;text-align:center"><button class="btn sm" onclick="document.getElementById('big').close()">关闭</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="cropcare_engine.js?v=3"></script>
-<script>/* CountGo v1 UI. Needs cropcare_engine.js loaded first. */
+<script>/* CountGo v6 UI. Needs cropcare_engine.js loaded first. */
+const APP_VERSION=6;
 (function(){
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const FARMS=['AD1','AD2','AD3'];
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan'];
 let sb=null,ME=null,S={products:[]},FARM=localStorage.getItem('cg_farm')||'AD1',D={},REF={},SHOT={},SYS={};
+const SHOTS={};let SPRAYED={};  /* v6：照片按园分开放；SPRAYED＝今天这园喷了没有 */
 let MODE='login',DEV=null,OK_FARMS=FARMS.slice();   /* MODE: login＝老板/EX 登入　pin＝工头 PIN */
 const DKEY='runcit_device_key';  /* 跟 Kedai Runcit 共用同一台手机的识别码，一个 PIN 两边通用 */
 function deviceKey(){let k=null;try{k=localStorage.getItem(DKEY)}catch(e){}
@@ -77,6 +79,8 @@ function deviceKey(){let k=null;try{k=localStorage.getItem(DKEY)}catch(e){}
   return k}
 async function rpc(fn,obj){const {data,error}=await sb.rpc(fn,{p:obj});if(error)throw error;return data}
 
+/* v6：Z 一定要放在 BOXES 前面。v5 放在后面，整页打不开 */
+const Z=(my,zh)=>`${my}<span class="zh">${zh}</span>`,Zt=(my,zh)=>my+' / '+zh;
 /* 分箱（Teo 26/12 定）*/
 const BOXES=[
  {k:'A',  nm:Z('A ပုံး သေတ္တာ','A 桶箱'), c:'#c0392b', ids:['pyriproxyfen-10ec','cyper-h2o','karate-28ec','hi-lambda','cofenrin-10ec','yifenthrin-10ec','mancozeb','amino','mkp']},
@@ -88,22 +92,24 @@ const BOXES=[
  {k:'+', nm:Z('ကပ်စေတဲ့ဆေး','展着剂'),  c:'#3b3a36', ids:['stick-z','jwa','silicone-surfactant','bm-penetrant']},
  {k:'🌿',nm:Z('မြက်သတ်ဆေး','除草剂'),  c:'#5a7a2d', ids:['ammo-supre','summizin-50wp']},
 ];
-const Z=(my,zh)=>`${my}<span class="zh">${zh}</span>`,Zt=(my,zh)=>my+' / '+zh;
 document.head.insertAdjacentHTML('beforeend','<style>.zh{display:block;font-size:11.5px;color:#6b7280;font-weight:600;line-height:1.3;margin-top:1px}.lb .zh,.sys .zh{font-size:10.5px}h1 .zh{font-size:14px;color:#4b5563}.box b .zh{font-size:11px}.mid i{display:block;margin-top:1px}.sys{display:block;width:fit-content;max-width:100%}.nf{flex-direction:column;align-items:flex-start;line-height:1.25;text-align:left}.nf .zh{margin-top:0}.diff .tiny{display:block;margin-top:3px}.it .diff{margin-top:6px}</style>');
 const $=s=>document.querySelector(s),h=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const today=()=>new Date(Date.now()+288e5).toISOString().slice(0,10);
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function gate(m){$('#root').innerHTML=`<div class="gate"><h2>CountGo</h2><p class="muted">${h(m)}</p><a class="btn" href="../index.html">← 回主页登入</a></div>`}
 /* 包装换算成基本单位 */
-function packBase(p){const ps=Number(p.packSize);if(!(ps>0))return null;const u=(p.unit||'').toLowerCase(),pu=(p.packUnit||'').toLowerCase();
+const subHere=p=>!!(p&&p.home&&p.sub&&Number(p.sub.size)>0&&FARM!==p.home);  /* v6：Amino 在 AD1／AD3 是小桶，照小桶算 */
+const wordOf=p=>subHere(p)?(p.sub.word||'小桶'):(p.packWord||(p.unit==='g'?'包':'瓶'));  /* 用字跟 StoreGo 一样：粉装叫包 */
+function packBase(p0){const p=subHere(p0)?{unit:p0.unit,packSize:p0.sub.size,packUnit:p0.sub.unit}:p0;const ps=Number(p.packSize);if(!(ps>0))return null;const u=(p.unit||'').toLowerCase(),pu=(p.packUnit||'').toLowerCase();
   if(u===pu)return ps; if(u==='ml'&&pu==='l')return ps*1000; if(u==='g'&&pu==='kg')return ps*1000; if(u==='set'&&pu==='set')return ps; return null}
-function packLabel(p){return p.packSize?`${p.packSize} ${p.packUnit||p.unit}／${p.packWord||'瓶'}`:'包装待确认'}
+function packLabel(p){if(subHere(p))return `${p.sub.size} ${p.sub.unit}／${wordOf(p)}`;return p.packSize?`${p.packSize} ${p.packUnit||p.unit}／${wordOf(p)}`:'包装待确认'}
 function sysOf(pid){const q=(SYS[FARM]||{})[pid];return q==null?null:q}
 function sysText(p){const q=sysOf(p.id);if(q==null)return null;const pb=packBase(p);
+  if(q<=0)return '0';
   if(pb==null)return `${Math.round(q*100)/100} ${p.unit||''}`;
-  const packs=q/pb,whole=Math.floor(packs+1e-9),pct=Math.round((packs-whole)*100);
+  const packs=Math.round(q/pb*100)/100,whole=Math.floor(packs+1e-9),pct=Math.round((packs-whole)*100);
   if(whole===0&&pct===0)return '0';
-  return `${whole} ${p.packWord||'瓶'}${pct?` ＋ ${pct}%`:''}`}
+  return `${whole} ${wordOf(p)}${pct?` ＋ ${pct}%`:''}`}
 const dkey=()=>`cg_draft_${FARM}_${today()}`;
 function saveD(){try{localStorage.setItem(dkey(),JSON.stringify(D))}catch(e){}}
 function loadD(){try{D=JSON.parse(localStorage.getItem(dkey())||'{}')}catch(e){D={}}}
@@ -132,7 +138,7 @@ function rowHTML(p){
   const src=shot?shot.url:(ref||`storego_img/${p.id}.jpg`);
   const st=sysText(p);
   return `<div class="it ${done?'done':''}" data-pid="${h(p.id)}">
-    <div class="ph ${shot?'shot':''}" data-act="cam" data-pid="${h(p.id)}">${src?`<img src="${h(src)}" alt="">`:'<em>📷</em>'}<span class="cam">📷</span></div>
+    <div class="ph ${shot?'shot':''}" data-act="cam" data-pid="${h(p.id)}">${src?`<img src="${h(src)}" alt="" onerror="this.outerHTML='<em>📷</em>'">`:'<em>📷</em>'}<span class="cam">📷</span></div>
     <div class="mid"><b>${p.nickname?`<span style="background:#dcfce7;color:#166534;border-radius:20px;padding:1px 8px;margin-right:5px;font-size:12px">${h(p.nickname)}</span>`:''}${h(p.name)}</b><i>${h(packLabel(p))}</i>
       <div class="sys">စနစ်မှာ ရှိရမယ် <b>${st==null?'—':h(st)}</b>${st&&st!=='0'?' <span class="tiny">· သွားရှာပါ</span>':''}<span class="zh">系统说应该有${st&&st!=='0'?' · 去找出来':''}</span></div>
       <div class="inp">
@@ -155,6 +161,7 @@ function diffHTML(p){const d=D[p.id];if(!d||(d.packs==null&&d.pct==null))return 
   return `<span class="bad">${gap<0?'လိုနေတယ်':'ပိုနေတယ်'} ${h(txt)}<span class="zh">${gap<0?'少了':'多了'}</span></span> <span class="tiny">· နောက်တစ်ခါ ရှာပါ။ တကယ် မရှိရင် ရေတွက်ရတဲ့အတိုင်း ပို့ပါ<span class="zh">再找一次，真的没有就照点到的送出</span></span>`}
 
 function render(){
+  if(!$('#view'))$('#root').innerHTML='<div id="view"></div>';  /* v6：输入 PIN 后画面被换掉，要先补回来，不然进不去 */
   const gs=items();
   let n=0,tot=0;gs.forEach(g=>g.list.forEach(p=>{tot++;const d=D[p.id]||{};if(d.packs!=null||d.pct!=null)n++}));
   $('#view').innerHTML=`<h1>ပစ္စည်း ရေတွက် · ${h(today())}<span class="zh">点货</span></h1>
@@ -237,7 +244,7 @@ function refreshCounts(pid){
     else if(!need&&w)w.remove()}}}
 
 document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]');if(!a)return;const act=a.dataset.act,pid=a.dataset.pid;
-  if(act==='farm'){FARM=a.dataset.f;localStorage.setItem('cg_farm',FARM);loadD();render();return}
+  if(act==='farm'){SHOTS[FARM]=SHOT;FARM=a.dataset.f;SHOT=SHOTS[FARM]||{};localStorage.setItem('cg_farm',FARM);loadD();render();return}
   if(act==='ablog'){await abLog();return}
   if(act==='abundo'){await abUndo();return}
   if(act==='nf'){D[pid]={packs:0,pct:0,nf:1};saveD();render();toast(Zt('ခြံမှာ မရှိဘူး မှတ်ပြီ','记了园里没有'));return}
@@ -251,24 +258,29 @@ $('#sub').addEventListener('click',async()=>{
   const miss=Object.entries(D).filter(([pid,d])=>d.pct>0&&!SHOT[pid]);
   if(miss.length&&!confirm(`${miss.length} မျိုး % ရေးထားပြီး ဓာတ်ပုံ မရိုက်ရသေးဘူး။ ပို့မလား?\n有 ${miss.length} 样写了巴仙但没拍照，还是要送出吗？`))return;
   const btn=$('#sub');btn.disabled=true;btn.textContent='ပို့နေသည်…';
-  const date=today(),at=new Date().toISOString(),rows=[],photos=[];let up=0,fail=0;
+  const date=today(),at=new Date().toISOString(),rows=[];let up=0,fail=0;
+  /* v6：傍晚 7 点前点、今天又还没记喷药 → 标「喷前点算」，今晚喷的才会照扣（跟 StoreGo 点算同一个意思） */
+  const pre=!SPRAYED[FARM]&&new Date(Date.now()+288e5).getUTCHours()<19;
   for(const [pid,d] of Object.entries(D)){
     const p=S.products.find(x=>x.id===pid);if(!p)continue;
     const pb=packBase(p);const packs=Number(d.packs||0)+Number(d.pct||0)/100;
     const rec={t:'count',at,by:`${ME.name}（CountGo）`,id:`Lc_${date.replace(/-/g,'')}_${pid}_${FARM}`,pid,date,farm:FARM,packs:Math.round(packs*1000)/1000,
-      note:`CountGo：未开封 ${d.packs||0} ${p.packWord||'瓶'}${d.pct!=null?`＋开封的剩 ${d.pct}%`:''}${d.nf?'｜工头回报：园里找不到':''}`};
+      note:`CountGo：未开封 ${d.packs||0} ${wordOf(p)}${d.pct!=null?`＋开封的剩 ${d.pct}%`:''}${d.nf?'｜工头回报：园里找不到':''}`};
     const sq=sysOf(pid);if(sq!=null)rec.sys=Math.round(sq*100)/100;
     if(pb!=null)rec.qty=Math.round(packs*pb*100)/100;
+    if(pre)rec.pre=true;
     if(SHOT[pid]){
-      if(MODE==='pin'){photos.push({pid,farm:FARM,b64:await toB64(SHOT[pid].blob)});rec.photo=`db:${date}/${FARM}/${pid}`;up++}
-      else{const path=`count/${date}/${FARM}/${pid}.jpg`;
-        try{const {error}=await sb.storage.from(BUCKET).upload(path,SHOT[pid].blob,{contentType:'image/jpeg',upsert:true});if(error)throw error;rec.photo=path;up++;
+      if(MODE==='pin'){ /* v6：照片一张一张先送，坏一张不会拖累点货数字 */
+        try{let b=SHOT[pid].blob;if(b.size>500000)b=await shrink(b,900);
+          await rpc('count_save',{device_key:DEV,rows:[],photos:[{pid,farm:FARM,b64:await toB64(b)}]});rec.photo=`db:${date}/${FARM}/${pid}`;up++}catch(x){fail++}}
+      else{const path=`count/${date}/${FARM}/${pid}_${Date.now()}.jpg`;  /* v6：同一天重拍也存得进去（这个相片库不给覆盖旧照片） */
+        try{const {error}=await sb.storage.from(BUCKET).upload(path,SHOT[pid].blob,{contentType:'image/jpeg',upsert:false});if(error)throw error;rec.photo=path;up++;
           if(!REF[pid]){try{await sb.storage.from(BUCKET).upload(`prod/${pid}.jpg`,SHOT[pid].blob,{contentType:'image/jpeg',upsert:false})}catch(x){}}
         }catch(x){fail++}}}
     rows.push({col:PRE+'ledger',id:rec.id,doc:rec});
   }
   try{
-    if(MODE==='pin'){await rpc('count_save',{device_key:DEV,rows,photos})}
+    if(MODE==='pin'){await rpc('count_save',{device_key:DEV,rows,photos:[]})}
     else{const {error}=await sb.from(T).upsert(rows,{onConflict:'col,id'});if(error)throw error}
     localStorage.removeItem(dkey());D={};SHOT={};
     $('#view').innerHTML=`<div class="card green"><h1>✅ ပို့ပြီးပါပြီ<span class="zh">送出了</span></h1><p><b>${FARM}</b>　${date}<br>${rows.length} မျိုး စနစ်ထဲ ရောက်ပြီ / 样已记进系统${up?`，${up} 张照片已上传`:''}${fail?`<br><span style="color:var(--red)">⚠ ${fail} 张照片上传失败，药的数字有记到</span>`:''}</p>
@@ -306,9 +318,8 @@ function waitScreen(code){
 
 async function loadData(){
   if(MODE==='pin'){
-    const data=await rpc('count_data',{device_key:DEV});
-    COLS.forEach(c=>S[c]=[]);
-    for(const r of (data||[]))if(r.col.startsWith(PRE))S[r.col.slice(PRE.length)].push({...r.doc,id:r.id});
+    const r=await rpc('count_data',{device_key:DEV})||{};  /* v6：只收货品名、包装、系统数量；配方、价钱、供应商不再送到手机 */
+    COLS.forEach(c=>S[c]=[]);S.products=r.products||[];S.ledger=r.ab||[];SYS=r.sys||{};SPRAYED=r.sprayed||{};
   }else{
     const data=await selAll(COLS.map(c=>PRE+c));
     COLS.forEach(c=>S[c]=[]);
@@ -346,7 +357,7 @@ async function boot(){
 
   try{await loadData()}catch(x){gate('读不到资料：'+(x.message||x));return}
   if(!S.products.length){gate('药品清单是空的。');return}
-  try{SYS=(typeof stockAt==='function')?(stockAt(S,today(),{last:'recorded'}).st||{}):{}}catch(x){SYS={};console.warn('算不到系统库存',x)}
+  if(MODE==='login')try{FARMS.forEach(f=>SPRAYED[f]=S.ledger.some(x=>x.t==='spray'&&!x.void&&x.farm===f&&x.date===today()));SYS=(typeof stockAt==='function')?(stockAt(S,today(),{last:'recorded'}).st||{}):{}}catch(x){SYS={};console.warn('算不到系统库存',x)}
   loadD();render();
   if(MODE==='login'){await loadRefs(S.products.map(p=>p.id));render()}
 }
