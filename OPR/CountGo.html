@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CountGo v6</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>CountGo v7</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC','Noto Sans Myanmar','Myanmar Text','Padauk',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,7 +54,7 @@ h1{font-size:23px;margin:2px 0 4px;letter-spacing:-.5px}
 dialog{border:0;border-radius:14px;padding:0;max-width:92vw}dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog img{display:block;max-width:92vw;max-height:80vh}
 </style></head><body>
-<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v6 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
+<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v7 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="root"><div id="view"></div></div>
 <div class="bar hide" id="bar"><div class="in">
   <div class="grow" style="flex:1"><div class="prog"><i id="pg" style="width:0"></i></div><div class="tiny" id="pgt">0 / 0</div></div>
@@ -62,8 +62,8 @@ dialog img{display:block;max-width:92vw;max-height:80vh}
 <dialog id="big"><img id="bigimg" alt=""><div style="padding:10px;text-align:center"><button class="btn sm" onclick="document.getElementById('big').close()">关闭</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="cropcare_engine.js?v=3"></script>
-<script>/* CountGo v6 UI. Needs cropcare_engine.js loaded first. */
-const APP_VERSION=6;
+<script>/* CountGo v7 UI. Needs cropcare_engine.js loaded first. */
+const APP_VERSION=7;
 (function(){
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
@@ -97,6 +97,10 @@ const $=s=>document.querySelector(s),h=s=>String(s==null?'':s).replace(/[&<>"]/g
 const today=()=>new Date(Date.now()+288e5).toISOString().slice(0,10);
 function toast(m){const d=document.createElement('div');d.className='toast';d.textContent=m;document.body.appendChild(d);setTimeout(()=>d.remove(),2600)}
 function gate(m){$('#root').innerHTML=`<div class="gate"><h2>CountGo</h2><p class="muted">${h(m)}</p><a class="btn" href="../index.html">← 回主页登入</a></div>`}
+/* v7：工头看得懂的错误（缅文＋中文），不再显示英文 */
+const errText=x=>{const m=String(x&&x.message||x);return /Only today/.test(m)?Zt('ဖုန်းရဲ့ ရက်စွဲ မမှန်ပါ။ ပြင်ပြီး ထပ်ကြိုးစားပါ','手机日期不对，改对了再试'):/Too many phones/.test(m)?Zt('သူဌေးကို ပြောပါ','请找老板'):/PIN to|set your PIN/.test(m)?Zt('သူဌေးကို PIN တောင်းပါ','请老板给你设 PIN'):Zt('လိုင်းမရပါ။ လိုင်းမိတဲ့နေရာ သွားပြီး ထပ်ကြိုးစားပါ','没有讯号，走到有讯号的地方再试')};
+const isGate=x=>/Type your PIN|This phone is not approved/.test(String(x&&x.message||x));
+function retryGate(x){$('#bar').classList.add('hide');$('#root').innerHTML=`<div class="gate"><h2>CountGo</h2><p style="font-weight:800;font-size:17px">${h(errText(x))}</p><button class="btn p" style="margin-top:12px;min-height:54px;font-size:17px" onclick="location.reload()">↻ ပြန်စစ်မယ် 再试一次</button></div>`}
 /* 包装换算成基本单位 */
 const subHere=p=>!!(p&&p.home&&p.sub&&Number(p.sub.size)>0&&FARM!==p.home);  /* v6：Amino 在 AD1／AD3 是小桶，照小桶算 */
 const wordOf=p=>subHere(p)?(p.sub.word||'小桶'):(p.packWord||(p.unit==='g'?'包':'瓶'));  /* 用字跟 StoreGo 一样：粉装叫包 */
@@ -209,8 +213,9 @@ async function abLog(){
   }catch(x){
     const m=String(x.message||x);
     toast(m.includes('Just logged')?'⚠ ခုနက မှတ်ပြီးသား / 刚刚已经记过了':
-          m.includes('Type your PIN')?'⚠ PIN ရိုက်ပါ / 要输 PIN，重新打开':('⚠ '+m));
+          MODE==='pin'?'⚠ '+errText(x):('⚠ '+m));
     if(b)b.disabled=false;
+    if(MODE==='pin'&&isGate(x)){$('#bar').classList.add('hide');boot()}
   }}
 async function abUndo(){
   if(!AB.id)return;
@@ -221,7 +226,7 @@ async function abUndo(){
       if(error)throw error}
     S.ledger=S.ledger.filter(v=>v.id!==AB.id);AB={id:null,hm:null,t:0};
     toast('↩ ပြန်ဖျက်ပြီး 已撤销');render();
-  }catch(x){toast('⚠ '+(String(x.message||x).includes('Too late')?'5 မိနစ် ကျော်သွားပြီ / 超过 5 分钟了，叫老板改':(x.message||x)))}}
+  }catch(x){toast('⚠ '+(String(x.message||x).includes('Too late')?'5 မိနစ် ကျော်သွားပြီ / 超过 5 分钟了，叫老板改':MODE==='pin'?errText(x):(x.message||x)))}}
 
 /* ---- 事件 ---- */
 document.addEventListener('input',e=>{const t=e.target,f=t.dataset.f,pid=t.dataset.pid;if(!f||!pid)return;
@@ -286,7 +291,7 @@ $('#sub').addEventListener('click',async()=>{
     $('#view').innerHTML=`<div class="card green"><h1>✅ ပို့ပြီးပါပြီ<span class="zh">送出了</span></h1><p><b>${FARM}</b>　${date}<br>${rows.length} မျိုး စနစ်ထဲ ရောက်ပြီ / 样已记进系统${up?`，${up} 张照片已上传`:''}${fail?`<br><span style="color:var(--red)">⚠ ${fail} 张照片上传失败，药的数字有记到</span>`:''}</p>
       <p class="tiny">Teo 会对账，对不上的会回来问。</p><button class="btn p full" onclick="location.reload()">နောက်ခြံ ရေတွက်မယ်<span class="zh">再点另一个园</span></button></div>`;
     $('#bar').classList.add('hide');
-  }catch(x){btn.disabled=false;btn.textContent='ပို့မယ် 送出';toast(Zt('⚠ မပို့နိုင်ပါ','送不出')+'：'+(x.message||x))}
+  }catch(x){btn.disabled=false;btn.textContent='ပို့မယ် 送出';if(MODE==='pin'&&isGate(x)){$('#bar').classList.add('hide');boot();return}toast(MODE==='pin'?'⚠ '+errText(x):Zt('⚠ မပို့နိုင်ပါ','送不出')+'：'+(x.message||x))}
 });
 
 /* ---- PIN 画面（工头用） ---- */
@@ -302,9 +307,9 @@ function pinScreen(name,msg){
   const go=async()=>{const v=($('#pin').value||'').trim();if(!/^\d{4}$/.test(v)){pinScreen(name,'4 လုံး ရိုက်ပါ / 要 4 位');return}
     $('#pinok').disabled=true;$('#pinok').textContent='…';
     try{const r=await rpc('shop_unlock',{device_key:DEV,pin:v});
-      if(r&&r.ok){boot();return}
+      if(r&&(r.ok||r.left<=0)){boot();return}
       pinScreen(name,`PIN မှားနေတယ်။ ကျန် ${r&&r.left!=null?r.left:'?'} ကြိမ် / PIN 错了，还剩 ${r&&r.left!=null?r.left:'?'} 次`);
-    }catch(x){pinScreen(name,(x.message||String(x)))}};
+    }catch(x){if(isGate(x)){boot();return}pinScreen(name,errText(x))}};
   $('#pinok').onclick=go;
   $('#pin').addEventListener('keydown',e=>{if(e.key==='Enter')go()});
   $('#pin').focus();
@@ -313,7 +318,7 @@ function waitScreen(code){
   $('#root').innerHTML=`<div class="gate" style="max-width:340px"><h2>CountGo</h2>
     <p class="muted">ဒီဖုန်းကို သူဌေး အတည်ပြုပေးရပါမယ်<br><span style="font-size:12px">这台手机要老板批准</span></p>
     <p style="font-size:40px;font-weight:900;letter-spacing:6px;margin:10px 0">${h(code||'')}</p>
-    <p class="muted" style="font-size:13px">ဒီကုဒ်ကို သူဌေးကို ပြပါ<br>把这 6 位码给老板</p></div>`;
+    <p class="muted" style="font-size:13px">ဒီကုဒ်ကို သူဌေးကို ပြပါ<br>把这 6 位码给老板</p><button class="btn p" style="margin-top:10px;min-height:50px" onclick="location.reload()">↻ ပြန်စစ်မယ် 再检查一次</button></div>`;
 }
 
 async function loadData(){
@@ -328,7 +333,7 @@ async function loadData(){
 }
 
 async function boot(){
-  if(!window.supabase){gate('连不上资料库，请检查网络后重新整理。');return}
+  if(!window.supabase){retryGate('');return}
   sb=window.supabase.createClient(SB_URL,SB_KEY);
   let ss=null;try{ss=(await sb.auth.getSession()).data.session}catch(x){ss=null}
 
@@ -343,7 +348,7 @@ async function boot(){
   }else{ /* ---- 工头：PIN 模式 ---- */
     MODE='pin';DEV=deviceKey();
     let r;try{r=await rpc('count_hello',{device_key:DEV,ua:navigator.userAgent.slice(0,200)})}
-    catch(x){gate('连不上：'+(x.message||x));return}
+    catch(x){retryGate(x);return}
     if(r.status==='PENDING'){waitScreen(r.code);return}
     if(r.status==='REVOKED'){gate('ဒီဖုန်း ပိတ်ထားတယ်။ သူဌေးကို မေးပါ / 这台手机已停用，找老板');return}
     if(r.status==='PIN'){pinScreen(r.name);return}
@@ -355,10 +360,10 @@ async function boot(){
     $('#who').innerHTML=`${h(ME.name)}<br><span class="tiny">${h(OK_FARMS.join(' · '))}</span>`;
   }
 
-  try{await loadData()}catch(x){gate('读不到资料：'+(x.message||x));return}
+  try{await loadData()}catch(x){if(MODE==='pin'){retryGate(x);return}gate('读不到资料：'+(x.message||x));return}
   if(!S.products.length){gate('药品清单是空的。');return}
   if(MODE==='login')try{FARMS.forEach(f=>SPRAYED[f]=S.ledger.some(x=>x.t==='spray'&&!x.void&&x.farm===f&&x.date===today()));SYS=(typeof stockAt==='function')?(stockAt(S,today(),{last:'recorded'}).st||{}):{}}catch(x){SYS={};console.warn('算不到系统库存',x)}
-  loadD();render();
+  $('#sub').textContent='ပို့မယ် 送出';loadD();render();
   if(MODE==='login'){await loadRefs(S.products.map(p=>p.id));render()}
 }
 boot();

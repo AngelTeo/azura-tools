@@ -270,7 +270,7 @@ body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;-
 <div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
 <script>
 'use strict';
-const APP_VERSION = 226;
+const APP_VERSION = 227;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const QS = new URLSearchParams(location.search);
@@ -307,7 +307,9 @@ const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null
 async function rpc(name, p){
   if(!sb) throw new Error('No connection');
   const {data, error} = await sb.rpc(name, {p: p || {}});
-  if(error) throw new Error(String(error.message || 'Error').replace(/^.*?ERROR:\s*/, ''));
+  if(error){ const m = String(error.message || 'Error').replace(/^.*?ERROR:\s*/, '');
+    if(/Type your PIN|This phone is not approved/.test(m)) setTimeout(() => window.dispatchEvent(new Event('leader-gate')), 0);   // v227
+    throw new Error(m); }
   return data;
 }
 function busy(on){ document.body.classList.toggle('busy', !!on); }
@@ -757,12 +759,24 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   function header(){ $('#hdr').innerHTML = `<span class="brand">🛍️ Kedai Runcit <small style="font-size:11px;font-weight:500;opacity:.8">v${APP_VERSION}</small></span>${langBar()}`; }
   function setLang(l){ LANG = l; lsSet(LK(), l); document.documentElement.lang = l; render(); }
 
-  async function load(target=FARM){const next=await call('shop_hello',{device_key:deviceKey(),ua:navigator.userAgent.slice(0,200),farm:target||undefined});if(!next||!['ACTIVE','PENDING','REVOKED','PIN'].includes(next.status)||next.status==='ACTIVE'&&(!next.farm||!Array.isArray(next.workers)||!Array.isArray(next.items)||!Array.isArray(next.lines)))throw Error('Invalid farm data');D=next;ROUNDS=next.food_rounds||ROUNDS;packLoad(next.items);if(D.status==='ACTIVE'){FARM=D.farm;lsSet(FK(),FARM);if(BOSS_WA===null){BOSS_WA='';rpc('shop_boss_wa',MGR?{}:{device_key:deviceKey()}).then(v=>{BOSS_WA=/^\d{10,15}$/.test(String(v||''))?String(v):'';}).catch(()=>{BOSS_WA='';});}}}
+  async function load(target=FARM){const next=await call('shop_hello',{device_key:deviceKey(),ua:navigator.userAgent.slice(0,200),farm:target||undefined});if(!next||!['ACTIVE','PENDING','REVOKED','PIN'].includes(next.status)||next.status==='ACTIVE'&&(!next.farm||!Array.isArray(next.workers)||!Array.isArray(next.items)||!Array.isArray(next.lines)))throw Error('Invalid farm data');D=next;LDAY=klToday();LAT=Date.now();ROUNDS=next.food_rounds||ROUNDS;packLoad(next.items);if(D.status==='ACTIVE'){FARM=D.farm;lsSet(FK(),FARM);if(BOSS_WA===null){BOSS_WA='';rpc('shop_boss_wa',MGR?{}:{device_key:deviceKey()}).then(v=>{BOSS_WA=/^\d{10,15}$/.test(String(v||''))?String(v):'';}).catch(()=>{BOSS_WA='';});}}}
   async function start(){
     document.documentElement.lang = LANG;
-    try { await load(); } catch(e){ header(); return gate(/Too many/.test(e.message) ? 'Please try again later.' : 'This page is not available.'); }
+    try { await load(); } catch(e){ header(); return noLine(/Too many/.test(e.message)); }
     render();
   }
+  /* v227: no signal on first open -> say so in their language, with a button to try again */
+  function noLine(full){ $('#app').innerHTML = `<div class="gate"><h2>${full ? '📱' : '📶'} ${esc(full ? specLabel('Please ask the boss','请找老板','သူဌေးကို ပြောပါ') : specLabel('No signal','没有讯号','လိုင်းမရပါ'))}</h2><p>${esc(full ? specLabel('Too many phones are waiting','等批准的手机太多了','အတည်ပြုရန် စောင့်နေတဲ့ ဖုန်း များနေတယ်') : specLabel('Go where there is signal, then try again','走到有讯号的地方，再按一次','လိုင်းမိတဲ့နေရာ သွားပြီး ထပ်နှိပ်ပါ'))}</p><button class="btn primary" style="margin-top:16px;min-height:56px;font-size:18px" onclick="location.reload()">↻ ${esc(t('again'))}</button></div>`; }
+  /* v227: a page left open since yesterday (or back from another app) reads the list again; a new day always goes back to PIN */
+  let LDAY='', LAT=0;
+  async function wake(){ if(MGR || !D || document.hidden || LeaderBusy || PhotoBusy || document.body.classList.contains('busy')) return;
+    const newDay = LDAY && LDAY !== klToday();
+    if(!newDay && D.status === 'ACTIVE' && (ui.view !== 'home' || $('#modalOverlay').classList.contains('on') || Date.now() - LAT < 300000)) return;
+    if(!newDay && D.status === 'PIN' && PIN) return;
+    try { await load(); } catch(e){ return; }
+    if(newDay){ closeModal(); SH = null; attDraft = {}; ui = {view:'home'}; } render(); }
+  document.addEventListener('visibilitychange', wake); window.addEventListener('pageshow', e => { if(e.persisted) wake(); });
+  window.addEventListener('leader-gate', async () => { if(MGR || !D) return; try { await load(); } catch(e){ return; } if(D.status !== 'ACTIVE'){ closeModal(); render(); } });
   async function startManager(){
     MGR = true; LANG = lsGet('runcit_mgr_lang', 'zh'); FARM = lsGet('runcit_mgr_farm', 'AD 1'); ui = {view:'home'};
     document.documentElement.lang = LANG; header(); gate('Loading…');
@@ -1125,7 +1139,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
   async function commitFood(){if(LeaderBusy||D?.status!=='ACTIVE'||D.farm!==FARM||ui.round!==activeRound())return;const its={};for(const [id,q] of Object.entries(ui.qty))if(q>0)its[id]=q;if(!ui.foodPending&&Object.entries(its).some(([id,q])=>!validFoodQty(items('FOOD').find(i=>i.id===id),Number(q)))){toast(specLabel('Check quantity and unit','请核对商品数量及单位','အရေအတွက်နှင့် ယူနစ် စစ်ပါ။'));return;}if(!ui.foodPending){ui.foodPending={op_id:uuid(),manager:MGR,farm:FARM,round:ui.round,items:its,baseline:ui.baseline};if(!storeDraft('FOOD_REGULAR',{round:ui.round,qty:ui.qty,baseline:ui.baseline,pending:ui.foodPending})){ui.foodPending=null;return;}}LeaderBusy=true;busy(1);let saved=false;try{const r=await rpc('shop_leader_food_save',{...ui.foodPending,...(!MGR?{device_key:deviceKey()}:{})});if(!r?.ok)throw Error('Unconfirmed save');saved=true;lsSet('runcit_last_food_'+FARM,its);storeDraft('FOOD_REGULAR',null);const bossText=foodText(its,ui.foodPending?.round||ui.round);ui={view:'done',what:'food',savedCount:r.count,bossText};await load();}catch(e){toast(saved?specLabel('Saved — refresh','已保存，请刷新','သိမ်းပြီးပါပြီ။'):specLabel('Not confirmed — retry saved order','未确认，请重试原单','ဒီစာရင်းကို ထပ်ပို့ပါ။'));}finally{LeaderBusy=false;busy(0);render();scrollTo(0,0);}}
 
   /* ---------- roll call ---------- */
-  function startAtt(){ attDraft = {}; const a = D.att || {}; for(const w of D.workers||[]) if(a[w.id] && CODE_ST[a[w.id].code]) attDraft[w.id] = {st: CODE_ST[a[w.id].code], why: a[w.id].why || undefined};
+  async function startAtt(){ if(!MGR && LDAY !== klToday()){ await wake(); if(D.status !== 'ACTIVE' || LDAY !== klToday()) return LDAY !== klToday() ? toast(t('err')) : undefined; } attDraft = {}; const a = D.att || {}; for(const w of D.workers||[]) if(a[w.id] && CODE_ST[a[w.id].code]) attDraft[w.id] = {st: CODE_ST[a[w.id].code], why: a[w.id].why || undefined};
     ui = {view:'att'}; render(); scrollTo(0,0); }
   function attPage(){
     let h = `<div class="hero"><div><h1>👷 ${t('att')}</h1><div class="sub">${esc(FARM)} · ${dm(klToday())}</div></div><button class="btn small" onclick="Leader.home()">${t('back')}</button></div>
@@ -1147,7 +1161,7 @@ en:{title:'My List',sub:'Anything not delivered stays on the list',next:'Next tr
     if(attIssue()) return; busy(1);
     try { await call('shop_att_save', {device_key: deviceKey(), farm: FARM, marks: (D.workers||[]).map(w => ({worker_id: w.id, st: attDraft[w.id].st, why: attDraft[w.id].why}))});
       ATT_MSG=attText(); await load(); ui = {view:'home'}; toast(t('attSaved')); }
-    catch(e){ ATT_MSG=''; toast(t('err') + ' · ' + e.message); }
+    catch(e){ ATT_MSG=''; toast(t('err')); }
     busy(0); render(); scrollTo(0,0); if(ATT_MSG) attAsk();
   }
 
