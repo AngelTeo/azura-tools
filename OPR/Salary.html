@@ -694,7 +694,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 139;
+const APP_VERSION = 140;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -4397,7 +4397,9 @@ const MM_SEG = [['FARM','Farm supplies'],['STOCK','Stock not sold yet'],['PREPAI
 function kedaiMap(m, mk){ return PAYERS.map(([k]) => { const p = (m.people||{})[k] || {}, W = p.wage || {}, seg = p.seg || {}, x = {k, paid:Number(p.paid)||0, repaid:Number(p.repaid)||0, last:p.last||'', due:Number(p.due)||0, ht:Number(p.ht_open)||0, now:Number(W[mk])||0, bad:p.bad||[], n:p.n||0, item:{}};
   x.other = r2(Object.keys(W).filter(z => z !== mk).reduce((a, z) => a + Number(W[z]), 0)); x.refund = -(Number(p.refund)||0);
   MM_SEG.forEach(([s]) => { x[s] = seg[s] ? Number(seg[s].t) : 0; if(seg[s] && seg[s].x) x.item[s] = seg[s].x; });
-  x.sum = r2(x.now + x.other + x.ht + x.refund + MM_SEG.reduce((a, [s]) => a + x[s], 0)); x.ok = Math.abs(r2(x.sum - x.due)) <= 0.004 && !x.bad.length; return x; }); }
+  /* v140 (Teo 30/12/2026): fuel slips claimed through VehicleGo. Only this check table, no wage figure */
+  const fo = Number(p.fuel_open)||0; x.fuel = r2(fo + (seg.FUEL ? Number(seg.FUEL.t) : 0)); x.due = r2(x.due + fo); x.paid = r2(x.paid + fo);
+  x.sum = r2(x.now + x.other + x.ht + x.fuel + x.refund + MM_SEG.reduce((a, [s]) => a + x[s], 0)); x.ok = Math.abs(r2(x.sum - x.due)) <= 0.004 && !x.bad.length; return x; }); }
 function smMoneyCard2(rows, mk, compact){
   // v134 (Owner 2026-12-16)：照 Owner 的设计稿：公司总共要出（薪水 + 老板另外出）= 7 块；⑤ 借款留公司户口（AD），其余转进 Merchantrade（M）
   //   → Merchantrade 分成「转账」和「领现金」→ 现金明细（谁拿多少、为什么）。烟酒照 Kedai 进货谁付钱；已先付工钱的（paid_by）领回来还他。
@@ -4476,7 +4478,7 @@ function smMoneyCard2(rows, mk, compact){
   const cell = v => '<td>' + (Math.abs(v) > 0.004 ? (v < 0 ? '−' + fmtNum2(-v) : fmtNum2(v)) : '–') + '</td>', line = (l, g, cls) => K.some(x => Math.abs(g(x)) > 0.004) || cls ? '<tr' + (cls ? ' class="' + cls + '"' : '') + '><td>' + l + '</td>' + K.map(x => cell(g(x))).join('') + '</tr>' : '', mn = MONTHS[Number(mk.slice(5)) - 1];
   h += '<div class="v4h">Check with Kedai Runcit, all months up to today</div><div class="v4p"><table class="v4det"><tr><th>Who</th>' + PAYERS.map(([k, x]) => '<th>' + lbl(k, x).replace(' (', '<br>(') + '</th>').join('') + '</tr>'
     + line('Paid first', x => x.paid) + line('Paid back', x => -x.repaid) + line('Kedai: still owed', x => x.due, 't')
-    + line(mn + ' wages', x => x.now) + line('Other months\' wages', x => x.other) + line('Huat Tiong, not claimed yet', x => x.ht) + MM_SEG.map(([s, l]) => line(l + K.filter(x => x.item[s]).map(x => ' <small>' + esc(x.item[s]) + '</small>').join(''), x => x[s])).join('') + line('Shop refunds', x => x.refund)
+    + line(mn + ' wages', x => x.now) + line('Other months\' wages', x => x.other) + line('Huat Tiong, not claimed yet', x => x.ht) + line('Fuel (VehicleGo), not paid back yet', x => x.fuel) + MM_SEG.map(([s, l]) => line(l + K.filter(x => x.item[s]).map(x => ' <small>' + esc(x.item[s]) + '</small>').join(''), x => x[s])).join('') + line('Shop refunds', x => x.refund)
     + line('Adds up to', x => x.sum, 't') + '<tr><td></td>' + K.map(x => '<td>' + (x.ok ? '✓ same' : '✗ ' + fmtNum2(r2(x.due - x.sum))) + '</td>').join('') + '</tr></table></div></details>';
   return h;
 }

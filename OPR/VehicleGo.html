@@ -1,0 +1,746 @@
+<!DOCTYPE html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VehicleGo</title><meta name="robots" content="noindex">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Myanmar:wght@400;700;800;900&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<style>:root{--gold:#8b6a32;--ink:#263024;--mut:#728074;--paper:#f6f7f2;--line:#e3e7dd;--green:#1c7457;--warn:#a76712;--red:#b53c31;--white:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI',Arial,'Noto Sans Myanmar','Myanmar Text','Padauk',sans-serif}button,input,select,textarea{font:inherit}button{cursor:pointer}button:disabled{opacity:.35;cursor:not-allowed}input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:10px;background:white;color:var(--ink)}button:focus-visible,input:focus-visible{outline:3px solid #8eb5e8;outline-offset:2px}.top{background:var(--gold);color:#fff;position:sticky;top:0;z-index:20}.topin{max-width:1180px;margin:auto;display:flex;align-items:center;gap:14px;padding:13px 18px;flex-wrap:wrap}.brand{font-size:22px;font-weight:800;letter-spacing:-.5px}.ver{background:#ffffff33;border-radius:30px;padding:3px 9px;font-size:12px}.mode{margin-left:auto;background:#ffffff24;padding:5px;border-radius:13px;display:flex;gap:5px}.mode button{background:transparent;border:0;color:#fff;padding:9px 16px;border-radius:9px;font-weight:650}.mode button.on{background:white;color:var(--gold)}.shell{max-width:1180px;margin:0 auto;padding:22px 18px 100px}.hero{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:17px}.hero h1{font-size:27px;margin:0;letter-spacing:-.6px}.sub{color:var(--mut);font-size:14px}.card{background:white;border:1px solid var(--line);border-radius:17px;padding:19px;margin-bottom:14px;box-shadow:0 2px 9px #1c302008}.btn{min-height:44px;padding:10px 16px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink);font-weight:700}.btn.primary{background:var(--green);color:#fff;border-color:var(--green)}.btn.gold{background:var(--gold);color:#fff;border-color:var(--gold)}.btn.danger{color:var(--red)}.btn.light{background:#f3f5ef}.btn.small{min-height:36px;padding:7px 11px;font-size:13px}.btn.block{width:100%}.btnrow{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.btnrow .grow{flex:1}.mut{color:var(--mut)}.pills{display:flex;gap:8px;overflow:auto;padding:2px 0 11px}.pill{white-space:nowrap;border:1px solid var(--line);border-radius:30px;background:#fff;padding:9px 14px;min-height:40px}.pill.on{background:var(--green);color:#fff;border-color:var(--green)}.statgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px}.stat{background:#fff;border:1px solid var(--line);border-radius:14px;text-align:center;padding:14px}.stat strong{display:block;font-size:27px}.stat span{font-size:12px;color:var(--mut)}.farmgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.farmcard{border:1px solid var(--line);border-radius:16px;padding:19px;background:#fff;text-align:left;min-height:130px;display:flex;flex-direction:column;gap:8px}.farmcard b{font-size:25px}.tag{font-size:12px;font-weight:750;background:#edf1eb;color:#506252;border-radius:30px;padding:5px 10px;display:inline-block}.tag.ok{background:#e7f5ee;color:var(--green)}.tag.warn{background:#fff2dc;color:#945d0c}.tag.bad{background:#ffedea;color:var(--red)}.tag.blue{background:#eaf1ff;color:#35629b}.titleline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:13px}.titleline h2{font-size:22px;margin:0}.itemsgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.food{display:flex;align-items:center;gap:12px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:11px;min-width:0}.food.chosen{background:#f3f9f3;border-color:#87b69a}.ico{width:53px;min-width:53px;height:55px;border-radius:12px;background:#f4f3ec;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:25px;line-height:1.05;position:relative}.hidemark{position:absolute;left:0;right:0;bottom:0;background:rgba(150,40,35,.86);color:#fff;font-size:10px;font-weight:800;text-align:center;line-height:17px;letter-spacing:.3px;pointer-events:none;border-radius:0 0 10px 10px;white-space:nowrap;overflow:hidden}.ico.photo{width:64px;min-width:64px;height:72px;background:#fff;border:1px solid var(--line);overflow:hidden;justify-content:flex-start;padding:0}.ico.photo img{width:64px;height:56px;object-fit:cover;display:block}
+.acc-line .ico,.acc-line .ico.photo{width:56px!important;min-width:56px!important;max-width:56px!important;height:56px!important;flex:none!important;padding:0}
+.acc-line .ico.photo img{width:56px!important;height:56px!important;object-fit:contain!important}
+.acc-line .btn{flex:none;white-space:nowrap}.ico.photo img:only-child{height:72px}.ico.photo small{display:block;width:100%;text-align:center;line-height:16px;background:#f4f3ec}.ico small{font-size:9px;font-weight:800;color:#665b43;letter-spacing:.2px}.foodname{flex:1;min-width:0}.foodname b{display:block;font-size:15px;overflow-wrap:anywhere}.foodname small{color:var(--mut);display:block}.foodname small.loc{color:var(--ink);font-size:14px}.lang{display:flex;gap:4px;background:#ffffff24;padding:4px;border-radius:11px;margin-left:auto}.lang button{background:transparent;border:0;color:#fff;padding:6px 10px;border-radius:8px;font-weight:700;font-size:14px}.lang button.on{background:#fff;color:var(--gold)}.step{display:flex;align-items:center;gap:5px}.step button{height:38px;width:38px;border:1px solid var(--line);border-radius:11px;background:white;font-size:21px}.step button.plus{background:var(--green);border-color:var(--green);color:white}.count{width:39px;min-height:38px;background:none;border:0!important;text-align:center;padding:0;font-weight:750!important;font-size:18px!important}.bottom{position:sticky;bottom:0;background:#fff;box-shadow:0 -5px 20px #15291415;border:1px solid var(--line);border-radius:14px;padding:12px;display:flex;gap:10px;align-items:center;margin-top:15px;z-index:12}.bottom .btn{flex:1}.note{border-radius:12px;background:#f0f5f5;padding:13px;margin:12px 0;color:#365665}.note.warn{background:#fff4e6;color:#8b580c}.note.bad{background:#fff0ee;color:#982f24}.line{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);align-items:center}.line strong{text-align:right}.totrow{background:#edf3eb;font-weight:800}.sectionhead{font-size:14px;color:var(--mut);font-weight:750;text-transform:uppercase;letter-spacing:.5px;margin:20px 0 8px}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:13px;background:#fff}table{border-collapse:collapse;width:100%;font-size:14px}td,th{padding:10px 12px;text-align:left;border-bottom:1px solid var(--line)}th{background:#f0f3eb;color:#4b6553;font-size:12px}td.num,th.num{text-align:right}tr:last-child td{border:0}.nav{display:flex;gap:8px;overflow:auto;margin-bottom:16px}.nav button{border:1px solid var(--line);background:white;min-height:45px;border-radius:11px;padding:10px 14px;white-space:nowrap;font-weight:700}.nav button.on{background:var(--gold);color:#fff;border-color:var(--gold)}.over{position:fixed;inset:0;background:#15231988;display:none;align-items:center;justify-content:center;padding:15px;z-index:50}.over.on{display:flex}.modal{background:white;width:100%;max-width:570px;max-height:91vh;overflow:auto;border-radius:18px;padding:22px}.modal h2{margin:0 0 14px}.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}.field label{font-size:13px;font-weight:700;color:var(--mut)}.field input,.field select,.field textarea{width:100%}.modalfoot{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}.empty{text-align:center;padding:35px 20px;color:var(--mut)}.tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.tools select{max-width:240px}.hidden{display:none!important}.toast{position:fixed;bottom:20px;right:20px;z-index:100;background:#263529;color:white;padding:12px 17px;border-radius:11px;display:none}.toast.on{display:block}.donebox{background:#eaf6ee;text-align:center;padding:24px;border-radius:16px}.donebox .tick{font-size:38px}.checkrow{display:flex;gap:10px;align-items:center}.checkrow input{width:22px;height:22px;min-height:22px}.search{width:100%;margin-bottom:10px}.hint{font-size:12px;color:var(--mut)}.sep{border:0;border-top:1px solid var(--line);margin:14px 0}.farmcard .house{font-size:42px;line-height:1}.howgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}.howcard{border:2px solid #9cc5ad;background:#f1f7f2;border-radius:16px;padding:16px 18px}.howcard.gold{border-color:#e6c98a;background:#fff8ea}.howcard .num{font-size:32px;line-height:1}.howcard b{display:block;font-size:20px;margin:8px 0 4px}.legend{display:flex;gap:8px;flex-wrap:wrap}.legend span{display:inline-flex;align-items:center;gap:7px;border:1px solid var(--line);border-radius:30px;padding:8px 14px;background:#f6f7f2;font-weight:700}.legend i{width:14px;height:14px;border-radius:50%;display:inline-block}
+@media(max-width:700px){.howgrid{grid-template-columns:1fr}.shell{padding:16px 12px 90px}.hero h1{font-size:23px}.itemsgrid{grid-template-columns:1fr}.farmgrid{grid-template-columns:1fr}.farmcard{min-height:88px}.mode{margin-left:0;width:100%}.mode button{flex:1}.topin{gap:7px}.stat strong{font-size:23px}.card{padding:15px}}@media print{.top,.nav,.tools,.bottom,.btn,.noprint,.over{display:none!important}.shell{max-width:none;padding:0}.card{box-shadow:none}.tablewrap{overflow:visible}}
+
+button.howcard,button.farmcard{font:inherit;color:inherit;cursor:pointer}
+/* 首页四格：2×2 等宽同高，图示 → 大标题 → 小标题 */
+.tiles4{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:12px;margin-bottom:16px}
+.tile4{font:inherit;color:var(--ink);cursor:pointer;background:#fff;border:1.5px solid var(--line);border-radius:18px;min-height:190px;padding:16px 10px;display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;box-shadow:0 3px 8px #1627190a;min-width:0}
+.tile4:active{background:#edf7f0}.tile4:focus-visible{outline:3px solid var(--green);outline-offset:2px}
+.nw{white-space:nowrap}
+.t4ico{font-size:40px;line-height:1.2}
+.t4title{font-size:21px;font-weight:800;line-height:1.3;overflow-wrap:anywhere}
+.t4date{font-size:13px;font-weight:750;color:var(--warn);line-height:1.4}
+.t4sub{font-size:13px;color:var(--mut);line-height:1.4;margin-top:auto}
+html:lang(my) .t4title{font-size:19px;line-height:1.6}
+/* 点名卡：没点 = 橙色，点好 = 绿色 */
+.attcard{font:inherit;color:var(--ink);cursor:pointer;width:100%;display:flex;align-items:center;gap:14px;text-align:left;border-radius:18px;padding:16px;margin-bottom:12px;border:2px solid}
+.attcard.todo{background:#fff4e6;border-color:#e9b46a}.attcard.done{background:#eaf6ee;border-color:#87b69a}
+.aico{font-size:38px;line-height:1}.atxt{flex:1;min-width:0}.atxt b{display:block;font-size:19px}.atxt small{display:block;font-size:13px;color:var(--mut)}
+.attcard.todo .atxt small{color:var(--warn);font-weight:700}.attcard.done .atxt small{color:var(--green);font-weight:700}.aarr{font-size:28px;color:var(--mut)}
+.attrow{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}.attrow.empty{border-color:#e9b46a}
+.attrow b{display:block;font-size:16px;margin-bottom:8px}
+.abtns{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.abtns.why{margin-top:6px}
+.ab{font:inherit;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;line-height:1.2;border:1px solid var(--line);border-radius:10px;background:#fff;font-weight:700;cursor:pointer;padding:6px 4px}
+.ab.on.g{background:var(--green);color:#fff;border-color:var(--green)}.ab.on.o{background:#f0a23a;color:#fff;border-color:#f0a23a}.ab.on.r{background:var(--red);color:#fff;border-color:var(--red)}
+.abtns.why .ab{min-height:54px;font-size:14px}
+.abi{font-size:24px;line-height:1}.abtns.why .abi{font-size:20px}
+.ab.on .abi{filter:drop-shadow(0 0 2px #fff)}
+@media(max-width:360px){.t4title{font-size:18px}.t4sub,.t4date{font-size:12px}.tile4{padding:14px 7px}}
+
+button.howcard,button.farmcard{font:inherit;color:inherit;cursor:pointer}
+.attcard.plain{background:#fff;border-color:var(--line)}
+.attcard.plain .atxt small{color:var(--mut);font-weight:600}
+.week{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.wd{background:#fff;border:1px solid var(--line);border-radius:12px;padding:7px 5px;min-height:92px;font-size:11px;display:flex;flex-direction:column;gap:3px}
+.wd b{font-size:12px;color:var(--mut)}.wd span{background:#f3f5ef;border-radius:6px;padding:2px 4px;line-height:1.3}
+.wd.today{border:2px solid var(--green)}.wd.off{opacity:.55}
+.kfilter{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-bottom:6px}.kfilter button{display:flex;align-items:center;gap:10px;text-align:left;border:2px solid var(--line);background:#fff;border-radius:14px;padding:10px 12px;min-height:58px;color:var(--ink)}.kfilter button.on{border-color:var(--gold);background:#fff8ea}.kfilter .kico{font-size:24px}.kfilter .ktx b{display:block;font-size:15px}.kfilter .ktx small{color:var(--mut);font-size:12px}@media(min-width:760px){.kfilter{grid-template-columns:repeat(4,1fr)}}
+.seg{display:flex;gap:4px;flex-wrap:wrap}.seg button{border:1px solid var(--line);background:#fff;border-radius:9px;min-height:36px;padding:4px 10px;font-weight:700}.seg button.on{background:var(--green);color:#fff;border-color:var(--green)}
+.checkrow.line{gap:8px}
+.bottom .btn{min-height:50px}
+@media(max-width:700px){.week{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+.gate{text-align:center;padding:40px 14px}.gate h2{font-size:22px;margin:0 0 14px}.gate p{color:var(--mut);font-size:16px}
+.gate .code{font:900 44px/1.2 ui-monospace,Menlo,monospace;letter-spacing:6px;background:#fff;border:2px dashed var(--gold);border-radius:16px;padding:14px;display:inline-block;color:var(--gold)}
+.pdots{display:flex;justify-content:center;gap:16px;margin:18px 0 6px}.pd{width:20px;height:20px;border-radius:50%;border:2px solid var(--gold)}.pd.on{background:var(--gold)}
+.pinmsg{color:var(--red)!important;min-height:24px;font-weight:700}
+.pkeys{display:grid;grid-template-columns:repeat(3,84px);gap:12px;justify-content:center;margin-top:8px}
+.pk{font:800 28px system-ui;height:72px;border-radius:18px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}.pk:active{background:#edf7f0}
+.farmswitch{display:flex;gap:6px;margin:-4px 0 12px}.farmswitch button{flex:1;min-height:48px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:800 17px system-ui;color:var(--ink)}
+.farmswitch button.on{background:var(--green);border-color:var(--green);color:#fff}
+.lang button{border:0;background:transparent;color:#fff;font-weight:700;padding:5px 9px;border-radius:8px;cursor:pointer}.lang button.on{background:#fff;color:var(--gold)}
+.modetabs{display:flex;gap:6px;max-width:1180px;margin:12px auto 0;padding:0 18px}@media(max-width:700px){.modetabs{padding:0 12px}}.modetabs[hidden],.manager-ux #app [hidden]{display:none!important}
+.modetabs button{flex:1;min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:#fff;font:800 16px system-ui;color:var(--ink);cursor:pointer}
+.modetabs button.on{background:var(--gold);border-color:var(--gold);color:#fff}
+.ico.photo img.fit{object-fit:contain;background:#fff;height:72px}
+.detin{flex-basis:100%;min-height:40px;margin-top:4px;font-size:15px}.food:has(.detin){flex-wrap:wrap}
+.bi{padding:12px;margin-bottom:10px}.bitop{display:flex;gap:12px;align-items:center}
+.biname{flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:2px;background:none;border:0;padding:6px 26px 6px 0;font:inherit;color:inherit;text-align:left;cursor:pointer;position:relative;font-size:18px}
+.biarr{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:28px;color:var(--green)}
+.zb{background:none;border:0;padding:0;cursor:zoom-in;flex:none}.zb.big{display:block;width:100%;margin-bottom:10px}
+.zb.big .ico{width:100%;height:220px;font-size:80px}.zb.big .ico.photo img,.zb.big .ico.photo img.fit{width:100%;height:220px;object-fit:contain}
+table.mx{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}table.mx th{font-size:12px;color:var(--mut,#777);font-weight:600;text-align:left;padding:4px 6px;border-bottom:1px solid #e5e5e5}
+table.mx td{padding:6px;border-bottom:1px solid #f0f0f0;vertical-align:top}table.mx .num{text-align:right;white-space:nowrap}table.mx td:first-child{white-space:nowrap;font-weight:600}
+#zoomOv{position:fixed;inset:0;background:rgba(0,0,0,.88);display:none;align-items:center;justify-content:center;z-index:9999}#zoomOv.on{display:flex}
+#zoomOv img{width:min(92vw,560px);height:auto;max-height:88vh;object-fit:contain;background:#fff;border-radius:8px}#zoomOv span{position:absolute;top:14px;right:18px;color:#fff;font-size:30px}
+.food.pick{width:100%;text-align:left;cursor:pointer;font:inherit;color:inherit}.food.pick .loc{line-height:1.45}
+.plusbig{min-width:44px;height:44px;border-radius:12px;background:var(--green);color:#fff;font:800 22px system-ui;display:flex;align-items:center;justify-content:center}
+.food.pick.chosen .plusbig{background:#fff;color:var(--green);border:1.5px solid var(--green)}
+.shrow{border:1px solid var(--line);border-radius:12px;margin-bottom:8px;background:#fff}.shrow.on{border-color:#87b69a;background:#f3f9f3}
+.shname{width:100%;display:flex;align-items:center;gap:10px;background:none;border:0;padding:12px;font:700 16px system-ui;color:var(--ink);text-align:left}
+.tick{width:26px;height:26px;border-radius:8px;border:2px solid var(--green);display:inline-flex;align-items:center;justify-content:center;color:#fff;font-weight:900;flex:none}
+.shrow.on .tick{background:var(--green)} .shrow .step{flex:none;gap:2px}.shrow .step button{width:34px;min-width:34px;height:40px}.shrow .step .count{width:30px;min-width:30px;padding:0;text-align:center}
+.shdet{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:0 12px 12px 48px}.shdet input{flex:1;min-width:140px;min-height:42px}
+body.busy{cursor:progress}body.busy #app{opacity:.6;pointer-events:none}
+.printonly{display:none}
+@media print{.printonly{display:block}.modetabs,.hero,.pills,.sectionhead,.card:not(#printarea .card),.hint,#hdr{display:none!important}#printarea .hint{display:block!important}body{background:#fff}}
+
+/* Management homepage UX — isolated styles */
+.homehead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.homehead h1{font-size:23px;margin:0}.homehead .sub{font-size:13px}
+.homeentry{display:block;width:100%;text-align:left;font:inherit;color:inherit;border:1px solid var(--line);border-radius:17px;background:#fff;padding:16px;margin-bottom:12px;box-shadow:0 2px 9px #1c302008;cursor:pointer}
+.homeentry:active,.homequick:active{background:#eef5ef}.homelead{display:flex;align-items:center;gap:12px}.homelead .aico{font-size:34px}.homelead .atxt b{font-size:25px;line-height:1.25}.homelead .atxt small{font-size:14px;margin-top:3px}.homestats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}.homestat{background:#f4f6f1;border-radius:10px;padding:8px 3px;text-align:center;display:flex;flex-direction:column;gap:2px}.homestat strong{font-size:25px;line-height:1.2}.homestat small{font-size:12px;font-weight:700;color:var(--mut)}.homestat.pending strong{color:var(--warn)}.homestat.deliver strong{color:var(--green)}.homestat.unavailable strong{color:var(--mut)}.homefoot{display:block;font-size:12px;color:var(--mut);margin-top:8px}.homedates{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px;border-top:1px solid var(--line);padding-top:12px;text-align:center}.homedates strong{display:block;font-size:23px}.homedates small{display:block;color:var(--mut);font-size:13px}.homedates>span+span{border-left:1px solid var(--line)}.homequickgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}.homequick{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-align:center;background:#fff;border:1px solid var(--line);border-radius:15px;padding:12px 6px;font:inherit;color:inherit;min-height:110px}.homequick .aico{font-size:29px}.homequick b{font-size:17px}.homequick small{color:var(--mut);font-size:13px}.homerecord{min-height:64px;margin-bottom:12px}.homefold{padding:12px 14px;font-size:14px;color:var(--mut)}.homefold summary{cursor:pointer;font-weight:650;min-height:32px;line-height:32px}.homefold .week{margin-top:12px}.homefold .line:last-child{border:0}
+/* Compact product detail controls */
+.detail-farm{background:#f0f3eb;border-radius:8px;font-weight:800;padding:7px 9px;margin-top:12px}.detail-matrix td,.detail-matrix th{padding:6px 3px;vertical-align:middle}.detail-matrix td:first-child{white-space:normal;overflow-wrap:anywhere;font-weight:700}.detail-matrix td:nth-last-child(-n+2),.detail-matrix th:nth-last-child(-n+2){text-align:center;white-space:nowrap;width:54px}.detail-tick{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;min-height:34px;border:1.5px solid #a9b3a9;border-radius:7px;background:white;color:var(--green);font-size:20px;font-weight:900;vertical-align:middle;cursor:pointer}.detail-tick.done{background:var(--green);border-color:var(--green);color:white}.detail-price td,.detail-price th{padding:5px 3px;white-space:normal;vertical-align:middle}.detail-price td:first-child{width:28px}.detail-price .btnrow{gap:4px;margin-top:2px}.detail-price .btn.small{min-height:30px;padding:4px 6px;font-size:12px}
+
+/* v36: Leader personal-item catalogue only; management and other flows unchanged. */
+.lp-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 12px}
+.lp-head h1{font-size:21px;margin:0;line-height:1.35}.lp-head .sub{font-size:12px}
+.lp-photo{border:1.5px solid #8eb9a4;background:#eaf5ee;color:#17583f;border-radius:16px;padding:12px;margin-bottom:14px}
+.lp-photo-title{display:flex;align-items:center;gap:9px;font-weight:800;font-size:18px}.lp-photo-title small{display:block;font-size:12px;color:#42745b;font-weight:600}
+.lp-photo-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}.lp-photo-actions button{min-height:48px;color:#17583f;border-color:#b5d2bf;padding:6px}
+.lp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:stretch}
+.lp-tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:5px;padding:9px 4px 12px;min-width:0;min-height:132px;background:#fff;border:1.5px solid #dfe7df;border-radius:13px;text-align:center;color:#263024;overflow:hidden}
+.lp-tile.chosen{border-color:#1c7457;background:#edf7f0}.lp-tile:active{transform:scale(.98);background:#e8f4eb}
+.lp-tile .lp-art{width:100%;height:80px;display:flex;align-items:center;justify-content:center}
+.lp-tile .ico,.lp-tile .ico.photo{width:100%;max-width:88px;height:78px;min-width:0;flex:none;background:#fff;border:0;border-radius:8px;font-size:40px}
+.lp-tile .ico img{width:100%;height:100%;object-fit:contain}.lp-tile svg{width:72px!important;height:72px!important}
+.lp-tile b{font-size:12px;line-height:1.3;overflow-wrap:anywhere;width:100%}.lp-tile .lp-sub{font-size:11px;line-height:1.25;color:#526c5e;overflow-wrap:anywhere}
+.lp-count{position:absolute;top:5px;right:5px;min-width:24px;height:24px;border-radius:12px;display:grid;place-items:center;padding:0 5px;background:#1c7457;color:#fff;font-size:12px;font-weight:800}
+.lp-listrow{display:flex;align-items:center;gap:10px;width:100%;background:#fff;border:1px solid #dfe7df;border-radius:12px;margin:7px 0;padding:10px;text-align:left;color:#263024}.lp-listrow .ico{flex:none;width:54px;height:54px}.lp-listrow .lp-listtext{min-width:0;flex:1;overflow-wrap:anywhere}.lp-listrow .lp-listtext small{display:block;color:#526c5e;line-height:1.4}.lp-listrow .lp-edit{color:#1c7457;font-weight:800}
+.lp-other{margin:14px 0 6px}.lp-other summary{padding:10px 2px;color:#526c5e;font-weight:650}
+.lp-reviewfoot{display:grid;grid-template-columns:1fr 1.5fr;gap:8px;margin-top:12px;position:sticky;bottom:0;background:white;padding:8px 0}
+@media(max-width:360px){.lp-grid{gap:5px}.lp-tile{padding:8px 2px;min-height:119px}.lp-tile .lp-art{height:65px}.lp-tile .ico,.lp-tile .ico.photo{height:65px}.lp-tile b{font-size:11px}}
+
+
+/* v50 · shared management design system, Warehouse reference. Leader mode unaffected. */
+.manager-ux .topin,.manager-ux .shell,.manager-ux .modetabs{min-width:0;max-width:1180px}
+.manager-ux .hero,.manager-ux .homehead{align-items:center;gap:8px;margin-bottom:16px}
+.manager-ux .hero>div,.manager-ux .homehead>div{flex:1;min-width:0}
+.manager-ux .hero h1,.manager-ux .homehead h1{font-size:clamp(19px,5.6vw,25px);line-height:1.25;overflow-wrap:anywhere;letter-spacing:-.35px}
+.manager-ux .hero .sub,.manager-ux .homehead .sub{font-size:13px;line-height:1.45;overflow-wrap:anywhere}
+.manager-ux .hero>.btn,.manager-ux .homehead>.btn{flex:0 0 auto;white-space:nowrap}
+.manager-ux .homequickgrid,.manager-ux .mg-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:8px 0 14px;align-items:stretch}
+.manager-ux .mg-tile,.manager-ux .homequick{min-width:0;width:100%;max-width:100%;min-height:112px;margin:0;padding:13px 8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:15px;box-shadow:0 2px 9px #1c302008;font:inherit;white-space:normal;overflow-wrap:anywhere;word-break:normal}
+.manager-ux .mg-tile>*{min-width:0;max-width:100%}
+.manager-ux .mg-tile .aico,.manager-ux .homequick .aico{font-size:29px;line-height:1.15;flex:none;margin:0 0 2px}
+.manager-ux .mg-tile b,.manager-ux .homequick b{display:block;font-size:clamp(14px,4.35vw,17px);line-height:1.28;font-weight:750;overflow-wrap:anywhere}
+.manager-ux .mg-tile small,.manager-ux .homequick small{display:block;font-size:12px;line-height:1.4;font-weight:500;color:var(--mut);overflow-wrap:anywhere}
+.manager-ux .mg-tile .mg-label{font-size:13px;font-weight:600;color:var(--mut)}
+.manager-ux .mg-tile .mg-stat{font-size:clamp(16px,5vw,21px);font-weight:800;color:var(--green);line-height:1.3;overflow-wrap:anywhere}
+.manager-ux .mg-tile.mg-alert{background:#fff4e6;border:1.5px solid #e9b46a}
+.manager-ux .mg-tile.mg-alert .mg-stat,.manager-ux .mg-tile.mg-alert small{color:var(--warn)}
+.manager-ux .mg-tile:active{background:#eef5ef}
+.manager-ux .mg-tile:not(.mg-grid .mg-tile){margin:8px 0 12px}
+.manager-ux .mg-grid .mg-tile{margin:0}
+.manager-ux .mg-grid .mg-span{grid-column:1/-1}
+.manager-ux .attcard,.manager-ux .homeentry,.manager-ux .card{min-width:0;max-width:100%;border-radius:15px}
+.manager-ux .attcard .atxt,.manager-ux .homeentry .atxt,.manager-ux .foodname,.manager-ux .biname{min-width:0;overflow-wrap:anywhere}
+.manager-ux .attcard .atxt b{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.manager-ux .attcard .aico{font-size:29px;flex-shrink:0}
+.manager-ux .aarr{flex-shrink:0;font-size:23px}
+.manager-ux .card,.manager-ux .modal{overflow-wrap:anywhere}
+.manager-ux .pills{max-width:100%}
+.manager-ux .pills.mg-farmtabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;overflow:visible}
+.manager-ux .mg-farmtabs .pill{padding:8px 3px;min-width:0;font-size:12px;white-space:normal}
+.manager-ux .btn.block{min-height:44px;margin-bottom:8px;white-space:normal}
+.manager-ux .field input,.manager-ux .field select,.manager-ux .field textarea{max-width:100%;min-width:0}
+.manager-ux .sectionhead{margin-top:16px;line-height:1.3}
+@media(max-width:420px){.manager-ux .topin{gap:6px;padding:9px 12px}.manager-ux .brand{font-size:19px;min-width:0}.manager-ux .mode{padding:3px}.manager-ux .mode button{padding:6px 12px}.manager-ux .mg-tile,.manager-ux .homequick{padding:11px 7px;min-height:108px}.manager-ux .homehead h1{font-size:21px}}
+@media print{.manager-ux .mg-grid,.manager-ux .mg-tile{display:none!important}}
+
+/* v51 · Warehouse design system — all management screens, never Leader or exported cards */
+@media screen{
+body.manager-ux{--mg-radius:15px;--mg-control:10px;--mg-gap:10px;--mg-pad:14px;--mg-shadow:0 2px 9px #1c302008;--mg-title:clamp(20px,5.5vw,24px);--mg-soft:#f4f6f1}
+.manager-ux #app{min-width:0;max-width:100%;font-size:14px;line-height:1.5}
+.manager-ux .shell{padding-top:16px}
+.manager-ux #app>.hero,.manager-ux #app>.homehead{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:10px;min-width:0;margin:0 0 16px;padding:0}
+.manager-ux #app>.hero>div,.manager-ux #app>.homehead>div{flex:1;min-width:0}
+.manager-ux #app>.hero h1,.manager-ux #app>.homehead h1{margin:0;font-size:var(--mg-title);line-height:1.3;font-weight:800;letter-spacing:-.25px;overflow-wrap:anywhere}
+.manager-ux #app>.hero .sub,.manager-ux #app>.homehead .sub{margin-top:4px;font-size:12px;line-height:1.5;color:var(--mut)}
+.manager-ux .mg-context{display:block;margin:0 0 4px;color:var(--green);font-size:10px;line-height:1.3;font-weight:800;letter-spacing:.8px}
+.manager-ux #app>.hero>.btn,.manager-ux #app>.homehead>.btn{flex:0 0 auto;max-width:37%;min-height:40px;padding:7px 10px;text-align:center;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) :is(.mg-grid,.homequickgrid){grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:1fr;gap:var(--mg-gap);margin:8px 0 14px}
+.manager-ux :is(#app,#modalBox) :is(.mg-tile,.homequick){border-radius:var(--mg-radius);min-height:112px;padding:12px 8px;gap:5px;box-shadow:var(--mg-shadow)}
+.manager-ux .mg-tile b,.manager-ux .homequick b{font-size:clamp(14px,4vw,17px);font-weight:750;line-height:1.3;max-width:100%;overflow-wrap:anywhere}
+.manager-ux .mg-tile .mg-stat{font-size:clamp(16px,4.8vw,20px);font-variant-numeric:tabular-nums;line-height:1.3}
+.manager-ux .mg-tile .mg-label,.manager-ux .mg-tile small,.manager-ux .homequick small{font-size:12px;line-height:1.45}
+.manager-ux :is(#app,#modalBox) :is(.card,.food,.attcard,.homeentry,.stat,.farmcard,.tablewrap):not(#mc-preview *):not(#printarea *){min-width:0;max-width:100%;border-radius:var(--mg-radius);border-width:1px;box-shadow:var(--mg-shadow)}
+.manager-ux :is(#app,#modalBox) .card:not(#mc-preview *):not(#printarea *){padding:var(--mg-pad)!important;margin-bottom:10px;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .card:not(#mc-preview *):not(#printarea *)>p{margin:8px 0 12px}
+.manager-ux :is(#app,#modalBox) :is(.food,.attcard,.homeentry):not(#mc-preview *):not(#printarea *){padding:12px;gap:10px}
+.manager-ux :is(#app,#modalBox) .food:not(#mc-preview *):not(#printarea *){flex-wrap:wrap}
+.manager-ux :is(#app,#modalBox) .foodname{flex:1 1 100px;min-width:0}
+.manager-ux :is(#app,#modalBox) :is(.foodname,.atxt,.biname)>b{font-size:15px;line-height:1.4;font-weight:750;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) :is(.foodname,.atxt) small{font-size:12px;line-height:1.45}
+.manager-ux :is(#app,#modalBox) .bitop{gap:10px;min-width:0}
+.manager-ux :is(#app,#modalBox) .biname{font-size:15px;line-height:1.4;padding-right:22px}
+.manager-ux :is(#app,#modalBox) .ico:not(.zb.big .ico):not(#mc-preview *){border-radius:10px;flex-shrink:0}
+.manager-ux :is(#app,#modalBox) .ico.photo img:not(.zb.big img):not(#mc-preview *){object-fit:contain;background:#fff}
+.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *):not(#printarea *){gap:8px;min-width:0;padding:10px 0;line-height:1.45;flex-wrap:wrap}
+.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *):not(#printarea *)>span{min-width:0;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *):not(#printarea *)>span:first-child{flex:1 1 120px}
+.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *):not(#printarea *)>span:last-child:not(:first-child){flex:0 1 auto}
+.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *)>b,.manager-ux :is(#app,#modalBox) .line:not(#mc-preview *)>strong{font-variant-numeric:tabular-nums}
+.manager-ux :is(#app,#modalBox) .sectionhead{margin:18px 0 8px;font-size:12px;font-weight:800;letter-spacing:.4px;line-height:1.5}
+.manager-ux :is(#app,#modalBox) .hint:not(#mc-preview *),.manager-ux :is(#app,#modalBox) .mut{font-size:12px;line-height:1.5}
+.manager-ux :is(#app,#modalBox) .tag{font-size:11px;line-height:1.35;border-radius:8px;padding:5px 8px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .note{border-radius:var(--mg-control);padding:12px;margin:10px 0;line-height:1.5;font-size:13px}
+.manager-ux :is(#app,#modalBox) .note.warn{background:#fff4e6;border:1px solid #eed4af;color:#8b580c}
+.manager-ux :is(#app,#modalBox) .note.bad{background:#fff0ee;border:1px solid #f0c9c2}
+.manager-ux :is(#app,#modalBox) div.empty:not(.attrow):not(.card){background:#fff;border:1px dashed var(--line);border-radius:var(--mg-radius);padding:26px 14px;margin:10px 0;line-height:1.6;font-size:13px}
+.manager-ux :is(#app,#modalBox) :is(.btn,.pill,.seg button,.nav button){font-size:13px;line-height:1.35;font-weight:700;min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .btn{min-height:44px;padding:10px 12px;border-radius:var(--mg-control)}
+.manager-ux :is(#app,#modalBox) .btn.small{min-height:38px;padding:7px 9px;font-size:12px}
+.manager-ux :is(#app,#modalBox) .btn.primary,.manager-ux :is(#app,#modalBox) .btn.gold{background:var(--green);color:#fff;border-color:var(--green)}
+.manager-ux :is(#app,#modalBox) .btn.danger{color:var(--red);border-color:#efc9c2}
+.manager-ux :is(#app,#modalBox) .btnrow{gap:8px;flex-wrap:wrap}
+.manager-ux :is(#app,#modalBox) .btnrow .grow{flex:1 1 120px}
+.manager-ux :is(#app,#modalBox) .btn.block{margin-bottom:8px}
+.manager-ux :is(#app,#modalBox) .pills{gap:6px;max-width:100%;padding:2px 0 10px}
+.manager-ux :is(#app,#modalBox) .pill{min-height:40px;padding:8px 11px;border-radius:var(--mg-control);flex-shrink:0}
+.manager-ux :is(#app,#modalBox) .pill.on,.manager-ux :is(#app,#modalBox) .seg button.on,.manager-ux :is(#app,#modalBox) .nav button.on{background:var(--green);border-color:var(--green);color:#fff}
+.manager-ux :is(#app,#modalBox) .seg{gap:6px}
+.manager-ux :is(#app,#modalBox) .seg button{min-height:38px;border-radius:var(--mg-control);padding:7px 10px}
+.manager-ux :is(#app,#modalBox) :is(.kfilter,.farmgrid){grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.manager-ux :is(#app,#modalBox) :is(.kfilter button,.farmcard){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;text-align:center;min-height:100px;min-width:0;padding:12px 8px;background:#fff;color:var(--ink);border:1px solid var(--line);border-radius:var(--mg-radius);box-shadow:var(--mg-shadow)}
+.manager-ux :is(#app,#modalBox) .kfilter button.on{border-color:#87b69a;background:#eaf5ee}
+.manager-ux :is(#app,#modalBox) .kfilter .ktx{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) :is(.kfilter .ktx b,.farmcard b){font-size:15px;line-height:1.35}
+.manager-ux :is(#app,#modalBox) :is(.statgrid,.homestats){gap:8px;min-width:0}
+.manager-ux :is(#app,#modalBox) .stat{padding:12px 7px;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) :is(.stat,.homestat) strong{font-size:clamp(16px,5vw,23px);line-height:1.25;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) :is(.stat span,.homestat small){font-size:11px;line-height:1.4}
+.manager-ux :is(#app,#modalBox) .field{gap:5px;margin:0 0 12px;min-width:0}
+.manager-ux :is(#app,#modalBox) .field label{font-size:12px;font-weight:750;color:var(--mut);line-height:1.45}
+.manager-ux :is(#app,#modalBox) :is(input,select,textarea):not([type=checkbox]):not([type=radio]):not([type=hidden]):not(.count){min-height:44px;border-radius:var(--mg-control);padding:10px;max-width:100%;min-width:0;font-size:15px}
+.manager-ux :is(#app,#modalBox) :is(input[type=checkbox],input[type=radio]){accent-color:var(--green);flex-shrink:0}
+.manager-ux :is(#app,#modalBox) .checkrow{min-width:0;gap:8px;line-height:1.5;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .checkrow input{width:22px;height:22px;min-height:22px}
+.manager-ux :is(#app,#modalBox) .tablewrap{overflow:auto;overscroll-behavior-x:contain}
+.manager-ux :is(#app,#modalBox) table:not(#mc-preview *):not(#printarea *){font-size:13px}
+.manager-ux :is(#app,#modalBox) :is(td,th):not(#printarea *){padding:8px 6px;line-height:1.4}
+.manager-ux :is(#app,#modalBox) table.detail-matrix td:first-child{white-space:normal;overflow-wrap:anywhere}
+.manager-ux :is(#app,#modalBox) .detail-farm{font-size:13px;border-radius:var(--mg-control);padding:8px 10px}
+.manager-ux :is(#app,#modalBox) .detail-tick{border-radius:8px}
+.manager-ux :is(#app,#modalBox) .totrow:not(#mc-preview *){background:var(--mg-soft);border-radius:var(--mg-control)}
+.manager-ux :is(#app,#modalBox) .bottom{gap:8px;border-radius:var(--mg-radius);padding:10px}
+.manager-ux .over{padding:12px}
+.manager-ux #modalBox{max-width:570px;max-height:90vh;max-height:90dvh;border-radius:var(--mg-radius);padding:16px;overflow:auto;overscroll-behavior:contain}
+.manager-ux #modalBox>h2{font-size:20px;line-height:1.35;margin:0 0 14px;font-weight:800;overflow-wrap:anywhere}
+.manager-ux #modalBox .modalfoot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end;border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+.manager-ux #modalBox .modalfoot>.btn{flex:1 1 100px}
+.manager-ux #modalBox .modalfoot>.primary{flex:1.5 1 125px}
+.manager-ux #modalBox img{max-width:100%}
+.manager-ux #app>details.card>summary{font-size:13px;font-weight:750}
+@media(max-width:420px){
+.manager-ux .shell{padding:14px 12px 90px}
+.manager-ux #app>.hero,.manager-ux #app>.homehead{gap:8px}
+.manager-ux :is(#app,#modalBox) :is(.mg-tile,.homequick){min-height:108px;padding:11px 7px}
+.manager-ux :is(#app,#modalBox) .pills.mg-farmtabs .pill{min-height:40px;padding:7px 3px;flex-shrink:1}
+.manager-ux :is(#app,#modalBox) .statgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.manager-ux :is(#app,#modalBox) .homestats{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+}
+
+.rl{padding:14px}.rl-h{font-weight:800;margin:16px 0 8px;font-size:15px}.rl-n,.rl-t{font-size:14px;line-height:1.5;margin-top:10px;color:#4b4a43}.rl-t{background:#fff2dc;color:#7a4a08;border-radius:10px;padding:8px 10px}
+.rl-g{display:grid;gap:8px}.rl-g.n2{grid-template-columns:1fr 1fr}.rl-g.n3{grid-template-columns:repeat(3,minmax(0,1fr))}.rl-b{border-radius:14px;padding:10px 6px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-width:0;flex:1 1 0;border:2px solid transparent}
+.rl-b b{font-size:15px;line-height:1.3}.rl-b small{font-size:12.5px;line-height:1.35;color:#4b4a43}.rl-i{font-size:28px;line-height:1.2;font-weight:800}.rl-b.g{background:#e3f4e8;border-color:#9ccfae}.rl-b.y{background:#fff3d6;border-color:#ecc873}.rl-b.b{background:#e4eefb;border-color:#a3c1ea}.rl-b.r{background:#fde6e4;border-color:#eba9a3}.rl-b.x{background:#f3f3ee;border-color:#dcdcd2}
+.rl-f{display:flex;align-items:stretch;gap:3px;margin:6px 0}.rl-f .rl-b{padding:8px 3px}.rl-f .rl-b b{font-size:14px}.rl-a{align-self:center;color:#8a6a2f;font-size:14px;flex:none}
+.rl-r{margin:0 0 16px}.rl-rh{display:flex;align-items:center;gap:8px;font-size:17px;margin-bottom:6px}.rl-m{background:#1c7455;color:#fff;border-radius:999px;padding:4px 12px}.rl-bar{display:flex;border-radius:10px;overflow:hidden}.rl-bar i{font-style:normal;font-weight:700;font-size:13px;text-align:center;padding:10px 2px;white-space:nowrap}.rl-bar .g{background:#bfe5cb}.rl-bar .y{background:#ffdf94}
+.rl-w{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.rl-w span{background:#f3f3ee;border-radius:10px;padding:8px 0;text-align:center;font-size:20px;line-height:1.5}.rl-w b{display:block;font-size:14px}.rl-w .on{background:#1c7455;color:#fff}.rl-w .cut{background:#ffdf94}.rl-w .off{opacity:.55}
+.rl-tb{width:100%;border-collapse:collapse;font-size:15px}.rl-tb td,.rl-tb th{padding:10px 4px;border-bottom:1px solid #e6e6dc;text-align:center}.rl-tb td:first-child{text-align:left;font-weight:700}
+/* v226 · 工人买电话 */
+.ph-two{display:flex;gap:8px;margin:8px 0}.ph-two label{flex:1;min-width:0;border:1.5px solid var(--line);border-radius:13px;background:#fff;padding:7px 11px}.ph-two label.s{border-color:#87b69a}.ph-two label.l{border-color:#e0ac62}
+.ph-two small{display:block;font-size:12px;font-weight:750;color:var(--mut)}.ph-two input{width:100%;border:0!important;background:none!important;padding:2px 0!important;box-shadow:none!important;min-height:34px;font-size:20px;font-weight:800;color:var(--ink);outline:none}
+.ph-two label:first-child:not(.s) input{font-size:17px}.ph-two label:focus-within{outline:2px solid var(--green)}
+.ph-quick{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 0}.ph-quick button{min-height:66px;border:1.5px solid var(--line);border-radius:13px;background:#fff;font-weight:800;line-height:1.5;color:var(--ink)}.ph-quick button.on{background:var(--green);border-color:var(--green);color:#fff}
+.ph-split{display:flex;gap:3px;border-radius:13px;overflow:hidden;margin:8px 0}.ph-split>div{padding:9px 11px;color:#fff;min-width:0}.ph-split .s{background:#1c7457}.ph-split .l{background:#c27a18}.ph-split small{display:block;font-size:12px;opacity:.95}.ph-split b{font-size:18px;white-space:nowrap}
+.ph-seg{display:flex;gap:8px;flex-wrap:nowrap}.ph-seg button{flex:1;min-height:48px;font-size:15px;line-height:1.3}.ph-seg button small{display:block;font-size:11px;font-weight:600;opacity:.85}.ph-seg button:disabled{opacity:.45}
+.ph-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:7px;margin:9px 0}.ph-grid button,.ph-grid label{min-height:58px;border:1.5px solid var(--line);border-radius:12px;background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2;color:var(--ink);min-width:0}
+.ph-grid b{font-size:19px}.ph-grid small{font-size:11px;color:var(--mut)}.ph-grid .on{background:var(--green);border-color:var(--green);color:#fff}.ph-grid .on small{color:#fff}.ph-grid input{width:88%;border:0;border-bottom:1.5px solid var(--line)!important;background:none!important;text-align:center;font-weight:800;font-size:15px;padding:0!important;min-height:26px!important;height:26px;box-shadow:none!important;outline:none;color:inherit;border-radius:0}
+.ph-cap{font-size:13px;font-weight:750;color:var(--mut);margin:12px 0 6px}
+.ph-big{background:#fff;border:2px solid #c27a18;border-radius:16px;text-align:center;padding:12px;margin:14px 0 8px}.ph-big.ok{border-color:var(--green);color:var(--green);font-weight:800;font-size:17px}.ph-big small{display:block;color:var(--mut);font-weight:700}.ph-big b{display:block;font-size:34px;line-height:1.2;color:#9a5c0c}.ph-big span{font-weight:750}
+.ph-legend{display:flex;gap:14px;font-size:12px;color:var(--mut);margin:10px 0 4px}.ph-legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px}.ph-legend .o,.ph-track .o{background:#9aa79c}.ph-legend .p,.ph-track .p{background:#c27a18}
+.ph-row{display:grid;grid-template-columns:86px 1fr 84px;gap:8px;align-items:center;font-size:14px;margin-top:6px}.ph-row b{text-align:right;white-space:nowrap}.ph-track{display:flex;gap:2px;height:17px;background:#eceee7;border-radius:6px;overflow:hidden}.ph-track i{display:block;height:100%}.ph-sub{font-size:11px;color:var(--mut);text-align:right}
+.ph-card{padding:14px!important;margin:10px 0}.ph-one{font-weight:700;margin:6px 0}
+.ph-steps{display:flex;align-items:flex-start;margin:12px 0 4px}.ph-steps span{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;color:var(--mut);width:62px;flex:none}.ph-steps i{font-style:normal;width:32px;height:32px;border-radius:50%;border:2px solid var(--line);display:flex;align-items:center;justify-content:center;background:#fff}.ph-steps .done i{background:var(--green);border-color:var(--green);color:#fff;font-weight:900}.ph-steps .now{color:var(--ink);font-weight:800}.ph-steps .now i{border-color:#c27a18}.ph-steps em{flex:1;height:2px;background:var(--line);margin-top:16px}
+.ph-tick{margin:10px 0;padding:11px;border:1.5px solid var(--line);border-radius:12px;background:#fff}.ph-tick input{width:23px;height:23px;flex:none}
+
+/* VehicleGo v1 · only what Kedai Runcit does not have: photo box, corner dragging, two inputs side by side, claim paper */
+.vg-ph{display:flex;justify-content:center;align-items:center;overflow:hidden;background:var(--paper);border-radius:12px;min-height:90px;margin-bottom:8px}.vg-ph img{max-width:100%;object-fit:contain;cursor:zoom-in;display:block}
+.vg-crop{position:relative;touch-action:none;user-select:none;width:fit-content;max-width:100%;margin:0 auto}.vg-crop canvas{display:block;max-width:100%;max-height:62vh;border-radius:8px}.vg-crop svg{position:absolute;inset:0;width:100%;height:100%}.vg-crop polygon{fill:#1c745722;stroke:#1c7457;stroke-width:2;vector-effect:non-scaling-stroke}
+.vg-crop i{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;touch-action:none;display:flex;align-items:center;justify-content:center}.vg-crop i:after{content:"";width:22px;height:22px;border-radius:50%;background:#fff;border:4px solid #1c7457;box-shadow:0 1px 5px #0005}.vg-mask{cursor:crosshair}.vg-mask b{position:absolute;background:#191919;pointer-events:none}
+.vg-2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.manager-ux :is(#app,#modalBox) .vg-2 input{width:100%}.vg-auto input{background:#fff7dc!important;border-color:#e9b46a!important}.vg-auto .pill.on{box-shadow:0 0 0 2px #e9b46a}
+.vg-print{display:none}
+@media print{@page{size:A4 landscape;margin:11mm}.manager-ux .shell{padding:0!important;max-width:none!important}#app>*:not(#printarea){display:none!important}.vg-print{display:block!important;color:#263024;font-size:10px}.vg-print h1{font-size:15px;margin:2px 0;color:#1c7457}.vg-print h2{font-size:18px;margin:0}.vg-print .r{text-align:right}.vg-h{display:flex;justify-content:space-between;margin-bottom:8px;line-height:1.5}
+.manager-ux #printarea table{width:100%;border-collapse:collapse;font-size:9.5px}.manager-ux #printarea :is(th,td){padding:2.6px 4px;font-size:9.3px;border-bottom:.6px solid #cfd5c8;text-align:left;line-height:1.3;white-space:nowrap}.manager-ux #printarea :is(th,td).r{text-align:right;font-variant-numeric:tabular-nums}.manager-ux #printarea th{background:#f0f3ec;color:#5c6b5e}.vg-print thead{display:table-header-group}.vg-print tr{break-inside:avoid}.vg-print .tot td{font-weight:800;background:#f0f3ec}.vg-l{font-size:9px;line-height:1.6;margin:7px 0;color:#5c6b5e}.vg-l span{margin-right:10px}
+.vg-3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;align-items:start;margin-top:8px;break-inside:avoid}.vg-sign{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:10px;break-inside:avoid;font-size:9px;color:#5c6b5e}.vg-sign b{display:block;color:#263024;font-size:10.5px}.vg-sign i{display:block;border-bottom:.7px solid #728074;height:15px;margin-bottom:2px}
+.vg-slips{break-before:page;display:grid;grid-template-columns:repeat(3,1fr);gap:12px}.vg-slips figure{margin:0;border:.7px solid #cfd5c8;padding:7px;break-inside:avoid;height:178mm;box-sizing:border-box;text-align:center}.vg-slips figcaption{text-align:left;font-weight:800;font-size:11px;margin-bottom:5px}.vg-slips small{font-weight:500;color:#5c6b5e}.vg-slips img{max-width:100%;max-height:163mm;object-fit:contain}}
+</style></head><body class="mgr manager-ux">
+<header class="top"><div class="topin" id="hdr"><span class="brand">🚗 VehicleGo</span></div></header>
+<nav id="modetabs" class="modetabs" hidden></nav>
+<main class="shell"><div id="app"></div></main>
+<div id="modalOverlay" class="over" onclick="if(event.target===this)closeModal()"><div id="modalBox" class="modal"></div></div><div id="toast" class="toast"></div>
+<script>
+'use strict';
+const QS = new URLSearchParams(location.search);
+const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
+const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
+/* ================= shared ================= */
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uuid = () => (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, c => { const r = Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); }));
+const RM = n => 'RM ' + (Math.round(Number(n)*100)/100).toFixed(2);
+/* v18: real .xlsx download (SheetJS loaded only when needed); listed text columns keep leading zeros */
+async function xlsxLib(){ if(window.XLSX) return window.XLSX;
+  await new Promise((ok, no) => { const sc = document.createElement('script'); sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
+    sc.onload = ok; sc.onerror = () => no(new Error('Excel library did not load — check the internet and try again')); document.head.appendChild(sc); });
+  return window.XLSX; }
+async function downloadXlsx(file, sheet, title, header, rows, textCols, foot){
+  const X = await xlsxLib(), aoa = [[title], [], header, ...rows, ...(foot ? [[], ...foot] : [])], ws = X.utils.aoa_to_sheet(aoa);
+  rows.forEach((r, i) => (textCols || []).forEach(c => { const ref = X.utils.encode_cell({r: i + 3, c}); if(ws[ref]){ ws[ref].t = 's'; ws[ref].v = String(r[c] ?? ''); ws[ref].z = '@'; } }));
+  ws['!cols'] = header.map((h, c) => ({wch: Math.min(40, Math.max(10, String(h).length + 2, ...rows.map(r => String(r[c] ?? '').length + 2)))}));
+  const wb = X.utils.book_new(); X.utils.book_append_sheet(wb, ws, sheet.slice(0, 31)); await saveFile(file, new Blob([X.write(wb, {bookType:'xlsx', type:'array'})], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'})); }
+const pad = n => String(n).padStart(2,'0');
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+function klToday(){ const q = QS.get('today'); if(/^\d{4}-\d{2}-\d{2}$/.test(q||'')) return q; return new Date(Date.now() + 8*3600e3).toISOString().slice(0,10); }
+const addD = (s,n) => { const d = new Date(s+'T00:00:00'); d.setDate(d.getDate()+n); return iso(d); };
+const dm = s => { const d = new Date(String(s).slice(0,10)+'T00:00:00'); return `${d.getDate()}/${d.getMonth()+1}`; };
+function toast(m){ const e = $('#toast'); e.textContent = m; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 2200); }
+function closeModal(){ $('#modalOverlay').classList.remove('on'); }
+function openModal(h){ $('#modalBox').innerHTML = h; $('#modalOverlay').classList.add('on'); }
+function lsGet(k, d){ try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } }
+function lsSet(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+const sb = window.supabase ? window.supabase.createClient(SB_URL, SB_KEY) : null;
+async function rpc(name, p){
+  if(!sb) throw new Error('No connection');
+  const {data, error} = await sb.rpc(name, {p: p || {}});
+  if(error){ const m = String(error.message || 'Error').replace(/^.*?ERROR:\s*/, '');
+    throw new Error(m); }
+  return data;
+}
+function busy(on){ document.body.classList.toggle('busy', !!on); }
+function gate(msg){ $('#app').innerHTML = `<div class="gate"><p>${esc(msg)}</p></div>`; }
+
+function zoomImg(u){ let o = document.getElementById('zoomOv'); if(!o){ o = document.createElement('div'); o.id = 'zoomOv'; o.onclick = () => o.classList.remove('on'); document.body.appendChild(o); }
+  o.innerHTML = `<img src="${esc(u)}" alt=""><span>✕</span>`; o.classList.add('on'); }
+/* ---------- read a slip on the phone itself (nothing is sent out). Figures count only when the slip's own arithmetic agrees ---------- */
+const FIXED_PRICE = {RON95:1.99, DIESEL:2.10};
+function parseSlip(text){
+  const t = String(text||''), up = t.toUpperCase(), out = {};
+  out.brand = /PETRONAS|PRIMAX/.test(up) ? 'Petronas' : /BHP|INFINIT|KWANG|TEGAR/.test(up) ? 'BHPetrol' : /PETRON\b|BLAZE|YS STATION/.test(up) ? 'Petron' : /SHELL|FUELS?AVE|T[E.]?NFU/.test(up) ? 'Shell' : '';
+  const MON = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'], dig = s => String(s).replace(/[OQ]/g,'0').replace(/[IL|]/g,'1');
+  let m = up.replace(/[0Q]CT/g,'OCT').replace(/N[0Q]V/g,'NOV').match(/([\dOI]{1,2})[\s\/.-]*(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[\s\/.-]*(20\d\d)/), d;
+  if(m) d = [m[3], MON.indexOf(m[2])+1, Number(dig(m[1]))];
+  else if((m = up.match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](20\d\d)\b/))) d = [m[3], Number(m[2]), Number(m[1])];
+  if(d && d[1]>=1 && d[1]<=12 && d[2]>=1 && d[2]<=31) out.date = d[0]+'-'+String(d[1]).padStart(2,'0')+'-'+String(d[2]).padStart(2,'0');
+  if((m = up.match(/\b(\d{1,2})[:;.](\d{2})(?:[:;.]\d{2})?\s*([AP])[MH]\b/))) { let h = Number(m[1])%12 + (m[3]==='P'?12:0); if(Number(m[2])<60) out.time = String(h).padStart(2,'0')+':'+m[2]; }
+  else if((m = up.match(/\b([01]?\d|2[0-3]):([0-5]\d):[0-5]\d\b/))) out.time = m[1].padStart(2,'0')+':'+m[2];
+  if((m = up.match(/INVOICE\s*#\s*[:;]?\s*(\d{6,10})/)) || (m = up.match(/^\W*([A-Z0-9]{8,10})\s+RM\s*\d/m)) || (m = up.match(/RECEIPT N[O0]\.?\s*[:;]?\s*([0-9]{5,8})/)) || (m = t.match(/Invoice No\.?\s*[:;]?\s*([0-9A-Za-z]{6,10})\b/))) out.receipt = m[1];
+  /* every number with decimals; litres have 3 decimals, money 2 (or 3 for a price per litre) */
+  const nums = [...t.replace(/(\d)[ ,](?=\d{2,3}\b)/g,'$1.').matchAll(/\d{1,4}\.\d{2,3}/g)].map(x => x[0]), two = [...new Set(nums.filter(x => /\.\d\d$/.test(x)).map(Number))], three = [...new Set(nums.filter(x => /\.\d{3}$/.test(x)).map(Number))];
+  const c2 = x => Math.round(x*100), hits = [];
+  for(const L of three.filter(x => x>=2 && x<=300)) for(const P of [...new Set([...two,...three])].filter(x => x>2.2 && x<9)) for(const G of two){
+    if(Math.abs(c2(L*P)-c2(G))>1) continue;
+    for(const D of two) for(const [fuel,f] of Object.entries(FIXED_PRICE)){
+      if(Math.abs(c2(L*f)-c2(D))>1) continue;
+      const S = (c2(G)-c2(D))/100, seen = two.includes(S);
+      hits.push({litre:L, price:P, gross:G, subsidy:S, paid:D, fuel, score:(seen?2:0)+(/DIESEL/.test(up)===(fuel==='DIESEL')?1:0)});
+    }}
+  hits.sort((a,b) => b.score-a.score);
+  if(hits.length && new Set(hits.filter(h => h.score===hits[0].score).map(h => h.litre+'|'+h.gross+'|'+h.paid)).size===1){ const h = hits[0]; Object.assign(out, {litre:h.litre, price:h.price, gross:h.gross, subsidy:h.subsidy, paid:h.paid, fuel:h.fuel, sure:h.score>=2}); }
+  return out;
+}
+/* two readings of the same slip: a figure counts when the slip's own arithmetic agrees; date and time only when both readings agree.
+   The receipt number is never filled in: letters and digits (5/S, 0/O) are too easy to misread, and the auditor looks for it */
+function mergeRead(a){ const o = {}, both = k => a.length > 1 && a.every(x => x[k] && x[k]===a[0][k]) ? a[0][k] : '';
+  o.brand = [...new Set(a.map(x => x.brand).filter(Boolean))].length===1 ? a.map(x => x.brand).find(Boolean) : ''; o.date = both('date'); o.time = both('time');
+  const h = a.find(x => x.sure) || a.find(x => x.litre), paid = [...new Set(a.filter(x => x.paid).map(x => x.paid))];
+  if(h && paid.length===1){ o.fuel = h.fuel; o.litre = h.litre; o.paid = h.paid; if(h.sure){ o.price = h.price; o.gross = h.gross; o.subsidy = h.subsidy; } }
+  return o; }
+/* ---------- the PDF: A4 landscape, list first, then the slips three to a page. Same code on the phone and in tests ---------- */
+async function makePdf(L, D, pics, textPng){
+  const {PDFDocument, StandardFonts, rgb} = L, doc = await PDFDocument.create(), F = await doc.embedFont(StandardFonts.Helvetica), B = await doc.embedFont(StandardFonts.HelveticaBold), W = 842, H = 595, M = 34, ink = rgb(.149,.188,.141), mut = rgb(.36,.42,.37), lineC = rgb(.8,.83,.77), soft = rgb(.945,.955,.93), green = rgb(.11,.455,.341), amber = rgb(.62,.38,.05);
+  const n2 = x => Number(x).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,','), dMy = s => s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4), clean = s => String(s??'').replace(/[\u2018\u2019]/g,"'").replace(/[\u2013\u2014]/g,'-').replace(/·/g,'\u00b7').replace(/[^\x20-\x7e\u00a0-\u00ff]/g,'?');
+  doc.setTitle(`Fuel claim ${D.no}`); doc.setAuthor(D.company); doc.setCreator('VehicleGo');
+  let pg, y; const fit = (s,f,z,w) => { s = clean(s); if(f.widthOfTextAtSize(s,z)<=w) return s; while(s.length>1&&f.widthOfTextAtSize(s+'..',z)>w) s = s.slice(0,-1); return s+'..'; };
+  const T = (s,x,yy,z=8,f=F,c=ink) => pg.drawText(clean(s),{x,y:yy,size:z,font:f,color:c}), TR = (s,x,yy,z=8,f=F,c=ink) => { s = clean(s); pg.drawText(s,{x:x-f.widthOfTextAtSize(s,z),y:yy,size:z,font:f,color:c}); };
+  const HR = (yy,x1=M,x2=W-M,t=.5,c=lineC) => pg.drawLine({start:{x:x1,y:yy},end:{x:x2,y:yy},thickness:t,color:c});
+  const top = first => { pg = doc.addPage([W,H]); if(first){ T(D.company,M,H-M-12,15,B); T('Fuel claim',M,H-M-30,12,B,green); TR('No. '+D.no,W-M,H-M-10,9.5,B); TR(`Period ${dMy(D.from)} to ${dMy(D.to)}`,W-M,H-M-22,8.5); TR(`Claimant: ${D.claimant}`,W-M,H-M-33,8.5); TR(`Prepared ${D.made}`,W-M,H-M-44,8.5,F,mut); y = H-M-56; } else { T(`${D.company} \u00b7 Fuel claim ${D.no}`,M,H-M-8,8.5,B,mut); y = H-M-20; } };
+  const C = [['No.',20],['Date',50],['Time',30],['Station',120],['Receipt no.',62],['Vehicle / farm',62],['Fuel',38],['Litres',46,1],['RM / L',36,1],['Before subsidy',62,1],['Subsidy',50,1],['Paid RM',54,1],['Paid by',50],['Remark',38]], gap = (W-2*M-C.reduce((n,c) => n+c[1],0))/(C.length-1)-8/(C.length-1); let cx = M; for(const c of C){ c[3] = cx; cx += c[1]+gap+(c[0]==='Paid RM'?8:0); }
+  const cells = (v,yy,z,f,col) => v.forEach((s,i) => { if(s===''||s==null) return; const c = C[i], ff = i===11?B:f, q = fit(s,ff,z,c[1]+2); c[2]?TR(q,c[3]+c[1],yy,z,ff,col||ink):T(q,c[3],yy,z,ff,col||ink); });
+  const headRow = () => { pg.drawRectangle({x:M-4,y:y-13,width:W-2*M+8,height:16,color:soft}); cells(C.map(c => c[0]),y-8.5,7.4,B,mut); y -= 18; };
+  top(true); headRow(); const RH = 13.9;
+  for(const r of D.list){ if(y < M+44){ top(false); headRow(); } const open = /\?/.test(r.payer)||r.use==='To confirm'; cells([r.n,r.date,r.time||'-',r.station,r.receipt,r.use,r.fuel,r.litre.toFixed(3),r.price?n2(r.price):'-',n2(r.gross),n2(r.subsidy),n2(r.paid),r.payer==='?'?'To confirm':r.payer,r.rem].map(String),y-8,8,F); if(open){ /* the open ones stand out */ if(r.use==='To confirm'){ pg.drawRectangle({x:C[5][3]-2,y:y-11,width:C[5][1]+3,height:12.5,color:rgb(1,.95,.85)}); T('To confirm',C[5][3],y-8,8,F,amber); } if(/\?/.test(r.payer)){ pg.drawRectangle({x:C[12][3]-2,y:y-11,width:C[12][1]+3,height:12.5,color:rgb(1,.95,.85)}); T(r.payer==='?'?'To confirm':r.payer,C[12][3],y-8,8,F,amber); } } y -= RH; HR(y+2.1); }
+  if(y < M+40){ top(false); } pg.drawRectangle({x:M-4,y:y-15,width:W-2*M+8,height:17,color:soft}); T(`Total \u00b7 ${D.list.length} slips`,M,y-9.5,9,B); [[7,D.total.litre.toFixed(3)],[9,n2(D.total.gross)],[10,n2(D.total.subsidy)],[11,n2(D.total.paid)]].forEach(([i,s]) => TR(s,C[i][3]+C[i][1],y-9.5,8.6,B)); y -= 28;
+  if(D.legend.length){ let x = M; T('Remarks',x,y,7.6,B,mut); x += 40; for(const [a,b] of D.legend){ const s = `${a}  ${b}`, w = F.widthOfTextAtSize(clean(s),7.6)+4; if(x+w > W-M){ x = M+40; y -= 10.5; } T(a,x,y,7.6,B,amber); T(b,x+9,y,7.6,F,mut); x += w+16; } y -= 16; }
+  /* totals */
+  const tabs = [['Paid by',D.byWho],['Vehicle / farm',D.byUse],['Month',D.byMonth.map(g => ({...g,k:g.k.slice(5)+'/'+g.k.slice(0,4)}))]], rowsN = Math.max(...tabs.map(t => t[1].length)), need = 18+rowsN*13+64; if(y-need < M-6) top(false);
+  const tw = (W-2*M-40)/3, y0 = y; let low = y; tabs.forEach(([t,g],i) => { const x = M+i*(tw+20); let yy = y0; pg.drawRectangle({x:x-4,y:yy-12,width:tw+8,height:15,color:soft}); T(t,x,yy-8,7.6,B,mut); TR('Slips',x+tw*.5,yy-8,7.6,B,mut); TR('Litres',x+tw*.74,yy-8,7.6,B,mut); TR('Paid RM',x+tw,yy-8,7.6,B,mut); yy -= 17; for(const r of g){ const un = /confirm/i.test(r.k); T(r.k,x,yy-6,8.2,un?B:F,un?amber:ink); TR(String(r.n),x+tw*.5,yy-6,8.2); TR(r.litre.toFixed(3),x+tw*.74,yy-6,8.2); TR(n2(r.paid),x+tw,yy-6,8.2,B); yy -= 13; HR(yy+3,x-4,x+tw+4); } low = Math.min(low,yy); });
+  y = Math.min(low-14, y); if(y > M+72) y = Math.max(M+66, Math.min(y, low-24));
+  ['Prepared by','Checked by','Approved by'].forEach((t,i) => { const x = M+i*(tw+20); T(t,x,y,8.6,B); [['Signature',22],['Name',38],['Date',54]].forEach(([l,d]) => { T(l,x,y-d,7.6,F,mut); HR(y-d-2,x+44,x+tw,.6,mut); }); });
+  /* slips, three to a page, numbered like the list */
+  const bw = (W-2*M-32)/3, bh = H-2*M-44;
+  for(let i = 0; i < pics.length; i++){ const k = i%3; if(!k){ pg = doc.addPage([W,H]); T(`${D.company} \u00b7 Fuel claim ${D.no} \u00b7 slips`,M,H-M-3,8.5,B,mut); }
+    const {r,img} = pics[i], x = M+k*(bw+16), ty = H-M-25; pg.drawRectangle({x,y:M,width:bw,height:bh+30,borderColor:lineC,borderWidth:.7}); T(`No. ${r.n}`,x+7,ty-5,11,B,green); TR(`RM ${n2(r.paid)}`,x+bw-7,ty-5,10,B); T(fit(`${r.date}  ${r.station}  ${r.receipt}`,F,7.6,bw-14),x+7,ty-16,7.6,F,mut);
+    const j = await doc.embedJpg(img.bytes), s = Math.min((bw-12)/img.w,(bh-26)/img.h), w = img.w*s, h = img.h*s; pg.drawImage(j,{x:x+(bw-w)/2,y:M+4+(bh-26-h),width:w,height:h}); }
+  const ps = doc.getPages(); ps.forEach((p,i) => { const s = `Page ${i+1} of ${ps.length}`; p.drawText(s,{x:W-M-F.widthOfTextAtSize(s,7.6),y:16,size:7.6,font:F,color:mut}); if(D.cover&&pics.length) p.drawText(clean('Card, MyKad and subsidy reference numbers on slip copies are covered. Originals are kept.'),{x:M,y:16,size:7,font:F,color:mut}); });
+  return doc.save(); }
+/* ================= VehicleGo ================= */
+const APP_NAME = 'VehicleGo', LSK = 'vehiclego_';
+const APP_VERSION = 1;
+const PDFLIB_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/pdf-lib/1.17.1/pdf-lib.min.js';
+const PDFJS_SRC = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', PDFJS_WK = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+const TESS_BASE = 'https://cdn.jsdelivr.net/npm/';
+function loadLib(src, ok, msg){ if(ok()) return Promise.resolve(ok());
+  return new Promise((y, n) => { const s = document.createElement('script'); s.src = src; s.onload = () => ok() ? y(ok()) : n(new Error(msg)); s.onerror = () => n(new Error(msg)); document.head.appendChild(s); }); }
+async function saveFile(name, blob){
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
+
+/* ---------- storage. Saved slips live in the database, photos in a private bucket. This phone only holds a photo until its slip is saved ---------- */
+const BUCKET = 'fuel-slips', EXT = {'image/jpeg':'jpg','image/png':'png','image/webp':'webp','image/heic':'heic','image/heif':'heif','application/pdf':'pdf'};
+const Store = (() => {
+  let db = null; const mem = new Map();
+  const open = () => new Promise(ok => { try { const r = indexedDB.open('vehiclego_live', 1); r.onupgradeneeded = () => r.result.createObjectStore('files'); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); r.onblocked = () => ok(null); setTimeout(() => ok(null), 4000); } catch(e){ ok(null); } });
+  const tx = (mode, fn) => new Promise((ok, no) => { const t = db.transaction('files', mode), q = fn(t.objectStore('files')); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error || new Error('Storage failed')); });
+  const local = async k => (db ? await tx('readonly', o => o.get(k)) : mem.get(k)) || null;
+  const drop = async k => { try{ if(db) await tx('readwrite', o => o.delete(k)); else mem.delete(k); }catch(e){} };
+  const init = async () => { db = await open(); };
+  const wipe = async () => { try{ if(db) await tx('readwrite', o => o.clear()); mem.clear(); }catch(e){} };
+  const putFile = async (k, blob) => { const v = {type: blob.type || 'application/octet-stream', name: blob.name || '', buf: await blob.arrayBuffer()}; if(db) await tx('readwrite', o => o.put(v, k)); else mem.set(k, v); };
+  const file = async k => { if(!k) return null; const l = await local(k); if(l) return l; const {data, error} = await sb.storage.from(BUCKET).download(k); return error || !data ? null : {type:data.type, name:'', buf:await data.arrayBuffer()}; };
+  /* files first, then the slip: the database refuses a slip whose photo has not arrived. Sending twice is safe */
+  async function up(k, f){ const type = f.type && EXT[f.type] ? f.type : Object.keys(EXT).find(t => k.endsWith('.'+EXT[t])); const {error} = await sb.storage.from(BUCKET).upload(k, new Blob([f.buf], {type}), {contentType:type, upsert:false}); if(error && !(String(error.statusCode||error.status)==='409' || /exist/i.test(error.message||''))) throw new Error('Photo upload failed'); }
+  async function save(s, from){ const ks = [...new Set((s.photos||[]).flatMap(p => [p.orig, p.copy]).filter(Boolean))], mine = []; for(const k of ks){ const f = await local(k); if(f){ await up(k, f); mine.push(k); } }
+    const r = await rpc('fuel_save', {action:'SAVE', slip:s, ...(from?{from}:{})}); for(const k of mine) await drop(k); return r; }
+  return {init, wipe, putFile, file, save, up};
+})();
+const URLS = new Map();   // file key → blob: address for <img>
+async function fileUrl(k){ if(URLS.has(k)) return URLS.get(k); const f = await Store.file(k); if(!f) return ''; const u = URL.createObjectURL(new Blob([f.buf], {type:f.type})); URLS.set(k, u); return u; }
+
+const App = (() => {
+  /* cars, farms, companies and slips come from the database after sign-in. Nothing real is written in this file */
+  let CARS = [], FARMS = [], COMPANIES = {}, WHO = {}, MONEY_AT = 0;
+  const PAYERS = ['TBF','LEX','LZF'], BUYERS = [...PAYERS, 'Petty Cash'], BRANDS = ['Petron','BHPetrol','Shell','Petronas','Caltex'];
+  let OL = ['zh','en'].includes(lsGet(LSK+'lang','zh')) ? lsGet(LSK+'lang','zh') : 'zh';
+  const Z = (en, zh) => OL === 'zh' ? zh : en;
+  const DAYS_EN = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'], DAYS_ZH = ['礼拜日','礼拜一','礼拜二','礼拜三','礼拜四','礼拜五','礼拜六'];
+  const ddm = s => { const d = new Date(String(s).slice(0,10)+'T00:00:00'); return `${(OL==='zh'?DAYS_ZH:DAYS_EN)[d.getDay()]} ${d.getDate()}/${d.getMonth()+1}`; };
+  const today = () => klToday(), cents = x => Math.round((Number(x)||0)*100), sum = (ls, k) => ls.reduce((n, l) => n + cents(l[k]), 0)/100, litres = ls => ls.reduce((n, l) => n + Math.round((Number(l.litre)||0)*1000), 0)/1000;
+  const ME = () => WHO.name || '';
+  const monZ = m => Z(new Date(m+'-15T00:00:00').toLocaleDateString('en-GB',{month:'long',year:'numeric'}), Number(m.slice(5))+' 月'+(m.slice(0,4)!==today().slice(0,4)?'（'+m.slice(0,4)+'）':''));
+  const isFarm = u => FARMS.includes(u), carOf = u => CARS.find(c => c.id===u), fuelZ = f => f==='DIESEL'?Z('Diesel','柴油'):f==='RON97'?'RON97':f==='RON95'?'RON95':'—';
+  const useZ = u => !u ? Z('Not chosen','还没选') : isFarm(u) ? u+' '+Z('farm use','园里用') : u;
+  const useIco = u => !u ? '❓' : isFarm(u) ? '🌱' : '🚗';
+  let S = [], ui = {view:'home'}, FM = null, SC = null, MK = null, ready = false;
+  const live = () => S.filter(s => !s.voided).sort((a,b) => (a.date+(a.time||'')).localeCompare(b.date+(b.time||'')));
+  const byId = id => S.find(s => s.id===id);
+  const missing = s => [!s.use&&'use', !s.payer&&'payer', s.payer&&s.payerGuess&&'payer?'].filter(Boolean);
+  const back = (v='home') => `<button class="btn small mg-back" onclick="App.go('${v}')">${v==='home'?Z('← Home','← 回首页'):Z('← Back','← 返回')}</button>`;
+  const hero = (ico, t, sub, to) => `<div class="hero"><div><h1>${ico} ${t}</h1>${sub?`<div class="sub">${sub}</div>`:''}</div>${back(to)}</div>`;
+  const pills = (list, cur, fn) => `<div class="pills" style="flex-wrap:wrap">${list.map(([k,v]) => `<button type="button" class="pill ${cur===k?'on':''}" data-k="${esc(k)}" onclick="${fn}(this.dataset.k)">${esc(v)}</button>`).join('')}</div>`;
+  const payPills = (cur, fn) => `<div class="pills" style="flex-wrap:wrap">${BUYERS.map(p => `<button type="button" class="pill ${cur===p?'on':''}" onclick="${fn}('${p}')">${esc(p)}</button>`).join('')}</div><div class="hint">${Z('TBF / LEX / LZF = paid first, company pays back later · Petty Cash = company cash','TBF / LEX / LZF = 自己先垫，之后公司报销 · Petty Cash = 公司备用金')}</div>`;
+  const usePills = (cur, fn) => `<div class="hint" style="margin-bottom:4px">🚗 ${Z('Cars','车')}</div>${pills(CARS.filter(c => c.active || c.id===cur).map(c => [c.id, c.id+' · '+fuelZ(c.fuel)]), cur, fn)}<div class="hint" style="margin-bottom:4px">🌱 ${Z('Used in the farm','园里用')}</div>${pills(FARMS.map(f => [f,f]), cur, fn)}`;
+
+  /* ---------- home (same skeleton as Kedai Runcit management) ---------- */
+  function workCard(icon,en,zh,sub,action,stat='',warning=false){return '<button type="button" class="homequick mg-tile'+(warning?' mg-alert':'')+'" onclick="'+action+'"><span class="aico" aria-hidden="true">'+icon+'</span><b>'+esc(en)+'</b>'+(zh?'<span class="mg-label">'+esc(zh)+'</span>':'')+(stat!==''?'<span class="mg-stat">'+esc(stat)+'</span>':'')+(sub?'<small>'+esc(sub)+'</small>':'')+'</button>';}
+  function taskRow(ico,title,sub,action,warning=false){return workCard(ico,title,'',sub,action,'',warning);}
+  const workGrid=tiles=>'<div class="mg-grid">'+tiles.join('')+'</div>', big=x=>x.replace('homequick mg-tile','homequick mg-tile mg-span');
+  function home(){
+    const ls = live(), miss = ls.filter(s => missing(s).length), nu = ls.filter(s => !s.use).length, np = ls.filter(s => !s.payer||s.payerGuess).length, un = ls.filter(s => (s.unsure||[]).length), m = today().slice(0,7), mine = ls.filter(s => s.date.startsWith(m)), owed = ls.filter(s => s.payer && s.payer!=='Petty Cash' && !s.claim);
+    let out = '<div class="homehead"><div><h1>Management</h1><div class="sub">'+ddm(today())+' · '+esc(ME())+'</div></div><button class="btn small" onclick="App.go(\'settings\')">⚙ '+Z('Settings','设定')+'</button></div>';
+    out += '<div class="sectionhead">'+Z('Today · next action','TODAY · 今天待办')+'</div>'; const t = [];
+    if(FM) t.push(taskRow('📝', Z('Unsaved slip','有一张还没存'), Z('Continue where you stopped','接着填'), "App.go('form')", true));
+    if(miss.length) t.push(taskRow('🔎', Z('To fill in','待补资料')+' · '+miss.length, [nu?Z('car or farm ','车或园 ')+nu:'', np?Z('who paid ','谁付 ')+np:''].filter(Boolean).join(' · '), "App.fixStart()", true));
+    if(un.length) t.push(taskRow('⚠️', Z('Hard to read','单上看不清')+' · '+un.length, Z('Compare with the paper slip','对照原单'), "App.go('slips',{f:'UNSURE'})", true));
+    out += t.length ? workGrid(t) : '<div class="note">'+Z('Every slip is complete','每一张单都齐了')+'</div>';
+    out += '<div class="sectionhead">'+Z('Work areas','四大工作入口')+'</div><div class="mg-grid">'+
+      workCard('📷','SCAN',Z('Scan a slip','扫油单'),Z('Camera · photo · PDF','拍照 · 照片 · PDF'),"App.go('scan')",mine.length+' '+Z('this month','张 · 本月'))+
+      workCard('⛽','SLIPS',Z('Fuel slips','油单'),Z('Photo kept with each slip','每张都留着单'),"App.go('slips')",ls.length+' '+Z('slips','张'))+
+      workCard('💰','CLAIM',Z('Claim','报账'),Z('Per person · per month','每人 · 每月'),"App.go('claim')",RM(sum(owed,'paid')))+
+      workCard('🚗','VEHICLES',Z('Cars and farms','车和园'),Z('Litres · cost','公升 · 花了多少'),"App.go('cars')",litres(ls).toFixed(0)+' L')+'</div>';
+    out += workGrid([big(workCard('🖨️','REPORT',Z('For accountant and auditor','给会计和审计'),Z('PDF with slips · print · Excel','PDF 连油单 · 列印 · Excel'),"App.go('report')"))]);
+    return out;
+  }
+
+  /* ---------- slips ---------- */
+  const tags = s => [s.voided&&`<span class="tag bad">${Z('Voided','已作废')}</span>`, !s.use&&`<span class="tag warn">${Z('Car or farm?','车或园？')}</span>`, !s.payer&&`<span class="tag warn">${Z('Who paid?','谁付？')}</span>`, s.payer&&s.payerGuess&&`<span class="tag warn">${esc(s.payer)}？</span>`, s.claim&&`<span class="tag ok">${Z('Paid back','已还')} ${s.claim.date?dm(s.claim.date):''}</span>`, (s.unsure||[]).length&&`<span class="tag warn">${Z('Hard to read','看不清')}</span>`, wrongFuel(s)&&`<span class="tag bad">${Z('Fuel does not match the car','油种和车不合')}</span>`].filter(Boolean).join(' ');
+  const wrongFuel = s => { const c = carOf(s.use); return !!(c && s.fuel && !(c.fuel===s.fuel || (c.fuel==='RON95'&&s.fuel==='RON97'))); };
+  const line = s => `<div class="line" style="cursor:pointer" onclick="App.go('slip',{id:'${s.id}'})"><span style="min-width:0"><b>${dm(s.date)}</b> · ${esc(s.station||s.brand)}<div class="hint">${useIco(s.use)} ${esc(useZ(s.use))} · ${fuelZ(s.fuel)} ${Number(s.litre).toFixed(3)} L${s.payer?' · '+esc(s.payer):''}</div><div>${tags(s)}</div></span><strong style="white-space:nowrap${s.voided?';text-decoration:line-through;opacity:.55':''}">${RM(s.paid)}</strong></div>`;
+  function slips(){
+    const f = ui.f||'ALL', m = ui.m||'', pool = f==='VOID' ? S.filter(s => s.voided) : live(), months = [...new Set(live().map(s => s.date.slice(0,7)))].sort().reverse();
+    const ls = pool.filter(s => (!m||s.date.startsWith(m)) && (f==='MISS'?missing(s).length:f==='UNSURE'?(s.unsure||[]).length:true)).sort((a,b) => (b.date+(b.time||'')).localeCompare(a.date+(a.time||'')));
+    return hero('⛽', Z('Fuel slips','油单'), Z('Tap one to see the photo and details','按一张，看照片和资料'))
+      +`<button class="btn primary block" style="min-height:54px;font-size:17px" onclick="App.go('scan')">＋ ${Z('Scan a slip','扫油单')}</button>`
+      +pills([['',Z('All','全部')],...months.map(x => [x,monZ(x)])], m, "App.fMonth")
+      +`<div class="seg" style="margin-bottom:8px">${[['ALL',Z('All','全部')],['MISS',Z('To fill in','待补')],['UNSURE',Z('Hard to read','看不清')],['VOID',Z('Voided','已作废')]].map(([k,v]) => `<button class="${f===k?'on':''}" onclick="App.fSet('${k}')">${v}</button>`).join('')}</div>`
+      +`<div class="card" style="padding:8px 14px">${ls.length?ls.map(line).join(''):`<div class="empty">${Z('Nothing here.','没有。')}</div>`}</div>`
+      +`<div class="line totrow" style="padding:10px;border-radius:10px"><span>${ls.length} ${Z('slips','张')} · ${litres(ls).toFixed(3)} L</span><strong>${RM(sum(ls,'paid'))}</strong></div>`;
+  }
+  const row = (a, b) => `<div class="line"><span>${a}</span><b style="text-align:right">${b}</b></div>`;
+  function slipPage(){
+    const s = byId(ui.id); if(!s) return hero('⛽', Z('Fuel slips','油单'), '', 'slips')+`<div class="empty">${Z('Nothing here.','没有。')}</div>`;
+    return hero('⛽', esc(dm(s.date)+' · '+(s.brand||'')), RM(s.paid)+' · '+esc(useZ(s.use)), 'slips')
+      +(tags(s)?`<div style="margin-bottom:8px">${tags(s)}</div>`:'')
+      +`<div class="card" style="padding:10px">${s.photos.length?s.photos.map((p,i) => photoBox(p, 360, i)).join(''):`<div class="empty">${Z('No photo','没有单子照片')}</div>`}<div class="hint">${Z('Tap the photo to enlarge.','按照片可以放大。')} ${s.photos.some(p=>p.orig)?Z('The original file is kept unchanged.','原来的档案原封不动留着。'):''}</div></div>`
+      +`<div class="card" style="padding:8px 14px">${row(Z('Date','日期'), dm(s.date)+(s.time?' '+s.time:''))}${row(Z('Station','油站'), esc(s.station||s.brand||'—'))}${row(Z('Receipt no.','收据号码'), esc(s.receipt||Z('Not on the slip','单上没有')))}${row(Z('Fuel','油种'), fuelZ(s.fuel))}${row(Z('Litres','公升'), Number(s.litre).toFixed(3)+' L')}${s.price?row(Z('Price per litre','每公升'), RM(s.price)):''}${s.gross?row(Z('Before subsidy','补贴前'), RM(s.gross)):''}${s.subsidy?row(Z('Government subsidy','政府补贴'), '−'+RM(s.subsidy)):''}<div class="line totrow"><b>${Z('Actually paid','实际付')}</b><b>${RM(s.paid)}</b></div>${row(Z('Used by','用在哪里'), useIco(s.use)+' '+esc(useZ(s.use)))}${row(Z('Paid by','谁付'), esc(s.payer||Z('Not known yet','还不知道'))+(s.payerGuess?' ？':''))}${row(Z('Company','公司'), esc(COMPANIES[s.company]||''))}${s.note?`<div class="note" style="margin:8px 0">${esc(OL==='zh'?s.note:(s.noteEn||s.note))}</div>`:''}</div>`
+      +(s.voided?`<div class="note bad">${Z('Voided','已作废')} · ${esc(s.voided.why)} · ${esc(s.voided.by)} ${dm(s.voided.at)}</div><button class="btn block" onclick="App.unvoid('${s.id}')">↶ ${Z('Bring back','撤回作废')}</button>`
+        :`<div class="btnrow" style="flex-wrap:wrap"><button class="btn primary grow" onclick="App.edit('${s.id}')">✎ ${Z('Edit','改')}</button>${s.photos.length?`<button class="btn grow" onclick="App.maskStart('${s.id}',0)">⬛ ${Z('Cover card no.','遮住卡号')}</button>`:''}${s.claim?'':`<button class="btn danger grow" onclick="App.voidAsk('${s.id}')">${Z('Void','作废')}</button>`}</div>${s.claim?`<div class="hint" style="margin-top:6px">${Z('Already paid back. The date, amount and payer are locked. To change them, undo the claim in Kedai Runcit, Petty Cash first.','这张已经还了，日期、实付、谁付都锁住。要改，先到 Kedai Runcit 的 Petty Cash 撤回 claim。')}</div>`:''}`)
+      +(s.log?.length?`<details class="card" style="margin-top:12px"><summary>${Z('Who changed what','谁改过什么')} · ${s.log.length}</summary>${s.log.map(l => `<div class="line"><span>${esc(OL==='zh'?l.zh:l.en)}</span><span class="hint">${esc(l.by)} · ${esc(l.at)}</span></div>`).join('')}</details>`:'');
+  }
+  const photoBox = (p, h, i) => `<div class="vg-ph" data-key="${esc(p.copy)}" data-masks="${esc(JSON.stringify(p.masks||[]))}" style="max-height:${h}px"><span class="hint">${Z('Loading photo…','照片载入中…')}</span></div>`;
+  /* photos are drawn after the page is on screen, black boxes included */
+  async function fillPhotos(){ for(const el of document.querySelectorAll('.vg-ph:not([data-on])')){ el.dataset.on = '1'; const u = await fileUrl(el.dataset.key); if(!u){ el.innerHTML = `<div class="empty">${Z('The photo could not be read. Check the internet.','照片读不到，请看网络。')}</div>`; continue; }
+      const ms = JSON.parse(el.dataset.masks||'[]'), im = new Image(); im.alt = ''; im.onload = async () => { if(ms.length){ const c = paint(im, ms), b = await new Promise(r => c.toBlob(r,'image/jpeg',.85)); im.onload = null; im.src = URL.createObjectURL(b); } }; im.onclick = () => zoomImg(im.src); im.src = u; el.replaceChildren(im); el.style.maxHeight = ''; im.style.maxHeight = (el.dataset.h||360)+'px'; } }
+  function paint(im, ms, max){ const w = im.naturalWidth||im.width, h = im.naturalHeight||im.height, k = max?Math.min(1,max/Math.max(w,h)):1, c = document.createElement('canvas'); c.width = Math.round(w*k); c.height = Math.round(h*k); const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height); g.fillStyle = '#191919'; for(const m of ms||[]) g.fillRect(m.x*c.width,m.y*c.height,m.w*c.width,m.h*c.height); return c; }
+  const loadImg = u => new Promise((ok,no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error(Z('This photo cannot be opened','这张照片打不开'))); i.src = u; });
+
+  /* who changed what is written by the database, not by the page */
+  const put = s => { const i = S.findIndex(x => x.id===s.id); if(i<0) S.push(s); else S[i] = s; };
+  async function save(s){ try{ put((await Store.save(s)).slip); }catch(e){ if(/reload$/.test(e.message)) await pull().catch(() => {}); throw e; } }
+  async function act(action, id, more){ try{ put((await rpc('fuel_save', {action, id, rev:byId(id).rev, ...more})).slip); }catch(e){ if(/reload$/.test(e.message)){ await pull().catch(() => {}); render(); } throw e; } }
+  async function pull(){ const b = await rpc('fuel_board', {}); if(!Array.isArray(b?.slips)) throw new Error('Bad request'); CARS = b.cars; FARMS = b.farms; COMPANIES = b.companies; WHO = b.me || {}; S = b.slips; MONEY_AT = Date.now(); }
+  const ERR = [[/^Not allowed/,'这个账号不能用，请回主页登入'],[/^Someone changed this slip/,'别人刚改过这张，已经重新载入，请再看一次'],[/^This slip is already recorded: (.*)/,'这张单已经有了：$1'],[/^Already claimed/,'这张已经还了，先到 Kedai Runcit 撤回 claim'],[/^The photo did not reach|^Photo upload failed/,'照片没有传上去，请看网络再按一次'],[/^A saved slip photo cannot be removed/,'存过的照片不能拿走'],[/^Please type why/,'请写原因'],[/^Date cannot be in the future/,'日期还没到'],[/^Check the date/,'日期太久以前，请再看一次'],[/^Check the figures/,'数字不对，请再看一次'],[/^Before subsidy minus/,'补贴前减补贴，不等于实际付'],[/^Litres/,'公升乘单价，不等于补贴前的数目'],[/^Pick a car/,'请选车或园'],[/^Add the slip photo/,'请加照片，或写为什么没有单子'],[/^Pick who paid/,'请选谁付'],[/^Not found/,'找不到这张，请重新载入'],[/^No connection|Failed to fetch|NetworkError|Load failed/i,'网络不通，还没存，请再按一次'],[/^Bad request/,'资料不齐，请再看一次']];
+  const errT = e => { const m = String(e?.message || ''); if(OL==='zh') for(const [r,z] of ERR){ const x = m.match(r); if(x) return z.replace('$1', x[1]||''); } return m || Z('Something went wrong, try again','出了问题，请再试'); };
+  function voidAsk(id){ const s = byId(id); openModal(`<h2>${Z('Void this slip?','作废这张单？')}</h2><div class="hint">${dm(s.date)} · ${esc(s.station||s.brand)} · ${RM(s.paid)}<br>${Z('It stays in the list as voided and is not counted.','单子还在，写着已作废，不算进去。')}</div><div class="field" style="margin-top:10px"><label>${Z('Why? (required)','原因（必填）')}</label><input id="vg-why" maxlength="80"></div><div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Cancel','取消')}</button><button class="btn danger" onclick="App.voidDo('${id}')">${Z('Void','作废')}</button></div>`); }
+  async function voidDo(id){ const why = $('#vg-why').value.trim(); if(!why) return toast(Z('Please type why','请写原因')); busy(1); try{ await act('VOID', id, {why}); closeModal(); render(); toast(Z('Voided','已作废')); }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+  async function unvoid(id){ const d = findDup(byId(id)); if(d) return toast(Z('The same slip is already recorded','同一张单已经有了')); busy(1); try{ await act('UNVOID', id); render(); toast(Z('Brought back','已撤回作废')); }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+
+  /* ---------- fill in what is missing, one slip at a time ---------- */
+  let FX = [];
+  function fixStart(){ FX = []; go('fix'); }
+  function fixPage(){
+    const ls = live().filter(s => missing(s).length), s = ls.find(x => !FX.includes(x.id)) || null, n = ls.length;
+    if(!s) return hero('🔎', Z('To fill in','待补资料'), '')+`<div class="note">${n?Z(`${n} skipped`,`跳过了 ${n} 张`):Z('Every slip is complete','每一张单都齐了')}</div>${n?`<button class="btn block" onclick="App.fixStart()">${Z('Go again','再走一次')}</button>`:''}`;
+    return hero('🔎', Z('To fill in','待补资料'), Z(`${n} left`,`还有 ${n} 张`))
+      +`<div class="card" style="padding:10px"><div class="line"><span><b>${dm(s.date)}</b> · ${esc(s.station||s.brand)}<div class="hint">${fuelZ(s.fuel)} · ${Number(s.litre).toFixed(3)} L</div></span><strong style="font-size:19px">${RM(s.paid)}</strong></div>${s.photos[0]?photoBox(s.photos[0],240,0):''}</div>`
+      +`<div class="card" style="padding:12px 14px"><div class="field"><label>${Z('Used by which car or farm?','用在哪辆车，还是哪个园？')}</label>${usePills(s.use,"App.fixUse")}</div><div class="field"><label>${Z('Who actually paid?','实际谁付钱？')}${s.payerGuess?' · '+Z('looks like ','看起来是 ')+esc(s.payer):''}</label>${payPills(s.payerGuess?'':s.payer,"App.fixPay")}</div></div>`
+      +`<button class="btn block" onclick="App.fixSkip()">${Z('Not sure, next','不确定，下一张')} →</button>`;
+  }
+  const fixCur = () => live().find(x => missing(x).length && !FX.includes(x.id));
+  async function fixDo(ch){ const s = fixCur(); if(!s) return; busy(1); try{ await save({...s, ...ch}); if(!missing(byId(s.id)).length){ toast(Z('Saved','已存')); scrollTo(0,0); } }catch(e){ toast(errT(e)); }finally{ busy(0); } render(); }
+  const fixUse = u => fixDo({use:u}), fixPay = p => fixDo({payer:p, payerGuess:false});
+  function fixSkip(){ FX.push(fixCur().id); render(); scrollTo(0,0); }
+  /* ---------- scan: camera / photo / PDF → straighten → fill in ---------- */
+  function scan(){ return hero('📷', Z('Scan a slip','扫油单'), Z('The original file is kept automatically','原来的档案会自动留着'))
+      +workGrid([workCard('📷',Z('Take photo','拍照'),'',Z('Lay the slip flat on a dark table','单子放平，底下放深色的'),"App.pick(true)"), workCard('🖼️',Z('Choose photo or PDF','选照片或 PDF'),'',Z('Several at once is fine','可以一次选几张'),"App.pick(false)")])
+      +(FM?`<button class="btn primary block" onclick="App.go('form')">📝 ${Z('Continue the unsaved slip','接着填还没存的那张')}</button>`:'')
+      +`<button class="btn block" onclick="App.noSlip()">${Z('No slip, record by hand','没有单子，自己记一笔')}</button>`; }
+  let QUE = [], QN = 0, QI = 0, addTo = false;
+  function pick(camera, extra){ const el = document.createElement('input'); el.type = 'file'; el.accept = camera?'image/*':'image/*,application/pdf'; if(camera) el.setAttribute('capture','environment'); else if(!extra) el.multiple = true;
+    el.onchange = () => { const fs = Array.from(el.files||[]); if(fs.length) take(fs, extra); }; el.click(); }
+  async function take(fs, extra){
+    if(FM && !extra && !FM.edit){ openModal(`<h2>${Z('One slip is not saved yet','有一张还没存')}</h2><div class="hint">${Z('Drop it and scan the new one?','不要那张，改扫新的？')}</div><div class="modalfoot"><button class="btn" onclick="closeModal();App.go('form')">${Z('Continue the old one','接着填旧的')}</button><button class="btn danger" id="vg-drop">${Z('Drop it','不要了')}</button></div>`); $('#vg-drop').onclick = () => { closeModal(); FM = null; draft(); take(fs, extra); }; return; }
+    busy(1); try{ const q = [];
+      for(const f of fs){ const type = EXT[f.type] ? f.type : /\.pdf$/i.test(f.name||'') ? 'application/pdf' : ''; if(!type) throw Error(Z('Only photos (JPG, PNG, WEBP, HEIC) and PDF','只收照片（JPG、PNG、WEBP、HEIC）和 PDF')); if(f.size > 30e6) throw Error(Z('File is too large (over 30 MB)','档案太大（超过 30 MB）'));
+        const key = 'orig/'+uuid()+'.'+EXT[type]; await Store.putFile(key, f); const print = await sha(f);
+        if(f.type==='application/pdf'||/\.pdf$/i.test(f.name||'')){ for(const c of await pdfPages(f)) q.push({src:c, orig:key, sha:print}); }
+        else q.push({src:paint(await loadImg(URL.createObjectURL(f)),[],2200), orig:key, sha:print}); }
+      addTo = !!extra; QUE = q; QN = q.length; QI = 0; cropNext();
+    }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+  async function sha(f){ try{ return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => pad16(b)).join(''); }catch(e){ return ''; } }
+  const pad16 = b => b.toString(16).padStart(2,'0');
+  async function pdfPages(f){ const lib = await loadLib(PDFJS_SRC, () => window.pdfjsLib, Z('PDF reader did not load. Check the internet.','PDF 读取工具没载到，请看网络。')); await loadLib(PDFJS_WK, () => window.pdfjsWorker, 'PDF'); 
+    const doc = await lib.getDocument({data:new Uint8Array(await f.arrayBuffer())}).promise, out = []; for(let i = 1; i <= Math.min(doc.numPages,20); i++){ const p = await doc.getPage(i), v0 = p.getViewport({scale:1}), v = p.getViewport({scale:Math.min(4,2200/Math.max(v0.width,v0.height))}), c = document.createElement('canvas'); c.width = v.width; c.height = v.height; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0,0,c.width,c.height); await p.render({canvasContext:g, viewport:v}).promise; out.push(c); } return out; }
+  function cropNext(){ const q = QUE.shift(); if(!q){ SC = null; if(FM) return go('form'); return go('scan'); } QI++; SC = {...q, quad:autoQuad(q.src), clear:true}; go('crop'); }
+
+  /* paper = the biggest bright patch; its four extreme corners */
+  function autoQuad(src){
+    const full = [[0,0],[1,0],[1,1],[0,1]], k = 240/Math.max(src.width,src.height), w = Math.max(8,Math.round(src.width*k)), h = Math.max(8,Math.round(src.height*k)), c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(src,0,0,w,h);
+    let d; try{ d = g.getImageData(0,0,w,h).data; }catch(e){ return full; }
+    const Y = new Uint8Array(w*h), H = new Array(256).fill(0); for(let i = 0; i < w*h; i++){ Y[i] = (d[i*4]*3+d[i*4+1]*6+d[i*4+2])/10; H[Y[i]]++; }
+    let tot = 0, wb = 0, sb = 0, best = 0, th = 128; for(let i = 0; i < 256; i++) tot += i*H[i]; for(let i = 0; i < 256; i++){ wb += H[i]; if(!wb) continue; const wf = w*h-wb; if(!wf) break; sb += i*H[i]; const v = wb*wf*(sb/wb-(tot-sb)/wf)**2; if(v > best){ best = v; th = i; } }
+    const lab = new Int32Array(w*h); let bl = 0, bn = 0, L = 0; const st = [];
+    for(let i = 0; i < w*h; i++) if(!lab[i] && Y[i] > th){ L++; let n = 0; st.push(i); lab[i] = L; while(st.length){ const p = st.pop(); n++; const x = p%w; for(const q of [x>0?p-1:-1, x<w-1?p+1:-1, p-w, p+w]) if(q>=0 && q<w*h && !lab[q] && Y[q] > th){ lab[q] = L; st.push(q); } } if(n > bn){ bn = n; bl = L; } }
+    if(bn < w*h*.12 || bn > w*h*.93) return full;
+    const e = [[1e9],[-1e9],[-1e9],[1e9]]; for(let y = 0; y < h; y++) for(let x = 0; x < w; x++) if(lab[y*w+x]===bl){ const a = x+y, b = x-y; if(a < e[0][0]) e[0] = [a,x,y]; if(b > e[1][0]) e[1] = [b,x,y]; if(a > e[2][0]) e[2] = [a,x,y]; if(b < e[3][0]) e[3] = [b,x,y]; }
+    const q = e.map(v => [Math.min(1,Math.max(0,v[1]/(w-1))), Math.min(1,Math.max(0,v[2]/(h-1)))]);
+    let ar = 0; for(let i = 0; i < 4; i++){ const [x1,y1] = q[i], [x2,y2] = q[(i+1)%4]; ar += x1*y2-x2*y1; } return ar/2 > .1 ? q : full; }
+  /* four corners → flat rectangle */
+  function flatten(src, quad, max=1900){
+    const P = quad.map(([x,y]) => [x*(src.width-1), y*(src.height-1)]), D = (a,b) => Math.hypot(a[0]-b[0],a[1]-b[1]); let W = Math.max(D(P[0],P[1]),D(P[3],P[2])), Hh = Math.max(D(P[0],P[3]),D(P[1],P[2])); const k = Math.min(1,max/Math.max(W,Hh)); W = Math.max(20,Math.round(W*k)); Hh = Math.max(20,Math.round(Hh*k));
+    const [[x0,y0],[x1,y1],[x2,y2],[x3,y3]] = P, dx1 = x1-x2, dx2 = x3-x2, dx3 = x0-x1+x2-x3, dy1 = y1-y2, dy2 = y3-y2, dy3 = y0-y1+y2-y3, det = dx1*dy2-dx2*dy1 || 1e-9, g_ = (dx3*dy2-dx2*dy3)/det, h_ = (dx1*dy3-dx3*dy1)/det, a = x1-x0+g_*x1, b = x3-x0+h_*x3, d = y1-y0+g_*y1, e = y3-y0+h_*y3;
+    const sd = src.getContext('2d').getImageData(0,0,src.width,src.height).data, c = document.createElement('canvas'); c.width = W; c.height = Hh; const cg = c.getContext('2d'), od = cg.createImageData(W,Hh), o = od.data, sw = src.width, sh = src.height;
+    for(let y = 0; y < Hh; y++){ const v = y/(Hh-1); for(let x = 0; x < W; x++){ const u = x/(W-1), z = g_*u+h_*v+1, X = Math.min(sw-1.001,Math.max(0,(a*u+b*v+x0)/z)), Yy = Math.min(sh-1.001,Math.max(0,(d*u+e*v+y0)/z)), xi = X|0, yi = Yy|0, fx = X-xi, fy = Yy-yi, p = (yi*sw+xi)*4, r = p+sw*4, t = (y*W+x)*4; for(let j = 0; j < 3; j++) o[t+j] = (sd[p+j]*(1-fx)+sd[p+4+j]*fx)*(1-fy)+(sd[r+j]*(1-fx)+sd[r+4+j]*fx)*fy; o[t+3] = 255; } }
+    cg.putImageData(od,0,0); return c; }
+  /* even out the light so faint thermal print shows */
+  function clearer(c){ const w = c.width, h = c.height, s = document.createElement('canvas'), sw = Math.max(4,Math.round(w/40)), sh = Math.max(4,Math.round(h/40)); s.width = sw; s.height = sh; const sg = s.getContext('2d'); sg.drawImage(c,0,0,sw,sh); /* paper = brightest neighbour, so heavy print does not wash out thin print */ const si = sg.getImageData(0,0,sw,sh), a0 = si.data.slice(); for(let y = 0; y < sh; y++) for(let x = 0; x < sw; x++) for(let j = 0; j < 3; j++){ let mx = 0; for(let v = -2; v < 3; v++) for(let u = -2; u < 3; u++){ const X = Math.min(sw-1,Math.max(0,x+u)), Y = Math.min(sh-1,Math.max(0,y+v)), q = a0[(Y*sw+X)*4+j]; if(q > mx) mx = q; } si.data[(y*sw+x)*4+j] = mx; } sg.putImageData(si,0,0); const m = document.createElement('canvas'); m.width = w; m.height = h; const mg = m.getContext('2d'); mg.imageSmoothingEnabled = true; mg.drawImage(s,0,0,w,h);
+    const bg = mg.getImageData(0,0,w,h).data, g = c.getContext('2d'), im = g.getImageData(0,0,w,h), d = im.data; for(let i = 0; i < d.length; i += 4) for(let j = 0; j < 3; j++){ const v = d[i+j]/Math.max(60,bg[i+j]); d[i+j] = Math.max(0,Math.min(255,255*(1-(1-Math.min(1.02,v))*1.55))); } g.putImageData(im,0,0); return c; }
+  function rotate(src){ const c = document.createElement('canvas'); c.width = src.height; c.height = src.width; const g = c.getContext('2d'); g.translate(c.width,0); g.rotate(Math.PI/2); g.drawImage(src,0,0); return c; }
+  function crop(){ if(!SC) return scan();
+    return hero('✂️', Z('Straighten','裁正'), (QN>1?Z(`Slip ${QI} of ${QN} · `,`第 ${QI} 张，共 ${QN} 张 · `):'')+Z('Drag the four corners to the edge of the slip','把四个角拉到单子的边'), 'scan')
+      +`<div class="card" style="padding:10px"><div class="vg-crop" id="vg-crop"></div></div>`
+      +`<div class="btnrow" style="flex-wrap:wrap"><button class="btn grow" onclick="App.cropDo('auto')">🔍 ${Z('Find edges','自动找边')}</button><button class="btn grow" onclick="App.cropDo('full')">⬜ ${Z('Whole photo','整张都要')}</button><button class="btn grow" onclick="App.cropDo('turn')">↻ ${Z('Turn','转')}</button></div>`
+      +`<label class="checkrow" style="margin:12px 0"><input type="checkbox" ${SC.clear?'checked':''} onchange="App.cropClear(this.checked)">${Z('Make faint words clearer','让淡的字清楚一点')}</label>`
+      +`<button class="btn primary block" style="min-height:54px;font-size:17px" onclick="App.cropOk()">✓ ${Z('Use this','用这张')}</button>${QN>1?`<button class="btn block" onclick="App.cropSkip()">${Z('Skip this one','跳过这张')}</button>`:''}`; }
+  function cropDraw(){ const box = $('#vg-crop'); if(!box||!SC) return; const v = SC.src, k = Math.min(1,900/Math.max(v.width,v.height)), c = document.createElement('canvas'); c.width = v.width*k; c.height = v.height*k; c.getContext('2d').drawImage(v,0,0,c.width,c.height);
+    box.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none"><polygon></polygon></svg>'+[0,1,2,3].map(i => `<i data-i="${i}"></i>`).join(''); box.prepend(c);
+    const put = () => { box.querySelector('polygon').setAttribute('points', SC.quad.map(p => p[0]*100+','+p[1]*100).join(' ')); box.querySelectorAll('i').forEach((e,i) => { e.style.left = SC.quad[i][0]*100+'%'; e.style.top = SC.quad[i][1]*100+'%'; }); }; put();
+    box.querySelectorAll('i').forEach((e,i) => { e.onpointerdown = ev => { ev.preventDefault(); e.setPointerCapture(ev.pointerId); e.onpointermove = m => { const r = box.getBoundingClientRect(); SC.quad[i] = [Math.min(1,Math.max(0,(m.clientX-r.left)/r.width)), Math.min(1,Math.max(0,(m.clientY-r.top)/r.height))]; put(); }; }; e.onpointerup = e.onpointercancel = () => { e.onpointermove = null; }; }); }
+  function cropDo(k){ if(k==='turn'){ SC.src = rotate(SC.src); SC.quad = autoQuad(SC.src); } else SC.quad = k==='full'?[[0,0],[1,0],[1,1],[0,1]]:autoQuad(SC.src); cropDraw(); }
+  function cropClear(on){ SC.clear = on; }
+  function cropSkip(){ cropNext(); }
+  async function cropOk(){ if(!SC) return; const sc = SC; busy(1); await new Promise(r => setTimeout(r,30));
+    try{ let c = flatten(sc.src, sc.quad); if(sc.clear) c = clearer(c); const b = await new Promise(r => c.toBlob(r,'image/jpeg',.82)), key = 'copy/'+uuid()+'.jpg'; await Store.putFile(key, b); const p = {copy:key, orig:sc.orig, sha:sc.sha, masks:[]};
+      if(addTo && FM){ FM.photos.push(p); addTo = false; draft(); SC = null; go('form'); }
+      else { FM = blank([p]); draft(); SC = null; go('form'); readSlip(c, FM); }
+    }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+
+  /* ---------- the form ---------- */
+  const blank = photos => ({id:uuid(), date:'', time:'', brand:'', station:'', receipt:'', fuel:'', litre:'', price:'', gross:'', subsidy:'', paid:'', use:'', payer:'', company:lsGet(LSK+'company','AD'), photos, note:'', checked:false, auto:{}, reading:''});
+  function noSlip(){ FM = blank([]); FM.noSlip = true; draft(); go('form'); }
+  function draft(){ lsSet(LSK+'draft', FM); }
+  function edit(id){ const s = byId(id); FM = {...blank([]), ...JSON.parse(JSON.stringify(s)), edit:true, checked:false, auto:{}, reading:''}; for(const k of ['price','gross','subsidy','paid']) FM[k] = Number(FM[k])?Number(FM[k]).toFixed(2):''; FM.litre = Number(FM.litre).toFixed(3); FM.typedGross = FM.typedSub = true; draft(); go('form'); }
+  const STATIONS = () => [...new Set(S.map(s => s.station).filter(Boolean))].sort();
+  function findDup(f){ const n = v => String(v||'').replace(/\s/g,'').toUpperCase().replace(/O/g,'0'); return S.find(s => !s.voided && s.id!==f.id && ((n(f.receipt) && n(f.receipt)===n(s.receipt) && s.brand===f.brand) || (s.date===f.date && cents(s.paid)===cents(f.paid) && Number(s.litre)===Number(f.litre) && !(n(s.receipt) && n(f.receipt) && n(s.receipt)!==n(f.receipt) && s.time && f.time && s.time!==f.time)) || (f.photos||[]).some(p => p.sha && (s.photos||[]).some(q => q.sha===p.sha) && s.date===f.date && cents(s.paid)===cents(f.paid)))); }
+  function problems(f){ const e = [], n = k => f[k]!=='' && f[k]!=null && Number.isFinite(Number(f[k])) && Number(f[k])>0;
+    if(!f.date) e.push(Z('Date','日期')); else if(f.date>today()) e.push(Z('Date is in the future','日期还没到')); if(!f.brand) e.push(Z('Station','油站')); if(!f.fuel) e.push(Z('Fuel','油种')); if(!n('litre')) e.push(Z('Litres','公升')); if(!n('paid')) e.push(Z('Actually paid','实际付')); if(!f.use) e.push(Z('Car or farm','车或园')); if(!f.payer) e.push(Z('Who paid','谁付')); if(f.noSlip&&!f.note.trim()) e.push(Z('Why there is no slip','为什么没有单子')); return e; }
+  function sums(f){ const n = k => f[k]===''||f[k]==null?null:Number(f[k]), w = []; if(n('gross')!=null&&n('paid')!=null&&Math.abs(cents(f.gross)-cents(f.subsidy)-cents(f.paid))>5) w.push(Z('Before subsidy minus subsidy is not what was paid','补贴前减补贴，不等于实际付')); if(n('litre')&&n('price')&&n('gross')&&Math.abs(Number(f.litre)*Number(f.price)-Number(f.gross))>.06) w.push(Z('Litres × price is not the amount before subsidy','公升乘单价，不等于补贴前的数目')); return w; }
+  function form(){ if(!FM) return scan(); const f = FM, A = k => f.auto[k]?' vg-auto':'', inp = (k,l,type,more='') => `<div class="field${A(k)}"><label>${l}</label><input id="f-${k}" type="${type}" ${more} value="${esc(f[k]??'')}" oninput="App.fSetV('${k}',this.value)"></div>`, num = 'inputmode="decimal" min="0" step="any"';
+    return hero('🧾', f.edit?Z('Edit slip','改油单'):Z('New slip','新油单'), Z('Check against the slip, then save','对着单子看一次，再存'), f.edit?'slip':'home').replace("App.go('slip')","App.formClose()")
+      +`<div class="card" style="padding:10px">${f.photos.map((p,i) => photoBox(p,300,i)).join('')}${f.noSlip&&!f.photos.length?`<div class="note warn">${Z('No slip. The claim list will say so.','没有单子，报账单上会写明。')}</div>`:''}<div class="btnrow" style="margin-top:8px"><button class="btn small grow" onclick="App.pick(true,1)">📷 ${Z('Add a photo','再拍一张')}</button><button class="btn small grow" onclick="App.pick(false,1)">🖼️ ${Z('Choose image','选照片')}</button></div></div>`
+      +`<div id="vg-read">${readNote()}</div>`
+      +`<div class="card" style="padding:12px 14px"><div class="field"><label>${Z('Used by which car or farm?','用在哪辆车，还是哪个园？')}</label>${usePills(f.use,"App.fUse")}</div><div class="field"><label>${Z('Who actually paid?','实际谁付钱？')}</label>${payPills(f.payer,"App.fPay")}</div></div>`
+      +`<div class="card" style="padding:12px 14px"><div class="field${A('brand')}"><label>${Z('Station','油站')}</label>${pills([...BRANDS.map(b => [b,b]),['Other',Z('Other','其他')]], f.brand, "App.fBrand")}<input list="vg-st" placeholder="${Z('Which branch','哪一间')}" value="${esc(f.station)}" oninput="App.fSetV('station',this.value)"><datalist id="vg-st">${STATIONS().map(s => `<option value="${esc(s)}">`).join('')}</datalist></div>
+        <div class="vg-2">${inp('date',Z('Date','日期'),'date','max="'+today()+'"')}${inp('time',Z('Time','时间'),'time')}</div>${inp('receipt',Z('Receipt no. (blank if the slip has none)','收据号码（单上没有就留空）'),'text','maxlength="40" autocapitalize="characters"')}</div>`
+      +`<div class="card" style="padding:12px 14px"><div class="field${A('fuel')}"><label>${Z('Fuel','油种')}</label>${pills([['RON95','RON95'],['DIESEL',Z('Diesel','柴油')],['RON97','RON97']], f.fuel, "App.fFuel")}</div><div id="vg-fuelwarn">${fuelWarn()}</div>
+        <div class="vg-2">${inp('litre',Z('Litres','公升'),'number',num)}${inp('price',Z('Price per litre RM','每公升 RM'),'number',num)}</div><div class="vg-2">${inp('gross',Z('Before subsidy RM','补贴前 RM'),'number',num)}${inp('subsidy',Z('Subsidy RM','政府补贴 RM'),'number',num)}</div>
+        ${inp('paid',Z('Actually paid RM','实际付 RM'),'number',num)}<div id="vg-sum">${sumNote()}</div></div>`
+      +`<div class="card" style="padding:12px 14px"><div class="field"><label>${Z('Company','公司')}</label>${pills(Object.entries(COMPANIES), f.company, "App.fCo")}</div><div class="field"><label>${f.noSlip?Z('Why there is no slip (required)','为什么没有单子（必填）'):Z('Note (optional)','备注（可不填）')}</label><input maxlength="120" value="${esc(f.note||'')}" oninput="App.fSetV('note',this.value)"></div></div>`
+      +`<label class="checkrow" style="margin:12px 0"><input type="checkbox" id="f-ok" ${f.checked?'checked':''} onchange="App.fSetV('checked',this.checked)">${Z('I compared it with the slip. The figures are right.','我对过单子，数字没有错。')}</label><div id="vg-err" class="note bad" style="display:none"></div>`
+      +`<button class="btn primary block" style="min-height:54px;font-size:17px" onclick="App.formSave()">✓ ${Z('Save','存')}${QUE.length?' · '+Z(`next slip (${QUE.length} left)`,`下一张（还有 ${QUE.length} 张）`):''}</button><button class="btn block" onclick="App.formDrop()">${Z('Do not save','不存')}</button>`; }
+  const fuelWarn = () => FM&&wrongFuel(FM)?`<div class="note bad">${esc(FM.use)} ${Z('uses','用的是')} ${fuelZ(carOf(FM.use).fuel)}${Z(', the slip says ','，单上是 ')}${fuelZ(FM.fuel)}</div>`:'';
+  function sumNote(){ const f = FM, w = sums(f); if(w.length) return w.map(x => `<div class="note bad">${x}</div>`).join(''); const L = Number(f.litre), P = Number(f.paid); return L>0&&P>0?`<div class="note">✓ ${Z('Works out at','算起来每公升')} RM ${(P/L).toFixed(2)}${Z(' per litre',' ')}${Object.values(FIXED_PRICE).some(x => Math.abs(P/L-x)<.006)?Z(', the subsidised price','，是补贴价'):''}</div>`:''; }
+  function fSetV(k,v){ if(!FM) return; FM[k] = v; if(FM.auto[k]){ delete FM.auto[k]; $('#f-'+k)?.closest('.field').classList.remove('vg-auto'); } if(['litre','price','gross','subsidy','paid'].includes(k)){ if(k!=='gross'&&FM.auto.gross!==false&&(k==='litre'||k==='price')&&Number(FM.litre)&&Number(FM.price)&&!FM.typedGross){ FM.gross = (Math.round(Number(FM.litre)*Number(FM.price)*100)/100).toFixed(2); const g = $('#f-gross'); if(g) g.value = FM.gross; } if(k==='gross') FM.typedGross = true; if(k==='subsidy') FM.typedSub = true; if(k!=='subsidy'&&!FM.typedSub&&Number(FM.gross)&&Number(FM.paid)){ const d = cents(FM.gross)-cents(FM.paid); if(d>=0){ FM.subsidy = (d/100).toFixed(2); const s = $('#f-subsidy'); if(s) s.value = FM.subsidy; } } const e = $('#vg-sum'); if(e) e.innerHTML = sumNote(); } draft(); }
+  const keep = fn => { const y = scrollY; fn(); draft(); render(); scrollTo(0,y); };
+  function fUse(u){ keep(() => { FM.use = u; const c = carOf(u); if(c&&!FM.fuel) FM.fuel = c.fuel; }); }
+  function fPay(p){ keep(() => { FM.payer = p; delete FM.payerGuess; }); }
+  function fBrand(b){ keep(() => { FM.brand = b; delete FM.auto.brand; }); }
+  function fFuel(b){ keep(() => { FM.fuel = b; delete FM.auto.fuel; }); }
+  function fCo(c){ keep(() => { FM.company = c; lsSet(LSK+'company',c); }); }
+  function formClose(){ const id = FM&&FM.edit?FM.id:null; FM = null; draft(); id?go('slip',{id}):go('home'); }
+  function formDrop(){ openModal(`<h2>${Z('Do not save this slip?','这张不存？')}</h2><div class="modalfoot"><button class="btn" onclick="closeModal()">${Z('Keep filling','接着填')}</button><button class="btn danger" onclick="closeModal();App.formDropDo()">${Z('Do not save','不存')}</button></div>`); }
+  function formDropDo(){ const e = FM?.edit, id = FM?.id; FM = null; draft(); if(e) return go('slip',{id}); QUE.length?cropNext():go('home'); }
+  async function formSave(){ const f = FM, er = $('#vg-err'), show = h => { er.innerHTML = h; er.style.display = 'block'; er.scrollIntoView?.({block:'center'}); };
+    const p = problems(f); if(p.length) return show(Z('Still missing: ','还缺：')+p.map(esc).join('、')); const w = sums(f); if(w.length) return show(w.join('<br>'));
+    const d = findDup(f); if(d) return show(Z('This slip is already recorded: ','这张单已经有了：')+esc(`${dm(d.date)} · ${d.station||d.brand} · ${RM(d.paid)}`)+` <button class="btn small light" onclick="App.go('slip',{id:'${d.id}'})">${Z('See it','看那张')}</button>`);
+    if(!f.checked) return show(Z('Please compare with the slip and tick the box','请对着单子看一次，再打勾'));
+    const old = f.edit?byId(f.id):null, s = {id:f.id, ...(old?{rev:f.rev}:{}), date:f.date, time:f.time||'', brand:f.brand, station:String(f.station||'').trim(), receipt:String(f.receipt||'').trim(), fuel:f.fuel, litre:Number(f.litre), price:Number(f.price)||0, gross:Number(f.gross)||0, subsidy:Number(f.subsidy)||0, paid:Number(f.paid), use:f.use, payer:f.payer, company:f.company, photos:f.photos, note:String(f.note||'').trim(), noteEn:old&&old.note===f.note?old.noteEn:'', flags:old?.flags||[], unsure:[], noSlip:!!f.noSlip&&!f.photos.length, noMask:!!old?.noMask};
+    busy(1); try{ await save(s); FM = null; draft(); toast(Z('Saved','已存')); if(QUE.length) cropNext(); else go('slip',{id:s.id}); }catch(e){ if(/reload$/.test(e.message) && byId(s.id)){ FM = null; draft(); go('slip',{id:s.id}); toast(errT(e)); } else show(errT(e)); }finally{ busy(0); } }
+
+  /* ---------- read the figures on this phone; only fills empty boxes, never saves ---------- */
+  const readNote = () => !FM?'':FM.reading==='on'?`<div class="note">🔎 ${Z('Reading the slip on this phone…','正在这支手机里读单…')}</div>`:FM.reading==='ok'?`<div class="note warn">🔎 ${Z('Yellow boxes were read automatically. Please check them. Type the receipt no. yourself.','黄色的格子是自动读的，请对一次。收据号码要自己填。')}</div>`:FM.reading==='no'?`<div class="note">${Z('Could not read this one. Please type it.','这张自动读不到，请自己填。')}</div>`:'';
+  let WORK = null;
+  async function reader(){ if(WORK) return WORK; const T = await loadLib(TESS_BASE+'tesseract.js@5.1.1/dist/tesseract.min.js', () => window.Tesseract, 'reader'); WORK = await T.createWorker('eng',1,{workerPath:TESS_BASE+'tesseract.js@5.1.1/dist/worker.min.js', corePath:TESS_BASE+'tesseract.js-core@5.1.1', langPath:TESS_BASE+'@tesseract.js-data/eng@1.0.0/4.0.0_best_int', gzip:true}); await WORK.setParameters({preserve_interword_spaces:'1', tessedit_pageseg_mode:'6'}); return WORK; }
+  async function readSlip(c, f){ if(lsGet(LSK+'read',true)===false) return; f.reading = 'on'; upd(); const lim = new Promise((_,n) => setTimeout(() => n(new Error('slow')),90000));
+    try{ const r = await Promise.race([lim,(async() => { const w = await reader(), a = []; for(const [k,bl] of [[1,0],[2,1.2]]){ const s = document.createElement('canvas'), q = k*1400/Math.max(c.width,c.height); s.width = Math.round(c.width*q); s.height = Math.round(c.height*q); const g = s.getContext('2d'); if(bl) g.filter = `blur(${bl}px)`; g.drawImage(c,0,0,s.width,s.height); a.push(parseSlip((await w.recognize(s)).data.text)); } return mergeRead(a); })()]);
+      const got = Object.entries(r).filter(([k,v]) => v!==''&&v!=null&&(f[k]===''||f[k]==null)); for(const [k,v] of got){ f[k] = typeof v==='number'?(k==='litre'?v.toFixed(3):v.toFixed(2)):v; f.auto[k] = true; } f.reading = got.length>1?'ok':'no';
+    }catch(e){ f.reading = 'no'; }
+    if(FM===f){ draft(); if(ui.view==='form') keep(() => {}); } }
+  const upd = () => { const e = $('#vg-read'); if(e) e.innerHTML = readNote(); };
+
+  /* ---------- cover card numbers: boxes are stored beside the photo, the photo itself is not changed ---------- */
+  function maskStart(id,i){ const s = byId(id); MK = {id, i, masks:JSON.parse(JSON.stringify(s.photos[i].masks||[]))}; go('mask'); }
+  function maskPage(){ if(!MK) return slips(); const s = byId(MK.id); return hero('⬛', Z('Cover card no.','遮住卡号'), Z('Drag a box over card or MyKad numbers','用手指在卡号、MyKad 号码上拉一个框')).replace("App.go('home')","App.go('slip',{id:'"+MK.id+"'})").replace(Z('← Home','← 回首页'),Z('← Back','← 返回'))
+      +(s.photos.length>1?pills(s.photos.map((p,i) => [String(i),Z('Photo ','照片 ')+(i+1)]),String(MK.i),"App.maskPick"):'')+`<div class="card" style="padding:10px"><div class="vg-crop vg-mask" id="vg-mask"></div></div><div class="btnrow"><button class="btn grow" onclick="App.maskUndo()">↶ ${Z('Undo last','退一步')}</button><button class="btn primary grow" onclick="App.maskSave()">✓ ${Z('Save','存')}</button></div><div class="hint" style="margin-top:8px">${Z('Copies you give out are covered. The original stays as it is.','给出去的那份会遮住，原档不动。')}</div>`; }
+  async function maskDraw(){ const box = $('#vg-mask'); if(!box||!MK) return; const s = byId(MK.id), im = await loadImg(await fileUrl(s.photos[MK.i].copy)).catch(() => null); if(!im||!MK) return; const c = paint(im,[],1100); box.replaceChildren(c); const put = () => { box.querySelectorAll('b').forEach(e => e.remove()); for(const m of MK.masks){ const b = document.createElement('b'); b.style.cssText = `left:${m.x*100}%;top:${m.y*100}%;width:${m.w*100}%;height:${m.h*100}%`; box.appendChild(b); } }; put(); let st = null; const at = e => { const r = box.getBoundingClientRect(); return [Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),Math.min(1,Math.max(0,(e.clientY-r.top)/r.height))]; };
+    box.onpointerdown = e => { e.preventDefault(); box.setPointerCapture(e.pointerId); st = at(e); MK.masks.push({x:st[0],y:st[1],w:0,h:0}); }; box.onpointermove = e => { if(!st) return; const p = at(e); MK.masks[MK.masks.length-1] = {x:Math.min(st[0],p[0]),y:Math.min(st[1],p[1]),w:Math.abs(p[0]-st[0]),h:Math.abs(p[1]-st[1])}; put(); }; box.onpointerup = box.onpointercancel = () => { if(!st) return; st = null; const m = MK.masks[MK.masks.length-1]; if(m.w<.01||m.h<.004) MK.masks.pop(); put(); }; MK.put = put; }
+  function maskUndo(){ MK.masks.pop(); MK.put?.(); }
+  async function maskPick(i){ busy(1); try{ if(JSON.stringify(MK.masks)!==JSON.stringify(byId(MK.id).photos[MK.i].masks||[])) await save(maskKeep()); }catch(e){ return toast(errT(e)); }finally{ busy(0); } MK = {id:MK.id, i:Number(i), masks:JSON.parse(JSON.stringify(byId(MK.id).photos[Number(i)].masks||[]))}; render(); }
+  function maskKeep(){ const s = JSON.parse(JSON.stringify(byId(MK.id))); s.photos[MK.i].masks = MK.masks; return s; }
+  async function maskSave(){ const s = maskKeep(); busy(1); try{ await save(s); const id = MK.id; MK = null; go('slip',{id}); toast(Z('Saved','已存')); }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+  /* ---------- claim: who is owed, per month (money itself is paid back in Kedai Runcit · Petty Cash) ---------- */
+  function claim(){
+    const ls = live(), w = ui.w||'ALL', part = p => ls.filter(s => (s.payer||'')===p), stat = (p,l) => { const all = part(p), x = all.filter(s => !s.claim), done = sum(all.filter(s => s.claim),'paid'); return `<button class="stat" style="cursor:pointer" onclick="App.cWho('${p||'NONE'}')"><strong style="color:${x.length?'var(--warn)':'var(--green)'}">${RM(sum(x,'paid'))}</strong><span>${l} · ${x.length} ${Z('slips','张')}${done?`<br>${Z('Paid back','已还')} ${RM(done)}`:''}</span></button>`; };
+    const keys = [...new Set(ls.filter(s => s.payer!=='Petty Cash').map(s => s.date.slice(0,7)+'|'+(s.payer||'')))].filter(k => w==='ALL'||k.split('|')[1]===(w==='NONE'?'':w)).sort((a,b) => { const [x,p] = a.split('|'), [y,q] = b.split('|'); return y.localeCompare(x)||(p?0:1)-(q?0:1)||PAYERS.indexOf(p)-PAYERS.indexOf(q); });
+    return hero('💰', Z('Claim','报账'), Z('Who paid first, month by month','谁先垫的，一个月一个月算'))
+      +`<div class="statgrid" style="grid-template-columns:repeat(2,1fr)">${PAYERS.map(p => stat(p,p+' '+Z('paid first','垫的'))).join('')}${stat('',Z('Not known who paid','还不知道谁付'))}</div>`
+      +`<div class="hint" style="margin-bottom:8px">${Z('Paying back is recorded in Kedai Runcit, Petty Cash. Not here.','还钱在 Kedai Runcit 的 Petty Cash 记，不在这里。')}</div>`
+      +pills([['ALL',Z('Everyone','全部')],...PAYERS.map(p => [p,p]),...(part('').length?[['NONE',Z('Not known','还不知道')]]:[])], w, "App.cWho")
+      +(keys.length?keys.map(k => { const [m,p] = k.split('|'), g = ls.filter(s => s.date.startsWith(m)&&(s.payer||'')===p), paid = g.filter(s => s.claim), left = g.filter(s => !s.claim), bad = g.filter(s => missing(s).length||(s.unsure||[]).length).length;
+        return `<div class="card" style="padding:10px 14px"><div class="line"><span><b style="font-size:17px">${esc(monZ(m))}</b><div class="hint">${p?Z(`Paid first by ${p}`,`${p} 垫的`):Z('Not known who paid','还不知道谁付')} · ${g.length} ${Z('slips','张单')}</div></span><strong style="font-size:19px">${RM(sum(g,'paid'))}</strong></div>${g.map(s => `<div class="line" style="padding:5px 0;cursor:pointer" onclick="App.go('slip',{id:'${s.id}'})"><span>${dm(s.date)} · ${esc(s.brand)} <span class="hint">${useIco(s.use)} ${esc(useZ(s.use))}</span>${s.payerGuess?` <span class="tag warn">${esc(p)}？</span>`:''}</span><span>${RM(s.paid)}</span></div>`).join('')}${paid.length?`<div class="line" style="padding:6px 0"><span style="color:var(--green);font-weight:700">✓ ${Z('Paid back to','已还')} ${esc(p)} · ${[...new Set(paid.map(s => s.claim.date).filter(Boolean))].sort().map(dm).join('、')}</span><span>${RM(sum(paid,'paid'))}</span></div>${left.length?`<div class="line" style="padding:6px 0"><span><b>${Z('Not paid back yet','还没还')}</b> · ${left.length} ${Z('slips','张')}</span><b>${RM(sum(left,'paid'))}</b></div>`:''}`:''}${bad?`<div class="hint" style="color:var(--warn)">${Z(`${bad} still to check`,`还有 ${bad} 张要核对`)}</div>`:''}${p?`<button class="btn primary block" style="margin-top:8px" onclick="App.rFrom('${m}','${p}')">🖨️ ${Z('Make the claim list','做报账单')} · ${RM(sum(g,'paid'))}</button>`:`<button class="btn block" style="margin-top:8px" onclick="App.fixStart()">🔎 ${Z('Fill in who paid','补谁付')}</button>`}</div>`; }).join(''):`<div class="empty">${Z('Nothing here.','没有。')}</div>`);
+  }
+  function cWho(w){ ui.w = w; const y = scrollY; render(); scrollTo(0,y); }
+
+  /* ---------- for accountant and auditor ---------- */
+  const R0 = () => ({m:'', from:'', to:'', who:'ALL', co:'ALL', use:'ALL', pics:true, cover:true});
+  let R = R0();
+  function rFrom(m,p){ R = {...R0(), m, who:p}; go('report'); }
+  function rRows(){ return live().filter(s => (!R.m||s.date.startsWith(R.m)) && (R.m||!R.from||s.date>=R.from) && (R.m||!R.to||s.date<=R.to) && (R.who==='ALL'||s.payer===R.who) && (R.co==='ALL'||s.company===R.co) && (R.use==='ALL'||(R.use==='CARS'?!!carOf(s.use):R.use==='FARMS'?isFarm(s.use):s.use===R.use))); }
+  const REM = {payer:'Payer not confirmed yet', guess:'Payer inferred from the payment card, to be confirmed', use:'Vehicle or farm not confirmed yet', prepay:'Prepay receipt, printed before fuelling and marked not final', receipt:'Receipt number missing or not readable', time:'Time not readable', date:'Date digits are faint', mixed:'Two farm slips were mixed up, so the two farms were assigned either way round', noslip:'No slip, recorded by hand', fuel:'Fuel type differs from the vehicle', round:'RM 0.01 rounding on the receipt'};
+  function remarks(s){ const u = s.unsure||[], g = s.flags||[]; return [!s.payer&&'payer', s.payer&&s.payerGuess&&'guess', !s.use&&'use', g.includes('prepay')&&'prepay', (!s.receipt||u.includes('receipt'))&&'receipt', (!s.time||u.includes('time'))&&'time', u.includes('date')&&'date', g.includes('mixed')&&'mixed', s.noSlip&&'noslip', wrongFuel(s)&&'fuel', g.includes('round')&&'round'].filter(Boolean); }
+  const dMy = s => s.slice(8,10)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+  const fuelE = f => f==='DIESEL'?'Diesel':f||'-', useE = u => !u?'To confirm':isFarm(u)?u+' farm':u;
+  /* one table of facts; PDF, print and Excel all use this, so they can never differ */
+  function reportData(rows){
+    const used = []; const list = rows.map((s,i) => ({n:i+1, s, date:dMy(s.date), time:(s.unsure||[]).includes('time')?'':(s.time||''), station:s.station||s.brand, receipt:s.receipt||'-', use:useE(s.use), fuel:fuelE(s.fuel), litre:Number(s.litre), price:Number(s.price)||0, gross:Number(s.gross)||Number(s.paid), subsidy:Number(s.subsidy)||0, paid:Number(s.paid), payer:s.payer?(s.payer+(s.payerGuess?' ?':'')):'?', rem:remarks(s).map(k => { if(!used.includes(k)) used.push(k); return String.fromCharCode(97+used.indexOf(k)); }).sort().join(' ') }));
+    const grp = (fn, order) => { const m = new Map(); for(const r of list){ const k = fn(r); if(!m.has(k)) m.set(k, []); m.get(k).push(r); } return [...m].map(([k,v]) => ({k, n:v.length, litre:litres(v), gross:sum(v,'gross'), subsidy:sum(v,'subsidy'), paid:sum(v,'paid')})).sort((a,b) => order(a.k)-order(b.k)||String(a.k).localeCompare(String(b.k))); };
+    const dates = rows.map(s => s.date).sort(), cos = [...new Set(rows.map(s => s.company))], uo = [...CARS.map(c => c.id),...FARMS.map(f => f+' farm'),'To confirm'], po = [...PAYERS,'Petty Cash','Not confirmed'];
+    return {cover:R.cover, company:cos.map(c => COMPANIES[c]).join(' / '), claimant:R.who==='ALL'?'All':R.who, from:dates[0]||'', to:dates[dates.length-1]||'', list, legend:used.map((k,i) => [String.fromCharCode(97+i),REM[k]]), total:{litre:litres(list), gross:sum(list,'gross'), subsidy:sum(list,'subsidy'), paid:sum(list,'paid')},
+      byWho:grp(r => r.s.payer||'Not confirmed', k => po.indexOf(k)), byUse:grp(r => r.use, k => uo.indexOf(k)), byMonth:grp(r => r.s.date.slice(0,7), () => 0),
+      no:'FC-'+(cos.length===1?cos[0]:'ALL')+'-'+((dates[0]||today()).slice(0,7).replace('-',''))+((dates[0]||'').slice(0,7)!==(dates[dates.length-1]||'').slice(0,7)?'-'+dates[dates.length-1].slice(0,7).replace('-',''):'')+'-'+(R.who==='ALL'?'ALL':R.who==='Petty Cash'?'PC':R.who), made:dMy(today())}; }
+  function report(){
+    const rows = rRows(), months = [...new Set(live().map(s => s.date.slice(0,7)))].sort().reverse(), bad = rows.filter(s => remarks(s).length).length, nm = rows.filter(s => s.photos.length&&!s.photos.some(p => (p.masks||[]).length||p.covered)&&!s.noMask).length;
+    return hero('🖨️', Z('For accountant and auditor','给会计和审计'), Z('Numbered list first, then every slip with the same number','先是编号清单，后面每张单同一个号码'))
+      +`<div class="card" style="padding:12px 14px"><div class="field"><label>${Z('Month','月份')}</label>${pills([['',Z('All','全部')],...months.map(m => [m,monZ(m)])], R.m, "App.rM")}</div>${R.m?'':`<div class="btnrow" style="margin-bottom:12px"><input type="date" value="${R.from}" onchange="App.rSet('from',this.value)"><span>→</span><input type="date" value="${R.to}" onchange="App.rSet('to',this.value)"></div>`}
+        <div class="field"><label>${Z('Who paid','谁付的')}</label>${pills([['ALL',Z('Everyone','全部')],...BUYERS.map(p => [p,p])], R.who, "App.rWho")}</div>
+        <div class="field"><label>${Z('Used by','用在哪里')}</label>${pills([['ALL',Z('All','全部')],['CARS',Z('Cars','车')],['FARMS',Z('Farms','园')],...CARS.map(c => [c.id,c.id]),...FARMS.map(f => [f,f])], R.use, "App.rUse")}</div>
+        <div class="field"><label>${Z('Company','公司')}</label>${pills([['ALL',Z('All','全部')],...Object.entries(COMPANIES)], R.co, "App.rCo")}</div></div>`
+      +`<div class="statgrid"><div class="stat"><strong>${rows.length}</strong><span>${Z('slips','张单')}</span></div><div class="stat"><strong>${litres(rows).toFixed(1)}</strong><span>${Z('litres','公升')}</span></div><div class="stat"><strong>${RM(sum(rows,'paid'))}</strong><span>${Z('actually paid','实际付')}</span></div></div>`
+      +(bad?`<div class="note warn">⚠️ ${Z(`${bad} slips have a remark, such as who paid or which car. The list shows it, nothing is hidden.`,`${bad} 张有备注，例如谁付、哪辆车还没定。清单上会写明，不会藏起来。`)}</div>`:'')
+      +`<label class="checkrow" style="margin:10px 0"><input type="checkbox" ${R.pics?'checked':''} onchange="App.rSet('pics',this.checked)">${Z('Attach the slip photos','后面附上每张单的照片')}</label><label class="checkrow" style="margin:10px 0"><input type="checkbox" ${R.cover?'checked':''} onchange="App.rSet('cover',this.checked)">${Z('Cover card and MyKad numbers','遮住卡号和 MyKad 号码')}</label>`
+      +(R.pics&&R.cover&&nm?`<div class="hint" style="margin-bottom:8px">${Z(`${nm} slips have nothing covered. Look at them before you send.`,`${nm} 张没有遮过任何号码，给出去前先看一眼。`)}</div>`:'')
+      +(rows.length?`<button class="btn primary block" style="min-height:54px;font-size:17px" onclick="App.pdfSave()">📄 ${Z('Make PDF','做 PDF')}</button><div class="btnrow"><button class="btn grow" onclick="App.printNow()">🖨️ ${Z('Print','列印')}</button><button class="btn grow" onclick="App.xlsx()">⬇ Excel</button></div>`:`<div class="empty">${Z('Nothing here.','没有。')}</div>`)
+      +(rows.length?`<div class="sectionhead">${Z('On the list','清单里有')}</div><div class="card" style="padding:8px 14px">${rows.map(line).join('')}</div>`:'')+'<div id="printarea" class="vg-print"></div>'; }
+  function rSet(k,v){ R[k] = v; const y = scrollY; render(); scrollTo(0,y); }
+  const rM = v => rSet('m',v), rWho = v => rSet('who',v), rUse = v => rSet('use',v), rCo = v => rSet('co',v);
+  async function slipJpg(p, max=1500){ const im = await loadImg(await fileUrl(p.copy)); const c = paint(im, R.cover?(p.masks||[]):[], max); const b = await new Promise(r => c.toBlob(r,'image/jpeg',.78)); return {bytes:new Uint8Array(await b.arrayBuffer()), w:c.width, h:c.height, url:() => URL.createObjectURL(b)}; }
+  async function pdfSave(){ const rows = rRows(); if(!rows.length) return; busy(1); toast(Z('Making the PDF…','正在做 PDF…'));
+    try{ const L = await loadLib(PDFLIB_SRC, () => window.PDFLib, Z('PDF tool did not load. Check the internet.','PDF 工具没载到，请看网络。')), D = reportData(rows), pics = []; if(R.pics) for(const r of D.list) for(const p of r.s.photos) pics.push({r, img:await slipJpg(p)}); const bytes = await makePdf(L, D, pics); await saveFile(`${D.no}.pdf`, new Blob([bytes],{type:'application/pdf'})); toast(Z('PDF ready','PDF 好了')); }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+  function printHtml(D, pics){ const n2 = x => Number(x).toFixed(2), td = (v,r) => `<td${r?' class="r"':''}>${v}</td>`, small = (t,g,l) => `<table class="vg-s"><tr><th>${t}</th><th class="r">Slips</th><th class="r">Litres</th><th class="r">Paid RM</th></tr>${g.map(x => `<tr>${td(esc(l?l(x.k):x.k))}${td(x.n,1)}${td(x.litre.toFixed(3),1)}${td(n2(x.paid),1)}</tr>`).join('')}</table>`;
+    return `<section><div class="vg-h"><div><h2>${esc(D.company)}</h2><h1>Fuel claim</h1></div><div class="r">No. ${esc(D.no)}<br>Period ${dMy(D.from)} to ${dMy(D.to)}<br>Claimant: ${esc(D.claimant)}<br>Prepared ${D.made}</div></div><table class="vg-t"><thead><tr><th>No.</th><th>Date</th><th>Time</th><th>Station</th><th>Receipt no.</th><th>Vehicle / farm</th><th>Fuel</th><th class="r">Litres</th><th class="r">RM / L</th><th class="r">Before subsidy</th><th class="r">Subsidy</th><th class="r">Paid RM</th><th>Paid by</th><th>Remark</th></tr></thead><tbody>${D.list.map(r => `<tr>${td(r.n)}${td(r.date)}${td(r.time||'-')}${td(esc(r.station))}${td(esc(r.receipt))}${td(esc(r.use))}${td(r.fuel)}${td(r.litre.toFixed(3),1)}${td(r.price?n2(r.price):'-',1)}${td(n2(r.gross),1)}${td(n2(r.subsidy),1)}${td('<b>'+n2(r.paid)+'</b>',1)}${td(esc(r.payer))}${td(r.rem)}</tr>`).join('')}<tr class="tot"><td colspan="7">Total · ${D.list.length} slips</td>${td(D.total.litre.toFixed(3),1)}<td></td>${td(n2(D.total.gross),1)}${td(n2(D.total.subsidy),1)}${td(n2(D.total.paid),1)}<td></td><td></td></tr></tbody></table>${D.legend.length?`<p class="vg-l"><b>Remarks</b> ${D.legend.map(([a,b]) => `<span><b>${a}</b> ${b}.</span>`).join(' ')}</p>`:''}<div class="vg-3">${small('Paid by',D.byWho)}${small('Vehicle / farm',D.byUse)}${small('Month',D.byMonth,m => m.slice(5)+'/'+m.slice(0,4))}</div><div class="vg-sign">${['Prepared by','Checked by','Approved by'].map(x => `<div><b>${x}</b><i></i>Signature<i></i>Name<i></i>Date</div>`).join('')}</div></section>${pics.length?`<section class="vg-slips">${pics.map(p => `<figure><figcaption>No. ${p.r.n} · ${p.r.date} · RM ${n2(p.r.paid)}<br><small>${esc(p.r.station)} · ${esc(p.r.receipt)}</small></figcaption><img src="${p.src}" alt=""></figure>`).join('')}</section>`:''}`; }
+  async function printNow(){ const rows = rRows(); if(!rows.length) return; busy(1); try{ const D = reportData(rows), pics = []; if(R.pics) for(const r of D.list) for(const p of r.s.photos) pics.push({r, src:(await slipJpg(p,1300)).url()}); $('#printarea').innerHTML = printHtml(D,pics); await Promise.all([...document.querySelectorAll('#printarea img')].map(i => i.decode().catch(() => {}))); const t = document.title; document.title = D.no; window.print(); setTimeout(() => document.title = t, 1000); }catch(e){ toast(errT(e)); }finally{ busy(0); } }
+  async function xlsx(){ const rows = rRows(); if(!rows.length) return; const D = reportData(rows); try{ await downloadXlsx(`${D.no}.xlsx`,'Fuel claim',`${D.company} · Fuel claim ${D.no} · ${dMy(D.from)} to ${dMy(D.to)} · Claimant ${D.claimant}`,['No.','Date','Time','Station','Receipt No.','Vehicle / Farm','Fuel','Litres','RM per Litre','Before Subsidy (RM)','Subsidy (RM)','Paid (RM)','Paid by','Remark'], D.list.map(r => [r.n,r.date,r.time,r.station,r.receipt,r.use,r.fuel,r.litre,r.price,r.gross,r.subsidy,r.paid,r.payer,remarks(r.s).map(k => REM[k]).join('; ')]),[1,2,4],[['TOTAL','','','','','','',D.total.litre,'',D.total.gross,D.total.subsidy,D.total.paid,'','']]); toast(Z('Excel ready','Excel 好了')); }catch(e){ toast(errT(e)); } }
+
+  /* ---------- cars and farms ---------- */
+  function cars(){ const ls = live().filter(s => !ui.m||s.date.startsWith(ui.m)), months = [...new Set(live().map(s => s.date.slice(0,7)))].sort().reverse(), cell = (u,f) => { const x = ls.filter(s => (s.use||'')===u); return `<button type="button" class="homequick mg-tile${u?'':' mg-alert mg-span'}" onclick="App.${u?`carOpen('${u}')`:'fixStart()'}"><span class="aico">${useIco(u)}</span><b>${esc(u||Z('Not chosen yet','还没选'))}</b><span class="mg-label">${f}</span><span class="mg-stat">${RM(sum(x,'paid'))}</span><small>${x.length} ${Z('slips','张')} · ${litres(x).toFixed(1)} L</small></button>`; };
+    return hero('🚗', Z('Cars and farms','车和园'), Z('How much fuel each one used','每辆车、每个园用了多少油'))+pills([['',Z('All','全部')],...months.map(x => [x,monZ(x)])], ui.m||'', "App.fMonth")
+      +`<div class="sectionhead">${Z('Cars','车')}</div><div class="mg-grid">${CARS.filter(c => c.active || ls.some(s => s.use===c.id)).map(c => cell(c.id,fuelZ(c.fuel))).join('')}</div><div class="sectionhead">${Z('Used in the farm','园里用')}</div><div class="mg-grid">${FARMS.map(f => cell(f,Z('Machines in the farm','园里的机器'))).join('')}</div>${ls.some(s => !s.use)?`<div class="mg-grid">${cell('','')}</div>`:''}`; }
+  function carOpen(u){ go('car',{u}); }
+  function carPage(){ const ls = live().filter(s => s.use===ui.u).reverse(); return hero(useIco(ui.u), esc(useZ(ui.u)), carOf(ui.u)?fuelZ(carOf(ui.u).fuel):'', 'cars')+`<div class="statgrid"><div class="stat"><strong>${ls.length}</strong><span>${Z('slips','张')}</span></div><div class="stat"><strong>${litres(ls).toFixed(1)}</strong><span>${Z('litres','公升')}</span></div><div class="stat"><strong>${RM(sum(ls,'paid'))}</strong><span>${Z('actually paid','实际付')}</span></div></div><div class="card" style="padding:8px 14px">${ls.length?ls.map(line).join(''):`<div class="empty">${Z('Nothing here.','没有。')}</div>`}</div>`; }
+
+  /* ---------- settings ---------- */
+  function settings(){ return hero('⚙', Z('Settings','设定'), '')+`<div class="card" style="padding:12px"><div class="line" style="border:0"><span>${Z('Signed in as','登入的人')}</span><b>${esc(ME())}${WHO.payer&&WHO.payer!==ME()?' · '+esc(WHO.payer):''}</b></div><div class="line" style="border:0"><span>${Z('Read figures automatically','自动读单上的数字')}</span><span class="seg">${[[true,Z('On','开')],[false,Z('Off','关')]].map(([v,l]) => `<button class="${(lsGet(LSK+'read',true)!==false)===v?'on':''}" onclick="App.setRead(${v})">${l}</button>`).join('')}</span></div><div class="hint">${Z('Read on this phone. The photo is not sent anywhere.','在这支手机里读，照片不会传出去。')}</div></div>`
+      +`<div class="card" style="padding:8px 14px"><div class="sectionhead" style="margin-top:4px">${Z('Cars and farms','车和园')}</div>${CARS.map(c => row('🚗 '+c.id,fuelZ(c.fuel))).join('')}${FARMS.map(f => row('🌱 '+f,Z('Farm use','园里用'))).join('')}</div>`
+      +(QS.has('import')?`<div class="card" style="padding:12px 14px"><div class="sectionhead" style="margin-top:0">${Z('Bring in old slips','放进旧油单')}</div><div class="hint">${Z('Choose the file Claude gave you. Slips already in are skipped.','选 Claude 给你的那个档。已经在里面的不会重复。')}</div><button class="btn primary block" style="margin-top:8px" onclick="App.importPick()">📥 ${Z('Choose the file','选档案')}</button><div id="vg-imp"></div></div>`:''); }
+  function setRead(v){ lsSet(LSK+'read',v); render(); }
+  /* one-time: slips read from the old WhatsApp files, prepared as one file. Goes through the same checks as a scanned slip */
+  function importPick(){ const el = document.createElement('input'); el.type = 'file'; el.accept = '.json,application/json'; el.onchange = () => { if(el.files[0]) importRun(el.files[0]); }; el.click(); }
+  async function importRun(f){ const say = h => { const e = $('#vg-imp'); if(e) e.innerHTML = h; }; let d; try{ d = JSON.parse(await f.text()); if(d.kind!=='vehiclego-slips' || !Array.isArray(d.slips)) throw 0; }catch(e){ return toast(Z('This is not the right file','不是这个档')); }
+    busy(1); let ok = 0, had = 0; const bad = [];
+    try{ for(const [i,s] of d.slips.entries()){ say(`<div class="note">${Z('Putting in','正在放')} ${i+1} / ${d.slips.length}</div>`); if(byId(s.id)){ had++; continue; }
+        try{ for(const k of new Set(s.photos.flatMap(p => [p.orig,p.copy]).filter(Boolean))){ const x = d.files[k]; if(!x) throw new Error('The photo did not reach the server'); const bin = atob(x.b64), u = new Uint8Array(bin.length); for(let j = 0; j < bin.length; j++) u[j] = bin.charCodeAt(j); await Store.up(k, {type:x.type, buf:u.buffer}); } put((await rpc('fuel_save', {action:'SAVE', slip:s, from:'IMPORT'})).slip); ok++; }catch(e){ bad.push(`${dm(s.date)} · ${RM(s.paid)}：${errT(e)}`); } }
+    }finally{ busy(0); }
+    say(`<div class="note ${bad.length?'bad':''}">✓ ${Z('Put in','放进')} ${ok} ${Z('slips','张')}${had?` · ${Z('already there','本来就有')} ${had}`:''}${bad.length?`<br>✗ ${bad.map(esc).join('<br>✗ ')}`:''}<br>${Z('Now in the system','现在系统里')} ${live().length} ${Z('slips','张')} · ${RM(sum(live(),'paid'))}</div>`); }
+
+  /* ---------- frame ---------- */
+  const PAGES = {home, scan, crop, form, slips, slip:slipPage, fix:fixPage, mask:maskPage, claim, report, cars, car:carPage, settings};
+  const AREAS = {scan:'SCAN',crop:'SCAN',form:'SCAN',slips:'SLIPS',slip:'SLIPS',fix:'SLIPS',mask:'SLIPS',claim:'CLAIM',report:'REPORT',cars:'VEHICLES',car:'VEHICLES',settings:'SETTINGS'};
+  function render(){ if(!ready) return; $('#app').innerHTML = (PAGES[ui.view]||home)(); const h = [...$('#app').children].find(e => e.classList.contains('hero')||e.classList.contains('homehead')); if(h){ h.classList.add('mg-pagehead'); const t = h.querySelector('h1'), ar = AREAS[ui.view]; if(t&&ar) t.insertAdjacentHTML('beforebegin', `<span class="mg-context">${ar}</span>`); h.querySelectorAll(':scope > button.btn').forEach(b => b.classList.add('mg-back')); } if(ui.view==='crop') cropDraw(); if(ui.view==='mask') maskDraw(); fillPhotos(); }
+  function go(v, x, pop){ if(v!=='crop'&&ui.view==='crop'&&v!=='form'){ SC = null; QUE = []; } ui = {view:v, ...(x||{})}; if(!pop) try{ history.pushState({ui},''); }catch(e){} render(); scrollTo(0,0); }
+  const fSet = f => { ui.f = f; render(); }, fMonth = m => { ui.m = m; render(); };
+  function setLang(l){ OL = l==='en'?'en':'zh'; lsSet(LSK+'lang',OL); head(); render(); }
+  function head(){ document.documentElement.lang = OL; $('#hdr').innerHTML = `<span class="brand">🚗 ${APP_NAME}</span><span class="ver">${Z('Management','管理')} · v${APP_VERSION}</span><div class="lang">${[['zh','中文'],['en','EN']].map(([k,v]) => `<button class="${OL===k?'on':''}" onclick="App.setLang('${k}')">${v}</button>`).join('')}</div>`; }
+  const login = msg => { $('#app').innerHTML = `<div class="gate"><p>${esc(msg)}</p><a class="btn primary" style="display:inline-flex;align-items:center;justify-content:center;text-decoration:none" href="../index.html">← ${Z('Home page, sign in','回主页登入')}</a></div>`; };
+  async function start(){ document.body.classList.add('mgr','manager-ux'); head(); gate(Z('Loading…','载入中…'));
+    let session = null; try{ session = sb ? (await sb.auth.getSession()).data.session : null; }catch(e){} if(!session) return login(Z('Please sign in first.','请先登入。'));
+    try{ await Store.init(); await pull(); }catch(e){ if(/Not allowed|permission denied|JWT/i.test(e.message)) return login(Z('This account cannot open VehicleGo.','这个账号不能打开 VehicleGo。')); $('#app').innerHTML = `<div class="gate"><p>${esc(errT(e))}</p><button class="btn primary" onclick="App.start()">${Z('Try again','再试')}</button></div>`; return; }
+    const d = lsGet(LSK+'draft',null); if(d&&d.id&&(!d.edit||byId(d.id))){ FM = {...d, reading:d.reading==='on'?'':d.reading}; } else await Store.wipe();
+    if(ready) return render(); ready = true;
+    document.addEventListener('visibilitychange', async () => { if(document.hidden || Date.now()-MONEY_AT < 30000 || ['form','crop','mask'].includes(ui.view)) return; try{ await pull(); const y = scrollY; render(); scrollTo(0,y); }catch(e){ toast(errT(e)); } });
+    addEventListener('popstate', e => { closeModal(); const u = e.state?.ui||{view:'home'}; go(['crop','form','mask'].includes(u.view)&&!(u.view==='form'&&FM)?'home':u.view,u,true); }); try{ history.replaceState({ui},''); }catch(e){} render(); }
+  return {start, go, setLang, fSet, fMonth, fixStart, fixUse, fixPay, fixSkip, voidAsk, voidDo, unvoid, edit, pick, noSlip, cropDo, cropClear, cropSkip, cropOk, fSetV, fUse, fPay, fBrand, fFuel, fCo, formClose, formDrop, formDropDo, formSave, maskStart, maskUndo, maskPick, maskSave, cWho, rFrom, rSet, rM, rWho, rUse, rCo, pdfSave, printNow, xlsx, carOpen, setRead, importPick,
+    _t:{importRun, pull, rRows, reportData, printHtml, take, autoQuad, flatten, clearer, readSlip, state:() => ({S, ui, FM, SC, MK, R}), R:v => { R = {...R0(),...v}; }}};
+})();
+window.App = App;
+window.addEventListener('load', () => App.start());
+</script>
+</body></html>
