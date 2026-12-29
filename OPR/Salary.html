@@ -143,6 +143,12 @@ tr:hover td{background:#fafaf8;}
 .fd-each{margin-top:8px;background:#fce8e6;color:var(--red);border-radius:8px;padding:7px 10px;font-size:13px;font-weight:600}
 .fd-save{width:100%;margin-top:14px;padding:12px;border:0;border-radius:10px;background:var(--acc);color:#fff;font-size:15px;font-weight:700;cursor:pointer}
 .fd-del{width:100%;margin-top:8px;padding:10px;border:1.5px solid #f0b8b4;border-radius:10px;background:#fff;font-size:14px;font-weight:600;color:var(--red);cursor:pointer}
+.fd-sub{display:block;font-size:11px;font-weight:500;color:var(--text3);margin-top:2px}
+.fd-when{margin-top:10px;background:var(--accl);color:var(--acc);border-radius:8px;padding:8px 10px;font-size:13px}.fd-when.back{background:#fff4e0;color:#8a5200}
+.fd-ft span{display:block;font-size:12px;font-weight:700;margin-bottom:4px}
+.fd-mx{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid var(--border);border-radius:12px;margin-bottom:8px;font-size:13px;overflow:hidden}
+.fd-mx th{font-size:11px;color:var(--text3);font-weight:600;padding:8px 6px;text-align:right}.fd-mx th:first-child,.fd-mx td:first-child{text-align:left;padding-left:12px}
+.fd-mx td{border-top:1px solid var(--border);padding:8px 6px;text-align:right}.fd-mx td b{font-size:15px}.fd-mx small{display:block;font-size:10.5px;color:var(--text3)}
 .fd-err{color:var(--red);font-size:13px;margin-top:8px;min-height:1px}
 .fd-farm{display:flex;align-items:center;justify-content:space-between;margin:10px 0 6px}
 .fd-farm b{font-size:12px;color:var(--text3);letter-spacing:.06em}
@@ -688,7 +694,7 @@ const REM = { records: [] };
 // -- PERSISTENCE (v57：云端 Supabase，取代 localStorage) ----------------
 // 工人：读写 FarmHub 主资料（hub_worker 等）。其余：读写 salary_ 流水表。
 // 铁律：读不到云端或 0 名工人 → 停下，不写任何东西；只改真的变了的；不删，只作废。
-const APP_VERSION = 136;
+const APP_VERSION = 137;
 const SB_URL = 'https://dittqalvrjiamzdzrskd.supabase.co';
 const SB_KEY = 'sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const sb = supabase.createClient(SB_URL, SB_KEY);
@@ -799,6 +805,8 @@ async function loadData(){
   let pmc = []; try { pmc = await fetchAll('salary_pay_method','worker_id,month,cash_amount', q=>q.eq('method','cash')); } catch(e){ console.warn('pm cash', e); }
   S.pmCash = {}; pmc.forEach(r => { if(r.cash_amount != null) (S.pmCash[r.month] ??= {})[r.worker_id] = Number(r.cash_amount); });
   S.gift = {}; gfr.forEach(r => ((S.gift[r.month] ??= {})[r.worker_id] ??= []).push(Object.assign({}, r.data, {id:r.id})));
+  // v137 (Teo 29/12/2026) 趟的定义、每半个月每个园谁分：只有资料库一处，画面只读
+  await foodRulesLoad();
   S.confirm = {}; cfr.forEach(r => (S.confirm[r.month] ??= {})[r.worker_id] = {st:r.status, note:r.note||'', sent:r.sent_on||'', at:(r.updated_at||'').slice(0,10), by:r.by_name||''});
   S.loans = {};
   const LA = w => S.loans[w] ??= {txn:[], plan:[], months:{}};
@@ -1567,7 +1575,7 @@ function clearAttendance(){if(!confirm('Clear all attendance for this month?'))r
 // ======================================================
 function ensureFood(){const mk=monthKey();if(!S.food[mk])S.food[mk]=[];}
 // ---------- v70 Food：每笔一行 · 那天在职的人分摊 · 每一笔照实算，每个工人整个月加起来才进位到 10 仙 ----------
-let FOOD_VIEW = 'list', FD = null, FD_MODE = 'form';
+let FOOD_VIEW = 'list', FD = null, FD_MODE = 'form', FOOD_RULES = null;
 // v84 食物分摊：2026-09 起、有日期的那一笔 = 当天在职且分享食物的人（自动）＋ 单笔手动加的 − 单笔手动拿掉的。补入职 / 停工日会自动重算
 const FOOD_AUTO_START = '2026-09';
 function foodLive(r, mk){ return mk >= FOOD_AUTO_START && !!(r && r.date); }
@@ -1575,10 +1583,31 @@ function foodAutoIds(mk, date){ return foodAutoOn(mk, date).map(w => w.id); }
 function foodApply(mk, date, addIds, removeIds){ const rm = new Set(removeIds||[]), inMonth = new Set(workersInMonth(mk).map(w => w.id)), auto = foodAutoIds(mk, date).filter(id => !rm.has(id)), on = new Set(auto);
   (addIds||[]).forEach(id => { if(inMonth.has(id) && !rm.has(id)) on.add(id); }); return [...on]; }
 function foodExceptions(mk, date, sel){ const auto = new Set(foodAutoIds(mk, date)), s = new Set(sel); return {addIds:[...s].filter(id => !auto.has(id)), removeIds:[...auto].filter(id => !s.has(id))}; }
-function foodIds(r, mk){ if(mk >= '2026-11' && r.date){ if(isLocked(mk)) return r.workerIds || []; return foodAutoIds(mk,r.date); } if(foodLive(r, mk)) return foodApply(mk, r.date, r.addIds, r.removeIds); return r.workerIds || workersInMonth(mk).map(w => w.id); }
+// ---------- v137：按园分摊 + 补扣 ----------
+// 名单（谁、哪个园、几份、谁付）读资料库 salary_food_rules；这里只做除法。锁月时资料库会再算一次，不一样就锁不了
+const FOOD_TRIP_START = '2026-12';   // 从这个月起录单用「哪一趟」
+const foodFarmOn = mk => mk >= FOOD_RULES.farm_from;
+// 补扣（跟 Kedai Runcit 同一种写法）：month = 扣钱的月；没有 date；late_of 原本的月、buy_date 原本的日期、full_total 原本的总额
+const foodBack = r => !!r.late_of, foodDay = r => r.late_of ? r.buy_date : r.date, foodAmt = r => Number(r.late_of ? (r.full_total ?? r.total) : r.total) || 0;
+function foodRuled(r, mk){ return mk >= '2026-11' && !!foodDay(r) && (foodBack(r) || foodFarmOn(mk)); }
+function foodFarm(r){ return r.farm || (/^(AD \d+) · /.exec(r.description || '') || [])[1] || 'ALL'; }
+function foodRoster(mk, half, farm){ const L = ((FOOD_RULES.roster[mk] || {})[half] || []).map(x => ({w:x[0], farm:x[1], u:Number(x[2]), p:x[3] || ''}));
+  if(!foodFarmOn(mk)) return L;
+  if(farm !== 'ALL') return L.filter(x => x.farm === farm);
+  const seen = new Set(); return L.filter(x => !seen.has(x.w) && seen.add(x.w)).map(x => ({...x, u:1})); }
+function foodSplit(r, mk){ // [{w, u, a, p}]：p 空 = 从薪水扣，LEFT = 已离职扣不到，其他 = 那个人付
+  // 锁了的月、补扣的单：照记录里的名单，不重新分。补扣只有名单没有 split（Kedai Runcit 记的）= total 平分
+  const rec = x => ({w:x.w, u:Number(x.u), a:Number(x.a), p:x.p || ''}), here = id => { const w = getWorker(id); return w && workerInMonth(w, mk) ? '' : 'LEFT'; };
+  if(r.split && (foodBack(r) || isLocked(mk))) return r.split.map(rec);
+  if((foodBack(r) && (r.workerIds || []).length) || isLocked(mk)) return (r.workerIds || []).map((w, i, a) => ({w, u:1, a:(Number(r.total)||0) / a.length, p:isLocked(mk) ? '' : here(w)}));
+  const m = foodBack(r) ? r.late_of : mk, L = foodRoster(m, Number(foodDay(r).slice(8,10)) <= 15 ? 1 : 2, foodFarm(r)), t = L.reduce((a, x) => a + x.u, 0);
+  return L.map(x => ({w:x.w, u:x.u, a:foodAmt(r) * x.u / t, p:x.p || here(x.w)})); }
+function foodUnits(r, mk){ return foodRuled(r, mk) ? foodSplit(r, mk).reduce((a, x) => a + x.u, 0) : foodIds(r, mk).length; }
+function foodPaidBy(mk){ const o = {}; (S.food[mk]||[]).forEach(r => { if(!foodRuled(r, mk)) return; let rest = foodAmt(r); foodSplit(r, mk).forEach(x => { rest -= x.a; if(x.p) o[x.p] = (o[x.p] || 0) + x.a; }); if(rest > 0.02) o.LEFT = (o.LEFT || 0) + rest; }); Object.keys(o).forEach(k => o[k] = r2(o[k])); return o; }
+function foodIds(r, mk){ if(foodRuled(r, mk)) return foodSplit(r, mk).filter(x => !x.p).map(x => x.w); if(mk >= '2026-11' && r.date){ if(isLocked(mk)) return r.workerIds || []; return foodAutoIds(mk,r.date); } if(foodLive(r, mk)) return foodApply(mk, r.date, r.addIds, r.removeIds); return r.workerIds || workersInMonth(mk).map(w => w.id); }
 function foodEach(total, n){ return n > 0 ? (Number(total)||0) / n : 0; }   // 照实，不进位
 function up10(x){ const sen = Math.round(x * 100 * 1000) / 1000; return Math.ceil(sen / 10 - 1e-6) / 10; }
-function foodShare(r, mk){ return foodEach(r.total, foodIds(r, mk).length); }
+function foodShare(r, mk){ if(foodRuled(r, mk)){ const L = foodSplit(r, mk), x = L.find(y => !y.p); return x ? x.a / x.u : 0; } return foodEach(r.total, foodIds(r, mk).length); }
 function calcFoodDeduct(wid, mk){ const t = (S.food[mk]||[]).reduce((s, r) => s + (foodIds(r, mk).includes(wid) ? foodShare(r, mk) : 0), 0); return mk < NEW_SYS_START ? t : up10(t); }
 function foodTaken(mk){ const ids = new Set(); (S.food[mk]||[]).forEach(r => foodIds(r, mk).forEach(id => ids.add(id))); return r2([...ids].reduce((s, id) => s + calcFoodDeduct(id, mk), 0)); }
 function foodShops(){ return FOOD_SHOPS.filter(x => x.shown).map(x => x.label); }
@@ -1603,33 +1632,177 @@ function foodAutoOn(mk, date){ if(mk >= '2026-11' && date){const [a,b]=foodHalf(
 function fmtDay(d){ if(!d) return ''; const [y,m,dd] = d.split('-').map(Number); return dd + ' ' + MONTHS[m-1].slice(0,3); }
 function renderFood(){
   ensureFood(); const mk = monthKey(), rows = S.food[mk], lock = isLocked(mk), [y, m] = mk.split('-').map(Number);
-  const paid = r2(rows.reduce((s, r) => s + (Number(r.total)||0), 0));
+  const paid = r2(rows.reduce((s, r) => s + foodAmt(r), 0));
   const taken = foodTaken(mk);
   let h = '<div class="av-tabs"><button class="' + (FOOD_VIEW==='list'?'on':'') + '" onclick="FOOD_VIEW=\'list\';renderFood()">Purchases</button><button class="' + (FOOD_VIEW==='worker'?'on':'') + '" onclick="FOOD_VIEW=\'worker\';renderFood()">Per worker</button></div>';
   if(lock) h += '<div class="ad-lock">' + MONTHS[m-1] + ' ' + y + ' is locked. You can look, but not change.</div>';
-  h += '<div class="fd-sum"><div>Daniel paid<b>' + fmtRM(paid) + '</b></div><div>Taken from salary<b>' + fmtRM(taken) + '</b></div>';
-  if(rows.length){ const ex = r2(taken - paid);
-    h += ex >= 0 ? '<div class="full">' + (ex > 0 ? 'Each worker\'s month total is rounded up to the next 10 sen — Daniel gets ' + fmtRM(ex) + ' extra' : 'Matches exactly') + '</div>'
+  h += '<div class="fd-sum"><div>' + (foodFarmOn(mk) ? 'Food bills' : 'Daniel paid') + '<b>' + fmtRM(paid) + '</b></div><div>Taken from salary<b>' + fmtRM(taken) + '</b></div>';
+  const by = foodPaidBy(mk), others = Object.keys(by);
+  if(rows.length){ const ex = r2(taken + others.reduce((a, k) => a + by[k], 0) - paid);
+    others.forEach(k => { h += '<div class="full">' + (k === 'LEFT' ? 'Not collected, worker already left: ' : 'Paid by ' + esc(k) + ', not taken from salary: ') + fmtRM(by[k]) + '</div>'; });
+    h += ex >= 0 ? '<div class="full">' + (ex > 0 ? 'Each worker\'s month total is rounded up to the next 10 sen — ' + (foodFarmOn(mk) ? '' : 'Daniel gets ') + fmtRM(ex) + ' extra' : 'Matches exactly') + '</div>'
                  : '<div class="full bad">' + fmtRM(-ex) + ' not shared — a purchase has nobody picked</div>'; }
   h += '</div>';
+  { const L = lock ? [] : foodMissingLines(mk); if(L.length) h += '<div class="fd-when back" id="fd-missing" style="margin-bottom:8px">' + L.join('<br>') + '<br>Fill it in at Kedai Runcit. If you cannot, add it here.</div>'; }
+  if(foodFarmOn(mk) && rows.length) h += foodMatrix(mk);
   if(FOOD_VIEW === 'worker'){
     const ws = workersInMonth(mk).map(w => { const own = rows.filter(r => foodIds(r, mk).includes(w.id)); return [w, own.length, calcFoodDeduct(w.id, mk), own.reduce((s, r) => s + foodShare(r, mk), 0)]; });
     h += '<div class="ad-fm"><span>EACH WORKER THIS MONTH</span><span>FOOD</span></div><div class="ad-list">'
       + (ws.map(([w, n, t, exact]) => '<div class="ad-row" style="cursor:default"><div class="n">' + esc(w.name) + '<small>' + (n ? n + ' purchase' + (n>1?'s':'') + (mk >= NEW_SYS_START ? ' · ' + exact.toFixed(2) + ' rounded up' : '') : 'No food this month') + '</small></div><div class="fd-amt">' + fmtRM(t) + '</div></div>').join('') || '<div class="ad-row">No workers</div>') + '</div>';
   } else {
     if(!lock) h += '<button class="ad-all" onclick="fdOpen(null)">+ Add purchase</button>';
-    const list = rows.slice().sort((a, b) => (a.date||'9') < (b.date||'9') ? -1 : (a.date||'9') > (b.date||'9') ? 1 : 0);
+    const list = rows.slice().sort((a, b) => (foodDay(a)||'9') < (foodDay(b)||'9') ? -1 : (foodDay(a)||'9') > (foodDay(b)||'9') ? 1 : 0);
     h += '<div class="ad-fm"><span>' + list.length + ' PURCHASE' + (list.length===1?'':'S') + '</span><span>EACH PAYS</span></div>';
     h += list.length ? '<div class="ad-list">' + list.map(r => { const n = foodIds(r, mk).length, wd = r.date ? ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][new Date(r.date + 'T00:00').getDay()] : '';
-        return '<div class="ad-row" onclick="fdOpen(\'' + r.id + '\')"><div class="fd-d">' + wd + '<b>' + (r.date ? Number(r.date.slice(8)) : '—') + '</b></div>'
-          + '<div class="n">' + esc(r.description || 'Purchase') + '<small>' + (r.vendor ? esc(r.vendor) + ' · ' : '') + n + ' people</small></div>'
+        return '<div class="ad-row" onclick="fdOpen(\'' + r.id + '\')">' + (r.round || foodBack(r) ? (d => '<div class="fd-d"><b>' + Number(d.slice(8)) + '</b>' + MONTHS[Number(d.slice(5,7))-1].slice(0,3) + '</div>')(r.round || foodDay(r)) : '<div class="fd-d">' + wd + '<b>' + (r.date ? Number(r.date.slice(8)) : '—') + '</b></div>')
+          + '<div class="n">' + esc(r.description || 'Purchase') + '<small>' + (r.vendor ? esc(r.vendor) + ' · ' : '') + n + ' people' + (fromKedai(r) ? ' · from Kedai Runcit' : '') + (r.round && !foodBack(r) ? ' · for ' + foodHalfLabel(mk, r.date) : '') + (foodBack(r) ? ' · <b style="color:var(--red)">back charge for ' + esc(halfLbl(foodDay(r))) + '</b>' : '') + '</small></div>'
           + '<div class="fd-amt">' + fmtRM(Number(r.total)||0) + '<small>' + foodShare(r, mk).toFixed(2) + ' each</small></div></div>'; }).join('') + '</div>'
       : '<div class="empty"><p>No food bought this month yet</p></div>';
   }
   document.getElementById('food-app').innerHTML = h;
 }
+// 一眼看：半个月 × 园，每人多少
+function foodMatrix(mk){
+  const F = FOOD_RULES.farms, rows = (S.food[mk]||[]).filter(r => foodRuled(r, mk) && !foodBack(r)), last = daysInMonth(...mk.split('-').map(Number)), mm = MONTHS[Number(mk.slice(5))-1].slice(0,3);
+  const cell = (h, f) => { const L = rows.filter(r => (Number(r.date.slice(8)) <= 15 ? 1 : 2) === h && foodFarm(r) === f), n = foodRoster(mk, h, f).filter(x => !x.p).length;
+    return '<td><b>' + fmtNum2(L.reduce((a, r) => a + foodShare(r, mk), 0)) + '</b><small>' + n + ' people · total ' + fmtNum2(L.reduce((a, r) => a + (Number(r.total)||0), 0)) + '</small></td>'; };
+  const cols = [...F, ...(rows.some(r => foodFarm(r) === 'ALL') ? ['ALL'] : [])];
+  return '<table class="fd-mx"><tr><th>Each worker pays</th>' + cols.map(f => '<th>' + (f === 'ALL' ? 'All farms' : esc(f)) + '</th>').join('') + '</tr>'
+    + [[1, '1–15 ' + mm], [2, '16–' + last + ' ' + mm]].map(([h, l]) => '<tr><td>' + l + '</td>' + cols.map(f => cell(h, f)).join('') + '</tr>').join('') + '</table>';
+}
+async function foodRulesLoad(){ const {data, error} = await sb.rpc('salary_food_rules'); if(error || !data || !data.farm_from) throw new Error('Food rules: ' + (error ? error.message : 'empty')); FOOD_RULES = data; }
+// 欠总额的趟：这个月的，加上已经锁了的旧月份的（会在这个月补扣）。名单来自资料库 salary_food_missing，Kedai Runcit 的提醒也读它
+function foodMissing(mk){ return (FOOD_RULES.missing || []).filter(x => x.month === mk || (x.month < mk && isLocked(x.month) && nextOpen(x.month) === mk)); }
+function foodMissingLines(mk){ const g = {}; foodMissing(mk).forEach(x => (g[x.round + '|' + x.state] ??= []).push(x));
+  return Object.values(g).map(L => '<b>' + esc(tripLbl(L[0].round)) + '</b> · ' + L.map(x => esc(x.farm)).join(', ') + (L[0].state === 'TOTAL' ? ': closed, but no Huat Tiong total' : ': not closed yet') + (L[0].month !== mk ? ' <b>(back charge for ' + salName(L[0].month) + ')</b>' : '')); }
+const isHT = v => /^huat t/i.test((v || '').trim());
+const fromKedai = r => r.src === 'KEDAI' || (FOOD_RULES.kedai || []).includes(r.id);
+// 同一趟（或同一天）同一个园的 Huat Tiong 总额只能有一笔；「三个园一起」跟任何一个园都算重复
+function htClash(d, id){ const f = foodFarm(d), day = foodDay(d);
+  return (FOOD_RULES.ht || []).find(x => x.id !== id && (x.round && d.round ? x.round === d.round : x.day === day) && (x.farm === f || x.farm === 'ALL' || f === 'ALL')); }
+function fdShowKedai(r, mk){ const sh = document.getElementById('fd-sheet'); FD = null;
+  const row = (a, b) => '<div class="ad-row" style="cursor:default"><div class="n">' + a + '</div><div class="fd-amt">' + b + '</div></div>', n = foodIds(r, mk).length;
+  sh.innerHTML = '<div class="ad-grab"></div><h3>' + esc(r.description || 'Huat Tiong') + '</h3><div class="fd-when">Filled in at <b>Kedai Runcit</b> when the order was closed. To change it, change it there.</div><div class="ad-list" style="margin-top:10px">'
+    + row('Total of the bill', fmtRM(foodAmt(r))) + (r.round ? row('Delivery', esc(dmy(r.round))) : '') + (r.delivered ? row('Arrived on', esc(dmy(r.delivered))) : '') + row('For', esc(halfLbl(foodDay(r)))) + row(n + ' people', foodShare(r, mk).toFixed(2) + ' each')
+    + '</div><button class="ad-cancel" onclick="fdClose()">Close</button>';
+  document.getElementById('fd-dim').style.display = 'block'; sh.style.display = 'block'; }
+const tripOf = d => FOOD_RULES.rounds.find(r => r.deliver === d);
+const dmy = d => d.slice(8) + '/' + d.slice(5,7);
+const tripLbl = d => dmy(d) + ' delivery';
+function halfLbl(date){ const m = date.slice(0,7); return foodHalfLabel(m, date) + ' ' + m.slice(0,4); }
+function nextOpen(m){ let k = 24; while(isLocked(m) && k-- > 0) m = nextMk(m); return m; }
+// v137 录单：选哪一趟（或买的那天），月份和半月自动归对
+const fdNew = () => !!FD && !!FD.v2;
+function fdWhen(){ // {date 归哪一天, m 东西算哪个月, month 钱在哪个月扣}
+  const t = FD.kind === 'trip' && FD.round ? tripOf(FD.round) : null, date = FD.kind === 'trip' ? (t ? t.salary_date : (FD.round ? FD.keepDate : '')) : FD.date;
+  if(!date) return null; const m = date.slice(0,7);
+  if(FD.id && FD.orig.date === date) return {date, m, month:FD.orig.month};          // 只改金额：留在原来扣钱的月份
+  return {date, m, month:nextOpen(m)}; }
+function fdFarms(){ const w = fdWhen(); return !!w && foodFarmOn(w.m); }
+function fdOpen2(id){
+  const mk = monthKey(), r = id ? (S.food[mk]||[]).find(x => x.id === id) : null, ts = tripChoices(mk);
+  FD = r ? {v2:true, id:r.id, orig:{date:foodDay(r) || '', month:mk}, kind:r.round ? 'trip' : 'day', round:r.round || '', keepDate:foodDay(r), delivered:r.delivered || '', date:r.round ? '' : (foodDay(r) || ''), vendor:r.vendor||'', description:(r.description||'').replace(/^AD \d+ · /, '').replace(/（补扣 \d+ 月）$/, ''), scope:foodFarm(r) === 'ALL' && foodRuled(r, mk) && foodFarmOn(foodDay(r).slice(0,7)) ? 'ALL' : 'FARM', farm:foodFarm(r) === 'ALL' ? '' : foodFarm(r), total:r.total ? String(foodAmt(r)) : '', totals:{}}
+         : {v2:true, id:null, kind:'trip', round:'', delivered:'', date:'', vendor:'', description:'', scope:'FARM', farm:'', total:'', totals:{}};
+  if(!r){ const t = ts.filter(x => x.deliver <= TODAY_KL && !isLocked(x.month)).slice(-1)[0]; if(t) FD.round = t.deliver; }
+  FD_MODE = 'form'; fdDraw2(); document.getElementById('fd-dim').style.display = 'block'; document.getElementById('fd-sheet').style.display = 'block';
+}
+function tripChoices(mk){ // 最近四趟 + 目前看的那个月的两趟
+  const R = FOOD_RULES.rounds, past = R.filter(x => x.from <= TODAY_KL).slice(-4), own = R.filter(x => x.month === mk);
+  return R.filter(x => x.month >= FOOD_TRIP_START && (past.includes(x) || own.includes(x) || (FD && FD.round === x.deliver))); }
+function fdKeep2(){ const g = id => document.getElementById(id); if(!g('fd-what')) return;
+  FD.description = g('fd-what').value; if(g('fd-shop')) FD.vendor = g('fd-shop').value.trim(); if(g('fd-total')) FD.total = g('fd-total').value;
+  if(g('fd-date')) FD.date = g('fd-date').value; if(g('fd-deliv')) FD.delivered = g('fd-deliv').value;
+  document.querySelectorAll('#fd-sheet [data-ft]').forEach(i => FD.totals[i.dataset.ft] = i.value); }
+const fdNum = v => r2(parseFloat(String(v || '').replace(/,/g, '')));
+function fdBills(){ // 这次要存的单 [{farm, total}]
+  if(!fdFarms()) return [{farm:'', total:fdNum(FD.total)}];
+  if(FD.scope === 'ALL') return [{farm:'ALL', total:fdNum(FD.total)}];
+  if(FD.id) return [{farm:FD.farm, total:fdNum(FD.total)}];
+  return FOOD_RULES.farms.map(f => ({farm:f, total:fdNum(FD.totals[f])})).filter(b => b.total > 0); }
+const fdRow = (w, b) => Object.assign({farm:b.farm, description:'', total:b.total}, w.month !== w.m ? {late_of:w.m, buy_date:w.date, full_total:b.total} : {date:w.date});
+function fdEachTxt(){ const w = fdWhen(); if(!w) return '';
+  return fdBills().filter(b => b.total > 0).map(b => { const r = fdRow(w, b), n = foodIds(r, w.month).length;
+    const oth = foodRuled(r, w.month) ? foodSplit(r, w.month).filter(x => x.p) : [], pb = {}; oth.forEach(x => pb[x.p] = (pb[x.p] || 0) + x.a);
+    return (b.farm && b.farm !== 'ALL' ? esc(b.farm) + ' · ' : '') + (n ? n + ' people · each pays ' + fmtRM(foodShare(r, w.month)) : 'Nobody to share') + Object.keys(pb).map(k => ' · ' + (k === 'LEFT' ? 'not collected (left) ' : esc(k) + ' pays ') + fmtRM(pb[k])).join(''); }).join('<br>'); }
+function fdDraw2(){
+  const mk = monthKey(), sh = document.getElementById('fd-sheet'), ts = tripChoices(mk), w = fdWhen(), farms = fdFarms();
+  const day = d => { const x = new Date(TODAY_KL + 'T12:00'); x.setDate(x.getDate() - d); return x.getFullYear() + '-' + pad2(x.getMonth()+1) + '-' + pad2(x.getDate()); };
+  let h = '<div class="ad-grab"></div>';
+  if(FD_MODE === 'shops'){
+    h += '<h3>Shops</h3><p>Hide a shop that was added by mistake. Past purchases keep their shop name.</p><div class="ad-list">'
+      + FOOD_SHOPS.filter(x => x.shown).map(x => '<div class="ad-row" style="cursor:default"><div class="n">' + esc(x.label) + '</div><button class="ad-opt" style="padding:6px 12px;color:var(--red)" data-hide="' + x.id + '">Hide</button></div>').join('') + '</div><button class="fd-save" data-act="back">Done</button>';
+    sh.innerHTML = h; return; }
+  h += '<h3>' + (FD.id ? 'Edit purchase' : 'Add purchase') + '</h3><div class="ad-lbl">Which delivery</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)">'
+    + ts.map(t => '<button class="ad-opt' + (FD.kind === 'trip' && FD.round === t.deliver ? ' on' : '') + '" data-trip="' + t.deliver + '">' + tripLbl(t.deliver) + '<small class="fd-sub">for ' + foodHalfLabel(t.month, t.salary_date) + (isLocked(t.month) ? ' · 🔒' : '') + '</small></button>').join('')
+    + '<button class="ad-opt' + (FD.kind === 'day' ? ' on' : '') + '" data-act="day">Another day<small class="fd-sub">gas · shared · urgent food</small></button></div>';
+  if(FD.kind === 'trip') h += '<div class="ad-lbl">Arrived on</div><input class="fd-in" type="date" id="fd-deliv" value="' + (FD.delivered || (FD.round && FD.round <= TODAY_KL ? FD.round : '')) + '" max="' + TODAY_KL + '" style="padding:8px">';
+  else h += '<div class="ad-lbl">Bought on</div><div class="ad-g" style="grid-template-columns:repeat(3,1fr)">' + [['Today', day(0)], ['Yesterday', day(1)]].map(q => '<button class="ad-opt' + (FD.date === q[1] ? ' on' : '') + '" data-date="' + q[1] + '">' + q[0] + '</button>').join('') + '<input class="fd-in" type="date" id="fd-date" value="' + FD.date + '" min="' + FOOD_TRIP_START + '-01" max="' + TODAY_KL + '" style="padding:8px"></div>';
+  if(w) h += '<div class="fd-when' + (w.month !== w.m ? ' back' : '') + '">' + (w.month !== w.m ? '<b>' + salName(w.m) + ' is locked.</b> Taken from ' + salName(w.month) + ' as a back charge for ' + halfLbl(w.date) : 'Goes into <b>' + salName(w.month) + '</b> · ' + foodHalfLabel(w.m, w.date)) + '</div>';
+  const shops = foodShops(), picked = !FD.newShop && shops.find(v => sameShop(v, FD.vendor)); if(!picked && FD.vendor && !FD.newShop) FD.newShop = true; const typing = FD.newShop || !shops.length;
+  h += '<div class="ad-lbl" style="display:flex;justify-content:space-between">Shop' + (shops.length ? '<span data-act="shops" style="color:var(--acc);font-weight:600;cursor:pointer">Edit list</span>' : '') + '</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)">'
+    + shops.map(v => '<button class="ad-opt' + (picked === v ? ' on' : '') + '" data-shop="' + esc(v) + '">' + esc(v) + '</button>').join('') + (shops.length ? '<button class="ad-opt' + (typing ? ' on' : '') + '" data-act="newshop" style="border-style:dashed">+ New shop</button>' : '') + '</div>'
+    + (typing ? '<input class="fd-in" id="fd-shop" style="margin-top:8px" placeholder="New shop name — it will be added to the list" value="' + (picked ? '' : esc(FD.vendor)) + '">' : '')
+    + '<div class="ad-lbl">What</div><input class="fd-in" id="fd-what" placeholder="e.g. Gas x1" value="' + esc(FD.description) + '">';
+  if(farms) h += '<div class="ad-lbl">Who shares</div><div class="ad-g" style="grid-template-columns:repeat(2,1fr)"><button class="ad-opt' + (FD.scope === 'FARM' ? ' on' : '') + '" data-scope="FARM">Each farm pays its own</button><button class="ad-opt' + (FD.scope === 'ALL' ? ' on' : '') + '" data-scope="ALL">All farms together</button></div>'
+    + (FD.id && FD.scope === 'FARM' ? '<div class="ad-g" style="grid-template-columns:repeat(3,1fr);margin-top:8px">' + FOOD_RULES.farms.map(f => '<button class="ad-opt' + (FD.farm === f ? ' on' : '') + '" data-pf="' + f + '">' + f + '</button>').join('') + '</div>' : '');
+  if(farms && FD.scope === 'FARM' && !FD.id) h += '<div class="ad-lbl">Total of each farm\'s bill (RM)</div><div class="ad-g" style="grid-template-columns:repeat(3,1fr)">' + FOOD_RULES.farms.map(f => '<label class="fd-ft"><span>' + f + '</span><input class="fd-in" inputmode="decimal" data-ft="' + f + '" placeholder="0.00" value="' + esc(FD.totals[f] || '') + '"></label>').join('') + '</div>';
+  else h += '<div class="ad-lbl">Total (RM)</div><input class="fd-in big" id="fd-total" inputmode="decimal" placeholder="0.00" value="' + esc(FD.total) + '">';
+  h += '<div class="fd-each" id="fd-each">' + fdEachTxt() + '</div><button class="ad-cancel" data-act="names" style="margin-top:4px">See names</button><div class="fd-err" id="fd-err"></div><button class="fd-save" data-act="save">Save</button>'
+    + (FD.id ? '<button class="fd-del" data-act="del">Delete purchase</button>' : '') + '<button class="ad-cancel" data-act="cancel">Cancel</button>';
+  sh.innerHTML = h;
+}
+async function fdSave2(){
+  if(FD.busy) return; fdKeep2(); const err = m => { document.getElementById('fd-err').textContent = m; }, w = fdWhen();
+  if(!w) return err(FD.kind === 'trip' ? 'Pick which delivery.' : 'Pick the day it was bought.');
+  if(FD.kind === 'day' && (FD.date > TODAY_KL || FD.date < FOOD_TRIP_START)) return err('Check the date.');
+  if(FD.delivered && FD.delivered > TODAY_KL) return err('Arrived on cannot be in the future.');
+  if(isLocked(w.month)) return err(salName(w.month) + ' is locked.');
+  if(fdFarms() && FD.scope === 'FARM' && FD.id && !FOOD_RULES.farms.includes(FD.farm)) return err('Pick the farm.');
+  const bills = fdBills(); if(!bills.length || bills.some(b => !(b.total > 0))) return err('Type the total.');
+  const none = bills.find(b => !foodIds(fdRow(w, b), w.month).length); if(none) return err((none.farm || 'This half month') + ': nobody to share. Check the workers first.');
+  FD.busy = true; try {
+  if(FD.vendor && !foodShops().some(v => sameShop(v, FD.vendor))){ FD.vendor = FD.vendor.trim().replace(/\s+/g, ' '); try{ await addShop(FD.vendor); }catch(e){ toast('Shop not added to the list: ' + (e.message||e)); } }
+  else if(FD.vendor){ FD.vendor = foodShops().find(v => sameShop(v, FD.vendor)); }
+  const what = FD.description.trim() || (FD.kind === 'trip' ? tripLbl(FD.round) : ''), recs = bills.map(b => {
+    const back = w.month !== w.m, d = {date:w.date, vendor:FD.vendor.trim(), description:(b.farm && b.farm !== 'ALL' ? b.farm + ' · ' : '') + what + (back ? '（补扣 ' + Number(w.m.slice(5)) + ' 月）' : ''), qty:1, unitPrice:b.total, total:b.total, autoSel:true, addIds:[], removeIds:[]};
+    if(b.farm) d.farm = b.farm; if(FD.kind === 'trip'){ d.round = FD.round; d.delivered = FD.delivered || (FD.round <= TODAY_KL ? FD.round : undefined); if(!d.delivered) delete d.delivered; }
+    if(back){ delete d.date; Object.assign(d, {late_of:w.m, buy_date:w.date, full_total:b.total}); d.split = foodSplit(d, w.month); d.total = d.unitPrice = r2(d.split.filter(x => !x.p).reduce((a, x) => a + x.a, 0)); }
+    d.workerIds = foodIds(d, w.month); return d; });
+  // Huat Tiong：先跟资料库核对，同一趟同一个园已经有总额就不给存（Kedai Runcit 可能刚填了）
+  if(isHT(FD.vendor)){ if(!(await waitSynced())) return err('Still saving. Try again.');
+    try { await foodRulesLoad(); } catch(e){ return err('Could not check for a double entry. Try again.'); }
+    const c = recs.map(d => [d, htClash(d, FD.id)]).find(z => z[1]);
+    if(c){ const x = c[1]; return err('Already entered: Huat Tiong · ' + (x.round ? tripLbl(x.round) : fmtDay(x.day)) + ' · ' + (x.farm === 'ALL' ? 'all farms' : x.farm) + ' · ' + fmtRM(Number(x.total) || 0) + (x.src === 'KEDAI' ? '. It came from Kedai Runcit, change it there.' : ' in ' + salName(x.month) + '. Open that one to change it.')); } }
+  // 重复录单：同一趟（或同一天）、同一家、同一个园已经有了 → 先问
+  const dup = []; for(const m in S.food) if(m >= FOOD_TRIP_START) (S.food[m]||[]).forEach(x => recs.forEach(d => { if(x.id !== FD.id && (d.round ? x.round === d.round : (!x.round && foodDay(x) === foodDay(d))) && sameShop(x.vendor, d.vendor) && foodFarm(x) === foodFarm(d)) dup.push([x, m]); }));
+  if(dup.length && !confirm('Already entered:\n' + dup.map(([x, m]) => (x.description || x.vendor || 'Purchase') + ' · ' + fmtRM(foodAmt(x)) + ' · ' + salName(m)).join('\n') + '\n\nSave as another bill?')) return;
+  S.food[w.month] ??= [];
+  if(FD.id){ const from = FD.orig.month, r = S.food[from].find(x => x.id === FD.id); if(!r) return err('This purchase changed. Close and open it again.');
+    ['round','delivered','farm','date','late_of','buy_date','full_total','split'].forEach(k => delete r[k]); Object.assign(r, recs[0]);
+    if(from !== w.month){ S.food[from] = S.food[from].filter(x => x !== r); S.food[w.month].push(r); } }
+  else recs.forEach((d, i) => S.food[w.month].push({id:genId('f') + (recs.length > 1 ? i : ''), ...d}));
+  saveAll(); if(isHT(FD.vendor)) waitSynced().then(ok => ok && foodRulesLoad()).then(() => { if(document.getElementById('fd-missing')) renderFood(); }).catch(e => console.warn(e));
+  if(monthKey() !== w.month){ document.getElementById('gYear').value = w.month.slice(0,4); document.getElementById('gMonth').value = String(Number(w.month.slice(5))); document.getElementById('gMonth').dispatchEvent(new Event('change')); }
+  fdClose(); toast('Saved in ' + salName(w.month) + (recs.length > 1 ? ' · ' + recs.length + ' bills' : ''));
+  } finally { if(FD) FD.busy = false; }
+}
+function fdClick2(b){ const a = b.dataset.act;
+  if(b.dataset.hide || a === 'shops' || a === 'del') return false;                  // 这几个跟旧的一样
+  if(b.dataset.trip){ fdKeep2(); FD.kind = 'trip'; if(FD.round !== b.dataset.trip) FD.delivered = ''; FD.round = b.dataset.trip; fdDraw2(); return true; }
+  if(a === 'day'){ fdKeep2(); FD.kind = 'day'; if(!FD.date) FD.date = TODAY_KL; fdDraw2(); return true; }
+  if(b.dataset.date){ fdKeep2(); FD.date = b.dataset.date; fdDraw2(); return true; }
+  if(b.dataset.shop !== undefined){ fdKeep2(); FD.vendor = b.dataset.shop; FD.newShop = false; fdDraw2(); return true; }
+  if(a === 'newshop'){ fdKeep2(); if(!FD.newShop){ FD.newShop = true; FD.vendor = ''; } fdDraw2(); const i = document.getElementById('fd-shop'); if(i) i.focus(); return true; }
+  if(b.dataset.scope){ fdKeep2(); FD.scope = b.dataset.scope; fdDraw2(); return true; }
+  if(b.dataset.pf){ fdKeep2(); FD.farm = b.dataset.pf; fdDraw2(); return true; }
+  if(a === 'back'){ FD_MODE = 'form'; fdDraw2(); return true; }
+  if(a === 'names'){ fdKeep2(); const w = fdWhen(); if(w) alert(halfLbl(w.date) + '\n' + (fdFarms() ? (FD.scope === 'ALL' ? ['ALL'] : FOOD_RULES.farms) : ['']).map(f => (f && f !== 'ALL' ? f + ': ' : '') + foodIds(fdRow(w, {farm:f, total:1}), w.month).map(id => getWorker(id)?.name || id).sort().join(', ')).join('\n')); return true; }
+  if(a === 'save'){ fdSave2(); return true; }
+  return false; }
 function fdOpen(id){
   const mk = monthKey(); if(isLocked(mk)){ toast('This month is locked'); return; }
+  { const k = id && (S.food[mk]||[]).find(x => x.id === id); if(k && k.src === 'KEDAI') return fdShowKedai(k, mk); }
+  if(mk >= FOOD_TRIP_START) return fdOpen2(id);
   const r = id ? (S.food[mk]||[]).find(x => x.id === id) : null;
   const t = new Date(), today = t.getFullYear() + '-' + pad2(t.getMonth()+1) + '-' + pad2(t.getDate());
   const date = r ? (r.date||'') : (today.slice(0,7) === mk ? today : mk + '-01');
@@ -1638,6 +1811,7 @@ function fdOpen(id){
   FD_MODE = 'form'; fdDraw(); document.getElementById('fd-dim').style.display = 'block'; document.getElementById('fd-sheet').style.display = 'block';
 }
 function fdDraw(){
+  if(fdNew()) return fdDraw2();
   const mk = monthKey(), sh = document.getElementById('fd-sheet'), n = FD.workerIds.length, each = foodEach(parseFloat(FD.total)||0, n);
   const t = new Date(), td = d => { const x = new Date(t); x.setDate(x.getDate() - d); return x.getFullYear() + '-' + pad2(x.getMonth()+1) + '-' + pad2(x.getDate()); };
   let h = '<div class="ad-grab"></div>';
@@ -1691,6 +1865,7 @@ function fdChipTag(mk, w, sel, auto){
   return w.sharesFood === false ? ' <small style="font-weight:500">· by hand</small>' : '';
 }
 function fdKeep(){ // 记住表单里打的字
+  if(fdNew()) return fdKeep2();
   const g = id => document.getElementById(id); if(!g('fd-what')) return;
   FD.description = g('fd-what').value; FD.total = g('fd-total').value; if(g('fd-shop')) FD.vendor = g('fd-shop').value.trim();
 }
@@ -1713,12 +1888,14 @@ async function fdSave(){
   saveAll(); fdClose(); toast('Saved · each pays ' + fmtRM(foodEach(total, data.workerIds.length)));
 }
 document.getElementById('fd-sheet').addEventListener('input', e => {
+  if(fdNew()){ if(e.target.id === 'fd-total' || e.target.dataset.ft){ fdKeep2(); document.getElementById('fd-each').innerHTML = fdEachTxt(); } if(e.target.id === 'fd-shop') FD.vendor = e.target.value.trim(); return; }
   if(e.target.id === 'fd-total'){ const n = FD.workerIds.length, el = document.getElementById('fd-each'); if(el && n) el.textContent = 'Each pays ' + fmtRM(foodEach(parseFloat(e.target.value)||0, n)); }
   if(e.target.id === 'fd-shop'){ FD.vendor = e.target.value.trim(); }
 });
-document.getElementById('fd-sheet').addEventListener('change', e => { if(e.target.id === 'fd-date'){ fdKeep(); fdSetDate(e.target.value); fdDraw(); } });
+document.getElementById('fd-sheet').addEventListener('change', e => { if(fdNew()){ if(e.target.id === 'fd-date'){ fdKeep2(); fdDraw2(); } return; } if(e.target.id === 'fd-date'){ fdKeep(); fdSetDate(e.target.value); fdDraw(); } });
 document.getElementById('fd-sheet').addEventListener('click', e => {
-  const b = e.target.closest('[data-act],[data-date],[data-shop],[data-farm],[data-w],[data-hide]'); if(!b) return;
+  const b = e.target.closest('[data-act],[data-date],[data-shop],[data-farm],[data-w],[data-hide],[data-trip],[data-scope],[data-pf]'); if(!b) return;
+  if(fdNew() && fdClick2(b)) return;
   const mk = monthKey(), a = b.dataset.act;
   if(b.dataset.date){ fdKeep(); fdSetDate(b.dataset.date); fdDraw(); return; }
   if(b.dataset.shop !== undefined){ fdKeep(); FD.vendor = b.dataset.shop; FD.newShop = false; fdDraw(); return; }
@@ -2350,11 +2527,11 @@ function slipV2Html(c){
   if(c.foodRows && c.foodRows.length){
     const CAT = [['pork', /PORK|BABI|ဝက်/i, 'ဝက်သား', 'Pork'], ['gas', /GAS|ဂတ်/i, 'ဂတ်စ်', 'Cooking gas'], ['groc', /GROCER/i, 'ကုန်စုံ', 'Groceries'], ['veg', /HUAT|TIONG|FOOD|SAYUR/i, 'ဟင်းသီးဟင်းရွက် နဲ့ အစားအစာ', 'Vegetables & food']];
     const sums = {}, order = [];
-    c.foodRows.forEach(r => { const k = (CAT.find(x => x[1].test(r.desc || '')) || ['other', null, 'အခြား', 'Other'])[0];
+    c.foodRows.forEach(r => { const k = r.back ? 'back ' + r.back : (CAT.find(x => x[1].test(r.desc || '')) || ['other', null, 'အခြား', 'Other'])[0];
       if(!(k in sums)){ sums[k] = 0; order.push(k); } sums[k] += Number(r.share || 0); });
     if(c.foodRound){ const top = order.reduce((a, k) => sums[k] > (sums[a] || -1) ? k : a, order[0]); sums[top] += c.foodRound; }
-    const name = k => { const x = CAT.find(y => y[0] === k) || ['other', null, 'အခြား', 'Other']; return '<td><span class="my">' + x[2] + '</span></td><td class="e">' + x[3] + '</td>'; };
-    const ord = ['veg', 'groc', 'pork', 'gas', 'other'].filter(k => k in sums);
+    const name = k => { if(k.startsWith('back ')){ const m = k.slice(5); return '<td><span class="my">စားစရိတ် (' + m.slice(5) + '/' + m.slice(0,4) + ')</span></td><td class="e">Food from ' + MONTHS[Number(m.slice(5))-1] + ' ' + m.slice(0,4) + '</td>'; } const x = CAT.find(y => y[0] === k) || ['other', null, 'အခြား', 'Other']; return '<td><span class="my">' + x[2] + '</span></td><td class="e">' + x[3] + '</td>'; };
+    const ord = [...['veg', 'groc', 'pork', 'gas', 'other'].filter(k => k in sums), ...order.filter(k => k.startsWith('back ')).sort()];
     food = '<table class="det"><thead><tr class="h1"><th colspan="3">' + hd('စားစရိတ် အသေးစိတ်', 'FOOD DETAIL') + '</th></tr>'
       + '<tr class="h2"><th class="t" colspan="2">Item</th><th class="r">Your share</th></tr></thead><tbody>';
     ord.forEach((k, i) => { food += '<tr class="' + (i % 2 ? 'a' : '') + '">' + name(k) + '<td class="r">' + RM(Math.round(sums[k] * 100) / 100) + '</td></tr>'; });
@@ -2413,7 +2590,7 @@ function slipV2Ctx(wid, mk){
   const foodPurchases = (S.food[mk]||[]).filter(r => foodIds(r, mk).includes(wid));
   const persItems = (S.personal[mk] && S.personal[mk][wid]) ? S.personal[mk][wid] : [];
   const nx = nextMk(mk), dm = d => d ? d.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$3/$2') : '';
-  const fr = foodPurchases.map(r => ({ ds: dm(r.date), desc: [r.vendor, r.description].filter(Boolean).join(' -- '), total: r.total, cnt: foodIds(r, mk).length || 1, share: foodShare(r, mk) }));
+  const fr = foodPurchases.map(r => ({ ds: dm(r.date), desc: [r.vendor, r.description].filter(Boolean).join(' -- '), total: r.total, cnt: foodIds(r, mk).length || 1, share: foodShare(r, mk), back: r.late_of || '' }));
   const shownF = fr.reduce((t, r) => t + r2(r.share), 0);
   const payees = s.payees || {1:{b:w.beneficiary}, 2:{b:w.beneficiary2}};
   return { title: slipFileName(w, mo, y), name: w.name, monthLabel: monthLabel, paidLabel: MONTHS[Number(nx.slice(5))-1] + ' ' + nx.slice(0,4), nextLabel: MONTHS[Number(nx.slice(5))-1],
@@ -3679,7 +3856,7 @@ async function openLockModal(){
   LOCK_REVIEW_SIGNATURE=lockReviewSignature(mk);
   const short = loanShort(mk).filter(x => !x.decided);
   if(short.length){ goPage('advance'); avDecide(short[0].w.id); toast('Decide the loans first: salary not enough for ' + short.length + ' worker' + (short.length>1?'s':''), 4000); return; }
-  const issues = lockChecks(mk);
+  const issues = lockChecks(mk), miss = foodMissingLines(mk);
   let tot = 0; ws.forEach(w => tot += calcWorkerSummaryLive(w, mk).toTx);
   document.getElementById('modal-title').textContent = 'Lock month: ' + mk;
   document.getElementById('modal-body').innerHTML =
@@ -3688,17 +3865,20 @@ async function openLockModal(){
     + (issues.length
         ? '<div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px;">' + issues.length + ' item(s) to review:</div><div style="max-height:260px;overflow:auto;font-size:12px;border:1px solid var(--border);border-radius:6px;">'
           + issues.map(([w,t]) => '<div style="padding:6px 10px;border-bottom:1px solid var(--border);"><b>' + w.name + '</b> · ' + t + '</div>').join('') + '</div>'
-        : '<div style="font-size:12px;color:var(--grn);font-weight:700;">All checks passed.</div>');
+        : miss.length ? '' : '<div style="font-size:12px;color:var(--grn);font-weight:700;">All checks passed.</div>')
+    + (miss.length ? '<div id="lock-food" style="margin-top:10px;background:#fdecea;border-radius:8px;padding:10px 12px;font-size:13px;line-height:1.6;"><div style="font-weight:700;color:var(--red)">Food bill missing</div>' + miss.join('<br>')
+        + '<br>Fill it in at Kedai Runcit first.<label style="display:flex;gap:8px;margin-top:8px;align-items:flex-start"><input type="checkbox" id="lock-food-ok" onchange="document.getElementById(\'btn-do-lock\').disabled=!this.checked"> <span>Lock without it. It will be a back charge in a later month.</span></label></div>' : '');
   document.getElementById('modal-footer').innerHTML =
     '<button class="btn" onclick="closeModal()">Cancel</button>'
-    + '<button class="btn btn-pri" id="btn-do-lock" onclick="doLockMonth(\'' + mk + '\')">' + (issues.length ? 'I have reviewed — Lock month' : 'Lock month') + '</button>';
+    + '<button class="btn btn-pri" id="btn-do-lock" onclick="doLockMonth(\'' + mk + '\')"' + (miss.length ? ' disabled' : '') + '>' + (issues.length ? 'I have reviewed — Lock month' : 'Lock month') + '</button>';
   document.getElementById('modal-overlay').classList.add('on');
 }
 
 async function doLockMonth(mk){
-  const btn = document.getElementById('btn-do-lock'); if(btn) btn.disabled = true;
+  const btn = document.getElementById('btn-do-lock'), skip = !!document.getElementById('lock-food-ok')?.checked; if(btn) btn.disabled = true;
   if(!(await waitSynced())){ toast('Changes are still saving'); if(btn) btn.disabled=false; return; }
   if(!(await refreshSalaryOfficial())){if(btn)btn.disabled=false;return;}
+  if(foodMissing(mk).length && !skip){ closeModal(); toast('A Huat Tiong total is missing. Fill it in, or tick to lock without it.', 4000); return; }
   if(isLocked(mk)||LOCK_REVIEW_SIGNATURE!==lockReviewSignature(mk)){closeModal();refreshCurrentPage();toast('Salary data changed. Review the latest totals before locking.');return;}
   const slips = workersInMonthLive(mk).map(w => {
     const s = calcWorkerSummaryLive(w, mk);
@@ -4207,8 +4387,9 @@ function smMoneyCard2(rows, mk, compact){
       const tot = Object.values(v).reduce((a, q) => a + Number(q || 0), 0); if(!(tot > 0)) return;
       for(const k in v) if(who[k]) who[k].pers += amt * Number(v[k]) / tot; }));
     ((S.food||{})[mk] || []).forEach(f => { const fr = (pb.food||{})[f.id]; if(!fr) return; const tot = Object.values(fr).reduce((a, v) => a + Number(v || 0), 0); if(!(tot > 0)) return;
-      const ws = (f.workerIds || []).filter(id => ids.has(id)); if(!ws.length) return;
-      for(const k in fr) if(who[k]) who[k].food += Number(f.total || 0) * Number(fr[k]) / tot; });
+      const ws = (foodRuled(f, mk) ? foodSplit(f, mk).map(x => x.w) : (f.workerIds || [])).filter(id => ids.has(id)); if(!ws.length) return;
+      for(const k in fr) if(who[k]) who[k].food += foodAmt(f) * Number(fr[k]) / tot; });
+    const cov = foodPaidBy(mk); for(const k in cov) if(who[k]) who[k].food -= cov[k];   // v137：他自己付的那几份，不用还给他
     PAYERS.forEach(([k]) => { who[k].food = r2(who[k].food); who[k].pers = r2(who[k].pers); });
   }
   const pSum = key => r2(PAYERS.reduce((a, [k]) => a + who[k][key], 0));
@@ -4227,7 +4408,7 @@ function smMoneyCard2(rows, mk, compact){
   const blocks = [
     ['①','#2f80e8','Workers get','transfers (You Send) + cash, without boss adds',gets,M,'Workers / family','transfers ' + fmtNum2(tx) + ' + cash ' + fmtNum2(cash) + ' − ⑦ ' + fmtNum2(extra) + (preAll ? ' · cash includes ' + fmtNum2(preAll) + ' already paid by ' + Object.keys(pre).join(', ') : '')],
     ['②','#8d8d8d','Transfer fees','workers pay',fee,M,'Merchantrade',n(r => r.mFee) + ' transfers'],
-    ['③','#f2994a','Food','shared by everyone',food,M,'The person who paid',PAYERS.map(([k, x]) => x + ' ' + fmtNum2(who[k].food)).join(' · ') + (Math.abs(coFood) > 0.004 ? ' · Company ' + fmtNum2(coFood) : '')],
+    ['③','#f2994a','Food',foodFarmOn(mk) ? 'shared inside each farm' : 'shared by everyone',food,M,'The person who paid',PAYERS.map(([k, x]) => x + ' ' + fmtNum2(who[k].food)).join(' · ') + (Math.abs(coFood) > 0.004 ? ' · Company ' + fmtNum2(coFood) : '')],
     ['④','#bb6bd9','Personal','Kedai Runcit',pers,M,'The person who paid',PAYERS.map(([k, x]) => x + ' ' + fmtNum2(who[k].pers)).join(' · ') + (Math.abs(coPers) > 0.004 ? ' · Company ' + fmtNum2(coPers) : '') + ' (stock: whoever paid for that batch)'],
     ['⑤','#27ae60','Loans repaid','workers pay back the company' + (minus ? ' · minus ' + fmtNum2(minus) + ' becomes a loan' : ''),loan,A,'Company (stays in the company account)','not transferred'],
     ['⑥','#eb5757','HOLD','workers who ran away, not paid yet',held,M,nm[HOLDER] + ' (' + HOLDER + ') keeps it','when the worker comes back, ' + HOLDER + ' pays him'],
