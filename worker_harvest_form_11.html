@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- worker_harvest_form_11 · content v28 · 2026-11-23: same look as the Farm Leader app (gold header, cards, + / − like FoodOrder) — wording, data and WhatsApp text unchanged · v27 2026-11-19: language switch (Burmese default / English / 中文) · v26: no dashed lines on blank Bakul numbers (v25: A group gold · v24: orange · v23: grade colours by family — AA purple) (main dark, Kulit lighter, Putih lightest) · v22: buttons swapped (WhatsApp left, note right), grade labels in DM Sans bold, square boxes · v21: date picked from a calendar, shown DD/MM/YYYY, default today · v20: Preview note button; Bakul sum digits right-aligned, sum lines on the row lines · v19: two steps (harvest at night, Bakul after the lorry) + Owner-only TOTAL for Mah Sing (v18: full Bakul format · v17: grade list · v16: note view · v15: Bakul) -->
+<!-- worker_harvest_form_11 · content v30 · 2026-12-30: farm locks to the Leader phone · v28 · 2026-11-23: same look as the Farm Leader app (gold header, cards, + / − like FoodOrder) — wording, data and WhatsApp text unchanged · v27 2026-11-19: language switch (Burmese default / English / 中文) · v26: no dashed lines on blank Bakul numbers (v25: A group gold · v24: orange · v23: grade colours by family — AA purple) (main dark, Kulit lighter, Putih lightest) · v22: buttons swapped (WhatsApp left, note right), grade labels in DM Sans bold, square boxes · v21: date picked from a calendar, shown DD/MM/YYYY, default today · v20: Preview note button; Bakul sum digits right-aligned, sum lines on the row lines · v19: two steps (harvest at night, Bakul after the lorry) + Owner-only TOTAL for Mah Sing (v18: full Bakul format · v17: grade list · v16: note view · v15: Bakul) -->
 <html lang="en">
 <head>
 <meta charset="UTF-8">
@@ -367,6 +367,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Arial,'Noto Sans Myanmar','M
   </div>
 
   <div class="form-body" id="form-body">
+    <div id="gate-note" style="display:none"></div>
     <div id="bk-pending"></div>
     <div id="mode-bar"></div>
     <!-- DATE -->
@@ -493,7 +494,7 @@ body{font-family:system-ui,-apple-system,'Segoe UI',Arial,'Noto Sans Myanmar','M
 </div>
 
 <div id="toast"></div>
-<script>const APP_VERSION = 29;   // content v29 · 2026-11-23 · ?farm=AD1&lock=1 from the Leader home
+<script>const APP_VERSION = 30;   // content v30 · 2026-12-30 · a farm whose Leader phone is bound needs that phone + PIN (or a signed-in manager); v29 ?farm=AD1&lock=1 from the Leader home
 try{if(document.referrer&&history.length>1)document.getElementById('home-back').classList.add('on')}catch(e){}</script>
 
 <script>
@@ -555,7 +556,8 @@ const L = {
     saved:'✓ စနစ်ထဲ သိမ်းပြီး', notSaved:m => `မသိမ်းရ: ${m} — WhatsApp ကတော့ အဆင်ပြေတယ်`, savedPhone:'ဖုန်းထဲ သိမ်းထား — လိုင်းရရင် တင်ပေးမယ်',
     totEnterDate:'ရက်စွဲ အရင်ရွေးပါ', totSignIn:'Home စာမျက်နှာမှာ အရင် sign in ဝင်ပါ', totNoConn:'လိုင်းမရ — ထပ်ကြိုးစားပါ',
     totNone:d => `${d} အတွက် အစီရင်ခံစာ မရှိသေးပါ`, totMany:(f, n) => `${f}: အစီရင်ခံစာ ${n} ခု — နောက်ဆုံးတစ်ခုကို ယူထား`,
-    totMissing:l => `⚠ မပို့ရသေး: ${l}`, totKg:'kg နဲ့ရေးတာ TOTAL ထဲ မပါ', noTotal:'⚠ ဒီရက်အတွက် စုစုပေါင်း မရှိသေး', gradeHdr:'အဆင့်'
+    totMissing:l => `⚠ မပို့ရသေး: ${l}`, totKg:'kg နဲ့ရေးတာ TOTAL ထဲ မပါ', noTotal:'⚠ ဒီရက်အတွက် စုစုပေါင်း မရှိသေး', gradeHdr:'အဆင့်',
+    gPhone:f => `🔒 ${f} ကို ဒီဖုန်းနဲ့ ပို့လို့မရပါ`, gPhoneSub:'Kedai Runcit ကို ဖွင့်ပြီး 🍆 ကို နှိပ်ပါ', gPin:'🔐 PIN အရင်ရိုက်ပါ', gPinSub:'Kedai Runcit ကို ဖွင့်ပြီး PIN ရိုက်ပါ။ ပြီးရင် 🍆 ကို နှိပ်ပါ', gBtn:'Kedai Runcit ဖွင့်မယ်', savedPin:'ဖုန်းထဲ သိမ်းထား — Kedai Runcit မှာ PIN ရိုက်ပြီးရင် တင်ပေးမယ်'
   },
   en: {
     title:'Harvest WhatsApp Report', date:'Date', farm:'Farm', errDate:'Please pick the date', errFarm:'Please select a farm',
@@ -573,7 +575,8 @@ const L = {
     saved:'✓ Saved to farm system', notSaved:m => `Not saved: ${m} — WhatsApp is still fine`, savedPhone:'Saved on this phone — will upload when there is signal',
     totEnterDate:'Enter the date first', totSignIn:'Sign in on the Home page first', totNoConn:'No connection — try again',
     totNone:d => `No harvest reports for ${d} yet`, totMany:(f, n) => `${f}: ${n} reports — using the latest`,
-    totMissing:l => `⚠ No report yet: ${l}`, totKg:'kg lines are not counted in TOTAL baskets', noTotal:'⚠ No total yet for this date', gradeHdr:'Grade'
+    totMissing:l => `⚠ No report yet: ${l}`, totKg:'kg lines are not counted in TOTAL baskets', noTotal:'⚠ No total yet for this date', gradeHdr:'Grade',
+    gPhone:f => `🔒 ${f} cannot be reported from this phone`, gPhoneSub:'Open Kedai Runcit and tap 🍆', gPin:'🔐 Type your PIN first', gPinSub:'Open Kedai Runcit, type your PIN, then tap 🍆', gBtn:'Open Kedai Runcit', savedPin:'Saved on this phone — will upload after you type your PIN in Kedai Runcit'
   },
   zh: {
     title:'收成回报', date:'日期', farm:'农场', errDate:'请选日期', errFarm:'请选农场',
@@ -591,7 +594,8 @@ const L = {
     saved:'✓ 已存进系统', notSaved:m => `没存进系统：${m}（WhatsApp 照常）`, savedPhone:'先存在手机，有讯号会自动上传',
     totEnterDate:'先选日期', totSignIn:'请先在首页登入', totNoConn:'没有网络，请再试',
     totNone:d => `${d} 还没有回报`, totMany:(f, n) => `${f}：报了 ${n} 次，用最新那次`,
-    totMissing:l => `⚠ 还没报：${l}`, totKg:'kg 那几行不算进 TOTAL', noTotal:'⚠ 这天还没有总数', gradeHdr:'等级'
+    totMissing:l => `⚠ 还没报：${l}`, totKg:'kg 那几行不算进 TOTAL', noTotal:'⚠ 这天还没有总数', gradeHdr:'等级',
+    gPhone:f => `🔒 ${f} 不能用这支手机报`, gPhoneSub:'打开 Kedai Runcit，按 🍆 进来', gPin:'🔐 先输入 PIN', gPinSub:'打开 Kedai Runcit 输入 PIN，再按 🍆 进来', gBtn:'打开 Kedai Runcit', savedPin:'先存在手机，在 Kedai Runcit 输入 PIN 后会自动上传'
   }
 };
 function T(k, ...a) { const v = (L[LANG] && L[LANG][k] !== undefined) ? L[LANG][k] : L.en[k]; return typeof v === 'function' ? v(...a) : (v ?? k); }
@@ -618,6 +622,7 @@ function init() {
   renderBakul();
   if (LOCK) pickFarm(LOCK);
   loadFarms();
+  loadGate();
   flushOutbox();
   renderPending();
   setLang(LANG);
@@ -628,6 +633,26 @@ function init() {
   const pk = document.getElementById('f-date-pick');
   pk.max = addDaysIso(todayIso(), 1); pk.min = addDaysIso(todayIso(), -7);   // the cloud takes the last 7 days only
 }
+
+// ══ LOCK (v30): a farm whose Leader phone is bound takes reports only from that phone (PIN), the Chief or a signed-in manager ══
+let GATE = {};                       // {'AD 1':'OK'|'PIN'|'PHONE'} from the cloud; no signal = no check here, the cloud checks when it uploads
+const DEVKEY = () => { try { return localStorage.getItem('runcit_device_key') || null; } catch(e) { return null; } };
+async function sbHeaders() { const h = { apikey:SB_KEY, 'Content-Type':'application/json' }; if (sessionKey()) { const ss = await ownerToken(); if (ss) h.Authorization = 'Bearer ' + ss.access_token; } return h; }
+const gateOf = f => GATE[FARMS.find(x => short(x) === f) || f] || 'OK';
+async function loadGate() {
+  try {
+    const r = await fetch(SB_URL + '/rest/v1/rpc/harvest_form_gate', { method:'POST', headers: await sbHeaders(), body: JSON.stringify({ p:{ device_key: DEVKEY() } }) });
+    if (r.ok) { GATE = await r.json() || {}; showMode(); }
+  } catch(e) {}
+}
+function showGate() {
+  const g = S.farm && S.farm !== 'TOTAL' ? gateOf(S.farm) : 'OK', box = document.getElementById('gate-note'), bad = g !== 'OK';
+  box.style.display = bad ? '' : 'none';
+  ['sec-harvest','sec-hvsum','sec-bakul','bk-pending'].forEach(id => { if (bad) document.getElementById(id).style.display = 'none'; });
+  document.querySelector('.gen-bar').style.display = bad ? 'none' : '';
+  if (bad) box.innerHTML = `<div style="background:#fff7e6;border:2px solid #e0a63b;border-radius:14px;padding:18px 14px;margin:0 0 14px;text-align:center;line-height:1.7"><b style="font-size:18px">${g === 'PIN' ? T('gPin') : T('gPhone', S.farm)}</b><div style="margin:6px 0 14px">${g === 'PIN' ? T('gPinSub') : T('gPhoneSub')}</div><a href="OPR/KedaiRuncit.html" style="display:block;background:var(--g);color:#fff;border-radius:12px;padding:14px;font-weight:800;text-decoration:none">${T('gBtn')}</a></div>`;
+}
+const isGate = m => /Type your PIN|This phone is not approved/.test(m || '');
 
 // ══ FARMS (from the farm list) ════════════════
 function buildFarms() {
@@ -795,7 +820,7 @@ async function loadBakulBefore() {
   const local = bkFromPhone(S.farm, iso);
   S.bk.before = local; S.bk.src = local == null ? '' : 'PHONE'; renderBakul();
   try {
-    const r = await fetch(SB_URL + '/rest/v1/rpc/bakul_form_last', { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ p:{ farm, date: iso } }) });
+    const r = await fetch(SB_URL + '/rest/v1/rpc/bakul_form_last', { method:'POST', headers: await sbHeaders(), body: JSON.stringify({ p:{ farm, date: iso, device_key: DEVKEY() } }) });
     if (!r.ok || seq !== bkSeq) return;
     const j = await r.json();
     if (j && j.balance != null) {
@@ -838,6 +863,7 @@ function showMode() {
   $('mode-bar').innerHTML = m === 'BAKUL'
     ? `<span>${T('modeBakul', S.farm, document.getElementById('f-date').value)}</span><button onclick="exitBakul(true)">${T('cancel')}</button>` : '';
   document.getElementById('gen-lbl').innerHTML = m === 'TOTAL' ? T('btnTotal') : T('btnSend');
+  showGate();
 }
 
 // ══ VALIDATE ═════════════════════════════════
@@ -1160,27 +1186,28 @@ function setSaveSt(t, cls) { const el = document.getElementById('save-st'); if (
 let flushing = false;
 async function flushOutbox() {
   if (flushing) return; flushing = true;
-  let q = readQ();
+  let q = readQ(); S.gateWait = false;
   for (const rec of [...q]) {
     try {
       // Harvest lines go to harvest_submit (unchanged); basket lines go to bakul_submit
       const fn = rec.rpc === 'bakul_submit' ? 'bakul_submit' : 'harvest_submit';
       let p = rec;
       if (fn === 'bakul_submit') { p = {}; Object.keys(rec).forEach(k => { if (k !== 'rpc' && k[0] !== '_') p[k] = rec[k]; }); }
-      const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method:'POST', headers:{ apikey:SB_KEY, 'Content-Type':'application/json' }, body: JSON.stringify({ p }) });
+      const r = await fetch(SB_URL + '/rest/v1/rpc/' + fn, { method:'POST', headers: await sbHeaders(), body: JSON.stringify({ p: { ...p, device_key: DEVKEY() } }) });
       if (r.ok) { q = q.filter(x => x.client_id !== rec.client_id); writeQ(q); if (S.pending && rec.client_id === S.pending.client_id) setSaveSt(T('saved'), 'ok'); }
       else if (r.status >= 400 && r.status < 500) {        // the cloud refused it (e.g. date too old): do not retry forever
-        q = q.filter(x => x.client_id !== rec.client_id); writeQ(q);
         let m = ''; try { m = (await r.json()).message || ''; } catch(e) {}
+        if (isGate(m)) { S.gateWait = true; continue; }      // v30: keep it; it uploads after the PIN
+        q = q.filter(x => x.client_id !== rec.client_id); writeQ(q);
         if (S.pending && rec.client_id === S.pending.client_id) setSaveSt(T('notSaved', m), 'wait');
       } else break;
     } catch(e) { break; }                                   // no signal: keep it, try again later
   }
-  if (readQ().length && S.pending && readQ().some(x => x.client_id === S.pending.client_id)) setSaveSt(T('savedPhone'), 'wait');
+  if (readQ().length && S.pending && readQ().some(x => x.client_id === S.pending.client_id)) setSaveSt(T(S.gateWait ? 'savedPin' : 'savedPhone'), 'wait');
   flushing = false;
 }
-window.addEventListener('online', flushOutbox);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) flushOutbox(); });
+window.addEventListener('online', () => { loadGate(); flushOutbox(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { loadGate(); flushOutbox(); } });
 
 function copyMsg() {
   const txt = document.getElementById('msg-out').textContent;

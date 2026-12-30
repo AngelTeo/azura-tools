@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>CountGo v7</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>CountGo v8</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC','Noto Sans Myanmar','Myanmar Text','Padauk',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -54,7 +54,7 @@ h1{font-size:23px;margin:2px 0 4px;letter-spacing:-.5px}
 dialog{border:0;border-radius:14px;padding:0;max-width:92vw}dialog::backdrop{background:rgba(0,0,0,.55)}
 dialog img{display:block;max-width:92vw;max-height:80vh}
 </style></head><body>
-<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v7 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
+<div class="top"><div class="in"><div class="logo">📦</div><div class="brand">CountGo<small>AZURA DELTA · 点货 v8 · မြန်မာ</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="root"><div id="view"></div></div>
 <div class="bar hide" id="bar"><div class="in">
   <div class="grow" style="flex:1"><div class="prog"><i id="pg" style="width:0"></i></div><div class="tiny" id="pgt">0 / 0</div></div>
@@ -62,8 +62,8 @@ dialog img{display:block;max-width:92vw;max-height:80vh}
 <dialog id="big"><img id="bigimg" alt=""><div style="padding:10px;text-align:center"><button class="btn sm" onclick="document.getElementById('big').close()">关闭</button></div></dialog>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script src="cropcare_engine.js?v=3"></script>
-<script>/* CountGo v7 UI. Needs cropcare_engine.js loaded first. */
-const APP_VERSION=7;
+<script>/* CountGo v8 UI. Needs cropcare_engine.js loaded first. */
+const APP_VERSION=8;
 (function(){
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
@@ -259,7 +259,23 @@ document.addEventListener('click',async e=>{const a=e.target.closest('[data-act]
     i.click();return}
 });
 
+/* v8（Teo 30/12）：还没填的先列出来，系统说应该有的排前面；要不要照样送由他自己决定 */
+function askMissing(){return new Promise(ok=>{
+  const left=items().flatMap(g=>g.list).filter(p=>{const d=D[p.id]||{};return d.packs==null&&d.pct==null});
+  if(!left.length){ok(true);return}
+  const has=p=>{const q=sysOf(p.id);return q!=null&&q>0};left.sort((a,b)=>has(b)-has(a));
+  const dl=document.createElement('dialog');dl.id='miss';dl.style.cssText='border:0;border-radius:16px;padding:16px;width:min(94vw,440px);max-height:88vh';
+  dl.innerHTML=`<h2 style="margin:0 0 4px;font-size:19px;line-height:1.5">⚠ ${left.length} မျိုး မဖြည့်ရသေးပါ<span class="zh">还有 ${left.length} 样没有填</span></h2>
+    <div class="tiny" style="margin-bottom:8px">ခြံမှာ မရှိရင် 0 ရေးပါ<span class="zh">园里没有的，写 0</span></div>
+    <div style="max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:12px;padding:0 12px">${left.map(p=>`<div style="padding:8px 0;border-bottom:1px solid var(--line)"><b>${h(p.name)}</b>${p.nickname?` <span class="tiny">${h(p.nickname)}</span>`:''}${has(p)?`<div class="tiny" style="color:var(--red);font-weight:750">စနစ်မှာ ရှိရမယ် ${h(sysText(p))}<span class="zh">系统说应该有</span></div>`:''}</div>`).join('')}</div>
+    <button class="btn p full" data-m="back" style="width:100%;margin-top:12px;min-height:54px">ပြန်ဖြည့်မယ်<span class="zh" style="color:inherit">回去填</span></button>
+    <button class="btn full" data-m="go" style="width:100%;margin-top:8px;min-height:54px">ဒီအတိုင်း ပို့မယ်<span class="zh">不填了，照样送出</span></button>`;
+  document.body.appendChild(dl);
+  const end=v=>{dl.close();dl.remove();ok(v);if(!v){const el=document.querySelector(`.it[data-pid="${left[0].id}"]`);if(el)el.scrollIntoView({block:'center'})}};
+  dl.addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(b)end(b.dataset.m==='go')});
+  dl.addEventListener('cancel',e=>{e.preventDefault();end(false)});dl.showModal()})}
 $('#sub').addEventListener('click',async()=>{
+  if(document.getElementById('miss')||!await askMissing())return;
   const miss=Object.entries(D).filter(([pid,d])=>d.pct>0&&!SHOT[pid]);
   if(miss.length&&!confirm(`${miss.length} မျိုး % ရေးထားပြီး ဓာတ်ပုံ မရိုက်ရသေးဘူး။ ပို့မလား?\n有 ${miss.length} 样写了巴仙但没拍照，还是要送出吗？`))return;
   const btn=$('#sub');btn.disabled=true;btn.textContent='ပို့နေသည်…';
