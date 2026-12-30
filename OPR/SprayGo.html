@@ -53,7 +53,7 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 .btn:active,.seg button:active,[data-act]:active{filter:brightness(.94)}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
-<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v24</small></div><div class="who" id="who"></div></div></div>
+<body><div id="root"><div class="top"><div class="in"><div class="logo">🧴</div><div class="brand">SprayGo<small>AZURA DELTA · v25</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div>
 <script src="cropcare_engine.js?v=4"></script><script>/* SprayGo v18 UI. Needs engine.js. Shares data with StoreGo v16 (store_doc sg16_*). */
 (()=>{'use strict';
@@ -82,7 +82,14 @@ async function put(c,doc){doc=JSON.parse(JSON.stringify(doc));const id=doc.id;
   const L=S[c];const i=L.findIndex(x=>x.id===id);if(i>=0)L[i]=doc;else L.push(doc);delete S._ri;return doc}
 const unit=p=>p&&p.unit==='g'?'g':'ml';
 const leftTxt=(p,l)=>{if(l.untracked)return '';if(l.nocount)return '没点';const v=l.left;if(v==null)return '没点';if(p&&p.sub)return '剩 '+fmt(v/1000)+' L';const pb=packBase(p);return '剩 '+(pb?fmt(v/pb)+' '+packWord(p):fmt(v)+' '+unit(p))};
-const pic=p=>`<div class="pic"><img src="storego_img/${h(p?.id)}.jpg" alt="" onerror="this.replaceWith(document.createTextNode('🧴'))"></div>`;
+/* v25：先用 StoreGo 上传的照片（私人储存区 prod/），没有或打不开才用 storego_img/ 的旧图 */
+const PHOTO={};let photoAt=0;
+const statImg=k=>`storego_img/${k}.jpg`,imgSrc=k=>PHOTO[k]||statImg(k);
+window.imgFail=(el,k,hide)=>{if(!el.dataset.st&&PHOTO[k]){el.dataset.st=1;el.src=statImg(k);return}if(hide)el.style.visibility='hidden';else el.replaceWith(document.createTextNode('🧴'))};
+async function loadPhotos(){if(MOCK||!sb||Date.now()-photoAt<6e5)return;const ids=(S.products||[]).map(x=>x.id);if(!ids.length)return;
+  try{const {data,error}=await sb.storage.from('storego-receipts').createSignedUrls(ids.map(i=>`prod/${i}.jpg`),86400);if(error)return;photoAt=Date.now();
+    (data||[]).forEach((d,i)=>{if(d&&d.signedUrl&&!d.error)PHOTO[ids[i]]=d.signedUrl})}catch(x){}}
+const pic=p=>`<div class="pic"><img src="${h(imgSrc(p?.id))}" alt="" onerror="imgFail(this,'${h(p?.id)}')"></div>`;
 function sheet(html){if(!$('#modal').innerHTML){sheet.y=scrollY;document.body.style.top=`-${sheet.y}px`;document.body.classList.add('lock')}$('#modal').innerHTML=`<div class="modal" data-act="close-bg"><div class="sheet">${html}</div></div>`}
 function closeSheet(){if(!$('#modal').innerHTML)return;$('#modal').innerHTML='';document.body.classList.remove('lock');document.body.style.top='';scrollTo(0,sheet.y||0);if(cfBack){cfBack=false;dayOff=0;setTimeout(render,0)}}
 let cfBack=false;const CF_DAYS=7,CF_FROM='2026-12-10';
@@ -107,7 +114,7 @@ function vToday(){const d=day();const seg=[[-1,'昨天'],[0,'今天'],[1,'明天
     const L=rec?.t==='spray'?rec.items.map(it=>({use:it.pid,dose:it.dose,sub:it.for&&it.for!==it.pid,slot:it.for,rec:true})):r.lines.filter(l=>!l.off);
     const C=MIXC[r.mix]||'#176448';
     const rows=cardRows(f,d,r,L,false).map(({l,p,cls,sub,st})=>{const [zh]=cls==='ok'?['✓ 有']:cls==='no'?['✗ 没有']:['? 要确认'];
-      return `<div class="cr ${cls}"><img src="storego_img/${h(l.use)}.jpg" alt="" onerror="this.style.visibility='hidden'"><div class="mid"><div class="nm">${h(p?.nickname||p?.name||l.use)}</div>${p?.nickname?`<div class="st" style="color:#6b7280">${h(p.name)}</div>`:''}${sub?`<div class="sub">${h(sub)}</div>`:''}${st?`<div class="st">${h(st)}</div>`:''}</div><div class="ds" style="color:${C}">${Number(l.dose)} ${unit(p)}</div><div class="chip ${cls}">${zh}</div></div>`}).join('');
+      return `<div class="cr ${cls}"><img src="${h(imgSrc(l.use))}" alt="" onerror="imgFail(this,'${h(l.use)}',1)"><div class="mid"><div class="nm">${h(p?.nickname||p?.name||l.use)}</div>${p?.nickname?`<div class="st" style="color:#6b7280">${h(p.name)}</div>`:''}${sub?`<div class="sub">${h(sub)}</div>`:''}${st?`<div class="st">${h(st)}</div>`:''}</div><div class="ds" style="color:${C}">${Number(l.dose)} ${unit(p)}</div><div class="chip ${cls}">${zh}</div></div>`}).join('');
     const off=r.lines.filter(l=>l.off&&!extrasOf(f,d).some(x=>x.pid===l.use)).map(l=>`${h(P(l.use)?.name)}（${h(l.cond)}）`).join('、');
     const rd=relDay(d);
     return `<div class="fc">
@@ -121,7 +128,7 @@ function vToday(){const d=day();const seg=[[-1,'昨天'],[0,'今天'],[1,'明天
 
 /* ---------------- CARD (canvas) ---------------- */
 const MY="'Noto Sans Myanmar','Myanmar Text','Padauk','Noto Sans','Noto Sans SC',sans-serif";
-const loadImg=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src=src});
+const loadImg=src=>new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);if(/^https?:/.test(src))i.crossOrigin='anonymous';i.src=src});
 const MIXC={A:'#2f6b4f',B:'#3a5a8c',C:'#9a5a20'};
 const myD=s=>String(s).replace(/[0-9]/g,c=>'၀၁၂၃၄၅၆၇၈၉'[c]).replace(/\./g,'.');
 const myPack=p=>({'瓶':'ဘူး','包':'ထုပ်','桶':'ပုံး'})[packWord(p)]||'';
@@ -157,7 +164,7 @@ async function drawCard(f,d){const r=plan(f,d);const L=r.lines.filter(l=>!l.off)
   /* rows */
   let y=285;for(const R of rows){const {l,p,cls}=R;if(cls!=='ok'){g.fillStyle=cls==='no'?'#fef2f2':'#fffbeb';g.fillRect(24,y,980,R.h)}
     g.fillStyle='#e5e7eb';g.fillRect(24,y+R.h-2,980,2);
-    const im=await loadImg(`storego_img/${l.use}.jpg`);if(im){const s=Math.min(92/im.width,112/im.height);g.fillStyle='#fff';g.fillRect(32,y+(R.h-112)/2,92,112);g.drawImage(im,32+(92-im.width*s)/2,y+(R.h-112)/2+(112-im.height*s)/2,im.width*s,im.height*s)}
+    const im=(PHOTO[l.use]&&await loadImg(PHOTO[l.use]))||await loadImg(statImg(l.use));if(im){const s=Math.min(92/im.width,112/im.height);g.fillStyle='#fff';g.fillRect(32,y+(R.h-112)/2,92,112);g.drawImage(im,32+(92-im.width*s)/2,y+(R.h-112)/2+(112-im.height*s)/2,im.width*s,im.height*s)}
     let ty=y+(R.h-R.th)/2;g.fillStyle=cls==='no'?'#b91c1c':'#1f2937';g.font=F(800,34);g.fillText(R.nick||p?.name||l.use,MIDX,ty+36);ty+=46;
     g.fillStyle='#b45309';g.font=F(700,19);for(const s of R.subL){g.fillText(s,MIDX,ty+23);ty+=30}
     g.fillStyle='#4b5563';g.font=F(400,19);for(const s of R.stL){g.fillText(s,MIDX,ty+23);ty+=30}
@@ -414,8 +421,8 @@ async function boot(){
     const [{data:see1},{data:see2},{data:edit}]=await Promise.all([sb.rpc('hub_can',{p_system:'SPRAY',p_action:'see'}),sb.rpc('hub_can',{p_system:'STORE',p_action:'see'}),sb.rpc('hub_can',{p_system:'STORE',p_action:'edit'})]);
     if(!see1&&!see2){gate('你的账号没有 SprayGo 权限。');return}ME={name:me.display_name,role:me.role,edit:!!edit,owner:me.role==='OWNER'}}
   document.body.classList.toggle('noedit',!ME.edit);document.body.classList.toggle('notowner',!ME.owner);$('#who').innerHTML=`${h(ME.name)}<br><a href="DripGo.html" style="color:var(--green);font-weight:750;text-decoration:none;margin-right:10px">💧 DripGo</a><a href="StoreGo.html" style="color:var(--green);font-weight:750;text-decoration:none">📦 StoreGo</a>`;
-  try{await load()}catch(x){gate('读不到资料：'+(x.message||x));return}if(location.hash==='#set')tab='set';render();
-  setInterval(async()=>{if(!document.hidden&&!$('#modal').innerHTML){try{await load();render()}catch(x){}}},90000)}
+  try{await load();await Promise.race([loadPhotos(),new Promise(r=>setTimeout(r,4000))])}catch(x){gate('读不到资料：'+(x.message||x));return}if(location.hash==='#set')tab='set';render();
+  setInterval(async()=>{if(!document.hidden&&!$('#modal').innerHTML){try{await load();await loadPhotos();render()}catch(x){}}},90000)}
 /* ================= 发现问题 / 看图判断（SprayGo v15） =================
    图鉴卡 23 张（DX）· 真实巡园案例 21 张（CASES，照片存资料库 sg16_dximg，要登入才看得到）
    发现记录存 sg16_finding；现场照片存私人储存区 storego-receipts/finding/… */
