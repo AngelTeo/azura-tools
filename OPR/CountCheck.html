@@ -1,0 +1,99 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1"><title>点货待核对</title>
+<style>
+:root{--g:#176448;--ink:#14261d;--mut:#5b6b62;--line:#d5dfd8;--ok:#e2f1e7;--red:#b3261e;--rose:#fdecea}
+*{box-sizing:border-box;min-width:0}body{margin:0;color-scheme:light;background:#f3f6f4;color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Noto Sans SC","PingFang SC","WenQuanYi Zen Hei",sans-serif;overflow-x:hidden}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;border:1px solid var(--line);background:#fff;border-radius:10px;min-height:44px;padding:6px 12px}button:disabled{opacity:.5}
+:focus-visible{outline:3px solid #f0a020;outline-offset:1px}
+header{background:var(--g);color:#fff;padding:12px 16px;display:flex;align-items:center;gap:12px}header b{font-size:20px}header a{color:#fff;margin-left:auto;font-size:14px}
+main{max-width:760px;margin:auto;padding:12px 12px 90px}
+.c{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}h2{font-size:20px;margin:0 0 6px}.m{color:var(--mut);font-size:14px}
+.p{background:var(--g);border-color:var(--g);color:#fff;font-weight:700}.f{width:100%;min-height:52px;font-size:18px}
+.fm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}.fm button{text-align:left;padding:10px;border-radius:14px;line-height:1.4}.fm b{font-size:19px;display:block}.fm .on{border:3px solid var(--g);padding:8px}
+.fm i{display:block;height:6px;background:#e3eae5;border-radius:4px;margin-top:6px;overflow:hidden}.fm i u{display:block;height:6px;background:var(--g)}
+.tb{display:flex;gap:6px;margin-bottom:12px}.tb button{flex:1;padding:6px 2px}.tb .on{background:var(--ink);border-color:var(--ink);color:#fff;font-weight:700}
+.i{display:grid;grid-template-columns:104px 1fr;gap:12px}.i.r{border-left:6px solid var(--red)}.i.k{border-left:6px solid #2f9e63}
+.th{align-self:start;width:104px;height:132px;border:0;padding:0;border-radius:10px;overflow:hidden;background:#e9eeea;color:var(--mut);font-size:14px}.th img{width:104px;height:132px;object-fit:cover;display:block}
+.i h3{font-size:17px;line-height:1.35;margin:0 0 4px;overflow-wrap:anywhere}.n{font-size:22px;font-weight:700;line-height:1.3}.w{color:var(--red);font-weight:700}.g{color:#1c7a49;font-weight:700}
+.a{grid-column:span 2;display:flex;gap:8px;flex-wrap:wrap}.a button{flex:1}.a .p{flex:1.6}
+.fl{display:inline-block;background:var(--rose);color:var(--red);border-radius:8px;padding:1px 8px;font-size:14px;font-weight:700;margin:4px 4px 0 0}
+#sh{position:fixed;left:0;top:0;right:0;bottom:0;background:#000a;display:flex;align-items:flex-end;justify-content:center;z-index:9}#sh>div{background:#fff;border-radius:18px 18px 0 0;padding:16px 16px 24px;width:100%;max-width:560px;max-height:92vh;overflow:auto}
+#sh img{width:100%;border-radius:10px;display:block;margin-bottom:8px}#sh .o{width:100%;margin-top:8px;text-align:left;min-height:52px}
+.gr{display:grid;grid-template-columns:1fr 84px 1.6fr 44px;gap:8px;align-items:center;margin-top:8px}input,select{width:100%;min-height:46px;border:1px solid #9fb0a5;border-radius:10px;padding:4px 10px;font-size:17px;background:#fff}
+.ck{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.ck button{min-height:52px;font-weight:700;font-size:18px}.ck .on{background:var(--ok);border:2px solid var(--g)}
+#toast{position:fixed;left:12px;right:12px;bottom:20px;background:#14261d;color:#fff;border-radius:12px;padding:12px;text-align:center;z-index:20}[hidden]{display:none!important}
+</style></head><body><header><b>点货待核对</b><a href="../index.html" data-home>← 主页</a></header><main id="app"></main><div id="sh" hidden></div><div id="toast" hidden></div>
+<script>{
+const APP_VERSION=2;
+/* 点货待核对 v2（Teo／EX）。按确认才写进库存 */
+let sb=null;const api=window.COUNT_API||(async(fn,p)=>{const {data,error}=await sb.rpc(fn,{p});if(error)throw error;return data});
+const $=i=>document.getElementById(i),h=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const FARMS=['AD1','AD2','AD3'],WHY={PHOTO:'照片不清楚',LINE:'剩到哪里再点一次',NUMBER:'数目再点一次',LABEL:'拍标签给我看'},TAG={NEW:'新 ',OLD:'旧 ',BIG:'大桶 ',SMALL:'小桶 '};
+const ERR={'Already open':'上一次点货还没关','Not sent yet':'这个园还没按送出','Size missing':'先填大小，才算得出数量','Closed':'这次点货已经关了，先重新开始','Changed since':'这一笔后来被别人改过，不能撤回','Not allowed':'你的账号没有权限','Already counted':'这样货这次已经点过','Pick a product first':'先选这是哪一样货','Bad number':'数字不对','Empty':'数字还没填'};
+let G=null,F='',TB='see',PIC={},SH=null,busy=false,PF=['AD1','AD2','AD3'],DAYS=2;
+let tt=0;const toast=m=>{$('toast').textContent=m;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,3500)};
+const fmt=(q,u)=>q==null?'？':u==='set'?`${+(+q).toFixed(2)} 套`:Math.abs(q)>=1000?`${+(q/1000).toFixed(2)} ${u==='g'?'kg':'L'}`:`${Math.round(q)} ${u||''}`;
+const D=d=>{const x=new Date(d);return `${x.getDate()}/${x.getMonth()+1}`},DT=d=>{const x=new Date(d);return `${D(d)} ${String(x.getHours()).padStart(2,'0')}:${String(x.getMinutes()).padStart(2,'0')}`};
+const its=f=>(G.round&&G.round.items||[]).filter(i=>i.farm===f),dat=i=>i.fix||i.data,sys=i=>Math.max(0,+i.sys||0);
+const word=i=>{const d=dat(i);if(d.zero)return '没有（0）';return i.sizes.filter(s=>d.s&&d.s[s.k]).map(s=>{const x=d.s[s.k];return `${i.sizes.length>1?(TAG[s.tag]||'')+s.t+'：':''}没开 ${x.un}${(x.op||[]).map(o=>`，开了 ${o.p}%`).join('')}`}).join('；')||'没填数目'};
+/* 要看的原因。没有原因＝对得上（差不到 0.2 瓶） */
+/* 白天点一定是喷药前。晚上 6 点后才点的，请核对的人看一下 */
+const late=i=>new Date(i.at).getHours()>=18;
+const flags=i=>{const a=[],d=dat(i),b=Math.min(...i.sizes.map(s=>+s.base||Infinity));if(/^other-/.test(i.pid))return ['清单没有的货'];if(d.size)a.push('工头说大小不同');if(i.qty==null)a.push(d.s&&Object.keys(d.s).length?'大小还没填':'数目还没填');if(d.nophoto)a.push('没有照片');
+ if(i.qty!=null&&i.sys==null)a.push('账上算不到');else if(i.qty!=null){const g=i.qty-sys(i);if(Math.abs(g)>(b<1/0?b*.2:0)+1e-6)a.push(i.qty===0?'账上还有，工头说没有':g<0?'少了 '+fmt(-g,i.unit):'多了 '+fmt(g,i.unit))}if(late(i))a.push(`${new Date(i.at).getHours()} 点才点的，${i.pre?'算喷药前':'算喷药后'}`);if(i.dup)a.push('今天 CountGo 已点过 '+fmt(i.dup.qty,i.unit));return a};
+const grp=i=>i.status==='RETURNED'?'wait':i.status!=='NEW'?'done':flags(i).length?'see':'ok';
+const url=()=>new URL('CountLink.html',location.href.split('#')[0].split('?')[0]).href+'#k='+G.link;
+const msg=()=>{const e=new Date(new Date(G.round.closes_at)-1);return `ဆေးစာရင်း ရေတွက်ဖို့ အချိန်ရောက်ပါပြီ။ စာရင်းမှန်မှ ဆေးမပြတ်ဘဲ ဖျန်းလို့ရမယ်။ ${D(e)} ည နောက်ဆုံးထားပြီး ဒီ link မှာ ရေတွက်ပေးပါ။\n\n${url()}\n\nကိုယ့်ခြံကို ရွေးပါ။ အမျိုးတူတာတွေကို စုပြီး တစ်ပုံတည်း ရိုက်ပါ။ ဖွင့်ပြီးသားဆိုရင် ပုံပေါ်မှာ ဆေးကျန်တဲ့နေရာကို နှိပ်ပါ။ မရှိရင် 0 ကို နှိပ်ပါ။`};
+function draw(){if(!G)return;const r=G.round;let o='';
+ if(!r||r.closed_at||!r.live&&!r.items.some(i=>i.status==='NEW')){const n=G.last?Math.round((new Date(G.today)-new Date(G.last))/864e5):null;
+  o=`<div class="c"><h2>现在没有在点货</h2><p class="m">上次有点货记录：${G.last?`${D(G.last)}，${n} 天前`:'没有'}。工头的连结现在打不开。</p>
+  <div class="ck">${FARMS.map(f=>`<button data-a="pf" data-f="${f}" class="${PF.includes(f)?'on':''}">${PF.includes(f)?'✓ ':''}${f}</button>`).join('')}</div>
+  <label>几时关<select id="days">${[[0,'今晚 12 点'],[1,'明晚 12 点'],[2,'后天晚上 12 点'],[4,'4 天后晚上 12 点']].map(([v,l])=>`<option value="${v}" ${v===DAYS?'selected':''}>${l}</option>`).join('')}</select></label>
+  <button class="p f" style="margin-top:12px" data-a="open">开始点货</button></div>`;if(!r){$('app').innerHTML=o;return}
+  o+=`<p class="m" style="margin:18px 4px 8px">上一次（${D(r.opened_at)}）</p>`}
+ const fs=r.farms;if(!fs.some(x=>x.farm===F))F=(fs.find(x=>its(x.farm).some(i=>i.status==='NEW'))||fs[0]).farm;const cf=fs.find(x=>x.farm===F),L=its(F),cnt=g=>L.filter(i=>grp(i)===g).length;
+ o+=`<div class="fm">${fs.map(x=>{const a=its(x.farm),n=a.filter(i=>!/^other-/.test(i.pid)).length,dn=a.filter(i=>grp(i)==='done').length;return `<button data-a="farm" data-f="${x.farm}" class="${x.farm===F?'on':''}"><b>${x.farm}</b><span class="m">${x.status==='COUNTING'?(n?`点着 ${n}/${x.expect}`:'还没开始'):x.status==='RETURNED'?'等工头重点':dn===a.length?'✓ 全部确认':`送来了，剩 ${a.length-dn}`}</span><i><u style="width:${x.status==='COUNTING'?n/Math.max(1,x.expect)*100:dn/Math.max(1,a.length)*100}%"></u></i></button>`}).join('')}</div>`;
+ if(r.live&&!r.closed_at)o+=`<div class="c" style="padding:10px 14px"><span class="m">${D(new Date(r.closes_at)-1)} 晚上 12 点自动关</span><div class="a" style="margin-top:6px"><button data-a="copy">复制给工头的讯息和连结</button><button data-a="more" style="flex:0 0 auto">⋯</button></div></div>`;
+ o+=`<div class="tb">${[['see','要看'],['ok','对得上'],['done','确认了'],['wait','等工头']].map(([k,l])=>`<button data-a="tab" data-t="${k}" class="${TB===k?'on':''}">${l} ${cnt(k)}</button>`).join('')}</div>`;
+ if(cf.sent_at)o+=`<p class="m" style="margin:0 4px 8px">${DT(cf.sent_at)} 送来</p>`;
+ if(TB==='ok'&&cnt('ok')&&cf.status!=='COUNTING')o+=`<button class="p f" style="margin-bottom:12px" data-a="all">✓ 这 ${cnt('ok')} 样一起确认</button>`;
+ const q=L.filter(i=>grp(i)===TB);o+=q.map(card).join('')||`<p class="m" style="text-align:center;padding:24px">这里没有东西。</p>`;$('app').innerHTML=o;q.forEach(i=>pic(i,0))}
+function card(i){const f=flags(i),d=grp(i),o=/^other-/.test(i.pid),src=PIC[i.id+'|0'+i.at],off=busy||G.round.farms.find(x=>x.farm===i.farm).status==='COUNTING';
+ return `<div class="c i ${d==='see'?'r':d==='ok'?'k':''}"><button class="th" data-a="zoom" data-i="${i.id}" ${i.photos?'':'disabled'}>${src?`<img src="${src}" alt="">`:i.photos?'…':dat(i).zero?'0<br>没有':'没照片'}</button>
+ <div><h3>${i.nick?h(i.nick)+' · ':''}${h(i.name||'清单没有的货')}</h3><div class="n">${o?h(word(i)):fmt(i.qty,i.unit)}</div>${o?'':`<div class="m">${h(word(i))}</div><div class="m">账上 ${i.sys==null?'？':fmt(sys(i),i.unit)}${i.pre?'':' · 喷药后点'}${i.fix?' · 你改过':''}</div>`}${late(i)&&i.status==='NEW'?`<button style="margin-top:6px" data-a="pre" data-i="${i.id}">改成喷药${i.pre?'后':'前'}点的</button>`:''}
+ ${d==='done'?`<div class="g">${i.status==='IGNORED'?'✓ 看过，不入账':'✓ 已进库存'}</div>`:d==='wait'?`<div class="w">↩ ${WHY[i.reason]||''}</div>`:f.length?f.map(x=>`<span class="fl">${h(x)}</span>`).join(''):'<div class="g">跟账上对得上</div>'}</div>
+ <div class="a">${d==='done'?`<button data-a="undo" data-i="${i.id}">撤回</button>`:d==='wait'?'':o?`<button class="p" data-a="assign" data-i="${i.id}" ${off?'disabled':''}>选是哪一样货</button><button data-a="ignore" data-i="${i.id}" ${off?'disabled':''}>不用入账</button>`:`<button class="p" data-a="yes" data-i="${i.id}" ${off||i.qty==null?'disabled':''}>✓ 确认</button><button data-a="back" data-i="${i.id}" ${off?'disabled':''}>↩ 退回</button><button data-a="fix" data-i="${i.id}">改数</button>`}</div></div>`}
+async function pic(i,s){const k=i.id+'|'+s+i.at;if(PIC[k]||i.photos<=s)return PIC[k];try{const r=await api('count_check_photo',{id:i.id,seq:s});if(r.b64){PIC[k]='data:image/jpeg;base64,'+r.b64;const b=document.querySelector(`.th[data-i="${i.id}"]`);if(b&&s===0)b.innerHTML=`<img src="${PIC[k]}" alt="">`}}catch(e){}return PIC[k]}
+const one=id=>G.round.items.find(i=>i.id===id),sheet=o=>{SH=1;$('sh').innerHTML=`<div>${o}</div>`;$('sh').hidden=false},shut=()=>{SH=null;$('sh').hidden=true;$('sh').innerHTML=''};
+async function go(fn,p,ok){if(busy)return false;busy=true;draw();let r=false;try{const g=await api(fn,p);r=true;if(g&&'link' in g)G=g;else G=await api('count_check_get',{});if(ok)toast(ok)}catch(e){const m=String(e.message||e);toast('✕ '+(ERR[m]||m))}busy=false;draw();return r}
+const Fx={i:null,s:{}};function fixSheet(){const i=Fx.i;sheet(`<h2>改数 · ${h(i.name)}</h2><p class="m">工头原本点的会留着，看得回。</p>${i.sizes.map(s=>`<div class="gr" style="grid-template-columns:1fr 84px 1.6fr"><b>${(TAG[s.tag]||'')+h(s.t||'大小没填')}</b><input type="number" min="0" id="u-${s.k}" value="${Fx.s[s.k].un}" aria-label="没开的"><input id="p-${s.k}" placeholder="开了的 %，例 55, 20" value="${Fx.s[s.k].op.join(', ')}" aria-label="开了的 %"></div>`).join('')}
+ <p class="m">左边填没开的有几个，右边填开了的剩几巴仙。</p><button class="p f" data-a="fixok">存</button><button class="o" data-a="sizes" data-i="${i.id}">大小不对？改这样货的大小</button><button class="o" data-a="shut">不改</button>`)}
+let Sz=null;function sizeSheet(){sheet(`<h2>${h(Sz.name)} 有几个大小</h2>${Sz.a.map((s,n)=>`<div class="gr" style="grid-template-columns:1fr 1fr 1fr 44px"><input type="number" min="0" step="any" data-z="v" data-n="${n}" value="${s.v}" placeholder="数字" aria-label="大小"><select data-z="u" data-n="${n}">${(Sz.unit==='g'?['kg','g']:Sz.unit==='set'?['set']:['L','ml']).map(u=>`<option ${u===s.u?'selected':''}>${u}</option>`).join('')}</select><select data-z="tag" data-n="${n}">${[['','—'],['NEW','新'],['OLD','旧'],['BIG','大桶'],['SMALL','小桶']].map(([v,l])=>`<option value="${v}" ${v===(s.tag||'')?'selected':''}>${l}</option>`).join('')}</select><button data-a="szdel" data-n="${n}" aria-label="删">✕</button></div>`).join('')}
+ <button class="o" data-a="szadd">+ 再加一个大小</button><p class="m">以后工头那边会一个大小一格。只影响点货，不改 StoreGo 的包装。</p><button class="p f" data-a="szok">存</button><button class="o" data-a="shut">不改</button>`)}
+const A={pf(b){PF=PF.includes(b.dataset.f)?PF.filter(x=>x!==b.dataset.f):[...PF,b.dataset.f];DAYS=+$('days').value;draw()},
+ open(){if(!PF.length){toast('先选一个园');return}DAYS=+$('days').value;const left=G.round?G.round.items.filter(i=>i.status==='NEW').length:0;if(left){sheet(`<h2>上一次还有 ${left} 样没确认</h2><p>开始新的一次，那些就不会进库存。</p><button class="p f" data-a="open2">照样开始</button><button class="o" data-a="shut">先去确认</button>`);return}A.open2()},
+ open2(){shut();F='';TB='see';go('count_check_open',{farms:PF.slice().sort(),days:DAYS},'开始了，把讯息发给工头')},
+ farm(b){F=b.dataset.f;TB=its(F).some(i=>grp(i)==='see')?'see':its(F).some(i=>grp(i)==='ok')?'ok':TB;draw()},tab(b){TB=b.dataset.t;draw()},
+ copy(){copy(msg(),'讯息复制了，贴去 WhatsApp')},more(){sheet(`<h2>工头的连结</h2><p class="m">三园同一个，每次点货都一样。</p><button class="o" data-a="cl">只复制连结</button><button class="o" data-a="newl">连结外泄了，换一个新的</button><button class="o w" data-a="close1">现在就关掉这次点货</button><button class="o" data-a="shut">返回</button>`)},
+ cl(){shut();copy(url(),'连结复制了')},newl(){sheet(`<h2>换掉工头的连结？</h2><p>旧的马上不能用，要把新的发给三园工头。</p><button class="p f" data-a="newl2">换</button><button class="o" data-a="shut">不换</button>`)},newl2(){shut();go('count_check_act',{do:'newlink'},'换好了')},
+ close1(){sheet(`<h2>现在关掉？</h2><p>工头马上不能再填。已经送来的还可以确认。</p><button class="p f" data-a="close2">关掉</button><button class="o" data-a="shut">不关</button>`)},close2(){shut();go('count_check_act',{do:'close'},'关了')},
+ pre(b){const i=one(b.dataset.i);go('count_check_act',{do:'pre',id:i.id,pre:!i.pre},'改好了')},yes(b){go('count_check_confirm',{ids:[b.dataset.i]},'进库存了')},all(){const a=its(F).filter(i=>grp(i)==='ok').map(i=>i.id);go('count_check_confirm',{ids:a},`${a.length} 样进库存了`)},
+ undo(b){go('count_check_act',{do:'undo',id:b.dataset.i},'撤回了，库存变回之前的')},ignore(b){go('count_check_act',{do:'ignore',id:b.dataset.i})},
+ back(b){const i=one(b.dataset.i);sheet(`<h2>退回 ${h(i.name)}</h2><p class="m">工头只会看到这一样，要他做什么？</p>${Object.entries(WHY).map(([k,l])=>`<button class="o" data-a="back2" data-i="${i.id}" data-w="${k}">${l}</button>`).join('')}<button class="o" data-a="shut">不退</button>`)},
+ async back2(b){const f=one(b.dataset.i).farm;shut();if(await go('count_check_act',{do:'return',id:b.dataset.i,reason:b.dataset.w}))toast(`退回了。跟 ${f} 工头说再打开同一个连结`)},
+ fix(b){const i=one(b.dataset.i),d=dat(i);Fx.i=i;Fx.s={};i.sizes.forEach(s=>{const x=(d.s||{})[s.k]||{};Fx.s[s.k]={un:x.un||0,op:(x.op||[]).map(o=>o.p)}});fixSheet()},
+ fixok(){const i=Fx.i,s={};let any=0,bad=0;i.sizes.forEach(z=>{const un=Math.trunc(+$('u-'+z.k).value||0),op=$('p-'+z.k).value.split(/[,，、\s]+/).filter(Boolean).map(Number);if(un<0||op.some(p=>!(p>=0&&p<=100)))bad=1;if(un||op.length){any=1;s[z.k]={un,op:op.map(p=>({p}))}}});if(bad){toast('数字不对');return}shut();go('count_check_act',{do:'fix',id:i.id,data:any?{s}:{zero:true}},'改好了，还要按确认')},
+ sizes(b){const i=one(b.dataset.i);Sz={pid:i.pid,name:i.name,unit:i.unit,a:i.sizes.map(s=>{const m=String(s.t).match(/^([\d.]+)\s*(\S+)$/);return {k:s.k,v:m?m[1]:'',u:m?m[2]:i.unit==='g'?'kg':i.unit==='set'?'set':'L',tag:s.tag||'',t:s.t,base:s.base}})};sizeSheet()},
+ szadd(){if(Sz.a.length>4)return;let n=1;while(Sz.a.some(s=>s.k==='s'+n))n++;Sz.a.push({k:'s'+n,v:'',u:Sz.unit==='g'?'kg':'L',tag:''});sizeSheet()},szdel(b){if(Sz.a.length>1)Sz.a.splice(+b.dataset.n,1);sizeSheet()},
+ szok(){const a=Sz.a.map(s=>{const t=`${+s.v} ${s.u}`;return {k:s.k,t,...(s.tag?{tag:s.tag}:{}),base:t===s.t&&s.base?+s.base:+s.v*({L:1000,kg:1000}[s.u]||1)}});if(a.some(s=>!(s.base>0))){toast('大小还没填');return}shut();go('count_check_act',{do:'sizes',pid:Sz.pid,sizes:a},'大小存好了')},
+ assign(b){sheet(`<h2>这是哪一样货？</h2><select id="ap">${G.products.map(p=>`<option value="${h(p.pid)}">${h(p.name)}</option>`).join('')}</select><button class="p f" style="margin-top:12px" data-a="as2" data-i="${b.dataset.i}">就是这个</button><button class="o" data-a="shut">返回</button>`)},as2(b){const v=$('ap').value;shut();go('count_check_act',{do:'assign',id:b.dataset.i,pid:v},'选好了，还要按确认')},
+ async zoom(b){const i=one(b.dataset.i);const a=[];for(let s=0;s<i.photos;s++)a.push(await pic(i,s));sheet(`<h2>${h(i.name||'清单没有的货')}</h2>${a.filter(Boolean).map(s=>`<img src="${s}" alt="">`).join('')}<p>${h(word(i))}</p><button class="o" data-a="shut">关闭</button>`)},shut};
+async function copy(s,ok){try{await navigator.clipboard.writeText(s);toast(ok)}catch(e){sheet(`<h2>长按下面的字复制</h2><textarea readonly style="width:100%;height:220px;font-size:16px">${h(s)}</textarea><button class="o" data-a="shut">关闭</button>`)}}
+document.addEventListener('input',e=>{const d=e.target.dataset;if(d.z)Sz.a[+d.n][d.z]=e.target.value});
+document.addEventListener('click',e=>{if(e.target===$('sh')){shut();return}const b=e.target.closest('[data-a]');if(b&&A[b.dataset.a])A[b.dataset.a](b)});
+const gate=m=>{$('app').innerHTML=`<div class="c" style="text-align:center;padding:40px 16px"><h2>${m}</h2></div>`};
+async function load(q){try{const g=await api('count_check_get',{});if(q&&(SH||busy))return;G=g;draw()}catch(e){if(!q)gate(/Not allowed/.test(e.message)?'请先在主页登入。只有 Teo 和 EX 可以核对。':'读不到资料，等一下再打开。')}}
+async function start(){if(window.DEMO_)document.querySelector('[data-home]').hidden=true;if(!window.COUNT_API){if(!window.supabase){gate('没有网络，等一下再打开。');return}sb=window.supabase.createClient('https://dittqalvrjiamzdzrskd.supabase.co','sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t');const {data}=await sb.auth.getSession();if(!data.session){gate('请先在主页登入。只有 Teo 和 EX 可以核对。');return}}
+ await load();setInterval(()=>{if(!document.hidden&&!SH&&!busy&&G&&G.round&&!G.round.closed_at)load(1)},20000)}
+window.CK={get s(){return {G,F,TB}},load};
+if(window.COUNT_API)start();else{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';s.onload=s.onerror=start;document.head.append(s)}
+}</script></body></html>
