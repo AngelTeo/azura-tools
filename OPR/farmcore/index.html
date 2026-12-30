@@ -30,6 +30,8 @@ try{
    for(let from=0;;from+=1000){const r=await sb.from('store_doc').select('col,id,doc,updated_at').in('col',COLS).order('col').order('id').range(from,from+999);if(r.error)throw err(r.error);rows.push(...r.data);if(r.data.length<1000)break}
    const z=await mark();if(z.n!==m.n||z.at!==m.at||rows.length!==m.n){if(t>=3)throw Error('资料正在更新，请等一下再试。');continue}
    if(!rows.length)throw Error('正式账读回来是空的，先不显示。');
+    /* 滴灌排表后来换了货号，旧日子的旧排表里没有它：旧日子用回原来的货号，没有原货号的就不算 */
+   for(const r of rows)if(r.col==='sg16_cfg'&&r.id==='drip'&&r.doc.itemsOld&&!r.doc.weekOld&&r.doc.week){const old=r.doc.itemsOld,back=p=>old[p]?p:Object.keys(old).find(k=>p.startsWith(k+'-'));r.doc.weekOld=Object.fromEntries(Object.entries(r.doc.week).map(([w,ss])=>[w,ss.map(l=>[...new Set(l.map(back).filter(Boolean))])]))}
    for(const r of rows){if(r.col==='sg16_suppliers')for(const k of ['bank','email','address','reg'])delete r.doc[k];if('photo' in r.doc)delete r.doc.photo}
    const s=await sb.rpc('farmcore_status');FC.enabled=!s.error&&s.data?.enabled===true;FC.seq=s.error?0:Number(s.data?.seq)||0;
    FC.full=rows;FC.at=m.at;
