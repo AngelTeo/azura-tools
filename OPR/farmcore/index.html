@@ -4,9 +4,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
 <body><h2>FarmCore</h2><p id="msg">正在读取正式账……</p><p><a href="../../index.html">← 回主页</a></p>
 <script>
-/* FarmCore 接线 v4（31/12/2026）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
+/* FarmCore 接线 v5（01/01/2027）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
    这里在载入时填正式账、接保存、改少数计算设定。正式开关在资料库：没打开就是只读版。
    所有保存只走 cropcare_tx_v9，页面没有直接写资料表。 */
+const APP_VERSION = 5;
 (async()=>{'use strict';
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const V22_SHA='4ed4abdc78a4e7d4706445e05e694eee48e050b46f5f6701a2cd0e1fbe573fd0',ENGINE_SHA='e24880a0710d73db57ee3920d46c2ba0c48c5ca310a53cb8fae5902bd132711a';
@@ -136,6 +137,12 @@ try{
  swap("const scoped=v35Storage?{getItem:k=>v35Storage.getItem(k+'-V39-real-20261226'),setItem:(k,v)=>v35Storage.setItem(k+'-V39-real-20261226',v)}:null;","const scoped=window.__FC.sprayStore;");
  swap("spray35=TrialSprayV35.create(realStore.rows,day,linkedLegacy,scoped)}","window.__FC.makeSpray=st=>TrialSprayV35.create(realStore.rows,day,linkedLegacy,st);window.__FC.makeDrip=st=>FCDripRules.createTrial({storage:st,day,baseRows:()=>rawStoreBroker.rows(),makeData:FCRealStock25.makeData});window.__FC.remake=()=>{rawStoreBroker=createReviewBroker(realStore.rows,day);agriBroker=createReviewBroker(realStore.rows,day);spray35=window.__FC.makeSpray(scoped)};spray35=window.__FC.makeSpray(scoped)}");
  swap("const el=document.createElement('script');el.src='./farmbook-cards.js';","const el={};window.__FC.cardsHtml().then(t=>{sources.FarmBookCards=t;resolve()},reject);");swap("el.onerror=()=>reject(Error('图卡载入失败'));document.head.appendChild(el);","");
+ /* v5：存好后手机要重读整本账，约 5 秒。原画面只等 5 秒，会误报「没确认」，其实已经存了。改成等 60 秒 */
+ swap("reject(Error('演示接口没有回复'))},5000)","reject(Error('等太久，还没收到回覆。请重新打开看记录，先不要重记'))},60000)");
+ swap("勿重复提交')),15000)","勿重复提交')),60000)");
+ swap("Transaction not confirmed; check original operation","还没确认有没有存进去。先留在这一页再按一次，会查回原来那一笔；不要刷新后重记",4);
+ swap("差＝试填数量 − 21/12 账面参考。红色＝差超过 10%，要查。仅保存本次试操作；正式库存与账面快照不变。","差＝实际点到的 − 账面数。红色＝差超过 10%，要查。已经存进正式账。");
+ swap("?' · 试操作':''","?' · FarmCore 记的':''");
  // 保存
  swap("data=await navigator.locks.request('farmcore-spray-v37-journal',{mode:'exclusive'},()=>spray35.change(q));","data=await navigator.locks.request('farmcore-save',{mode:'exclusive'},()=>window.__FC.sprayChange(q,window.__FC.makeSpray))||spray35.get();");
  swap("const data=await navigator.locks.request('farmcore-drip-local-journal',{mode:'exclusive'},()=>dripTrial.change(q));result={data:{revision:data.revision},error:null};","await navigator.locks.request('farmcore-save',{mode:'exclusive'},()=>window.__FC.dripChange(q,window.__FC.makeDrip));result={data:{revision:dripTrial.read().revision},error:null};");
