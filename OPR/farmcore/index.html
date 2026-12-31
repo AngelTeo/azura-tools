@@ -4,7 +4,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
 <body><h2>FarmCore</h2><p id="msg">正在读取正式账……</p><p><a href="../../index.html">← 回主页</a></p>
 <script>
-/* FarmCore 接线 v3（31/12/2026）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
+/* FarmCore 接线 v4（31/12/2026）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
    这里在载入时填正式账、接保存、改少数计算设定。正式开关在资料库：没打开就是只读版。
    所有保存只走 cropcare_tx_v9，页面没有直接写资料表。 */
 (async()=>{'use strict';
@@ -104,23 +104,24 @@ try{
  say('账读好了，正在打开画面……');
  const kr=await sb.rpc('farmcore_key');if(kr.error||!/^[0-9a-f]{64}$/.test(kr.data||''))stop('拿不到 FarmCore 的钥匙，请重新登入。');
  const ck=await crypto.subtle.importKey('raw',Uint8Array.from(kr.data.match(/../g),h=>parseInt(h,16)),'AES-GCM',false,['decrypt']);
- /* 大档（画面 4 MB、教学卡 18 MB）：显示进度、断了接着下载、下载过就存在手机。存的还是加密档 */
- const BIN={'v22.bin':'efee77b383608b965f21b39e011f7eed9d37392fb75587cb51841a7812c9a82b'},BINC='farmcore-bin-1';
- const grab=async(n,want)=>{const box=await (async()=>caches.open(BINC))().catch(()=>null),key=n+'?h='+(want||'');
-  if(want&&box){const c=await box.match(key).catch(()=>null);if(c){const b=await c.arrayBuffer();if(await hex(b)===want)return b;await box.delete(key).catch(()=>{})}}
-  let parts=[],got=0,total=0,fails=0;
-  for(;;){const ac=new AbortController();let tm;const beat=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),20000)};const before=got;
+ /* 大档（画面 4 MB、教学卡 18 MB）：显示进度、断了接着下载、下载过就存在手机。存的还是加密档。
+    收齐没有只看写死的大小和指纹，不看网站回的长度：网站会压缩，那个长度跟实际不同（v3 就是错在这里，一直重来） */
+ const BIN={'v22.bin':[4110738,'efee77b383608b965f21b39e011f7eed9d37392fb75587cb51841a7812c9a82b'],'cards.bin':[17682628,'f48fcff28877ba8b5f5d0e1e42acf4ff44febd053e81fe6b0726d631bdd31666']},BINC='farmcore-bin-1';
+ const grab=async(n,[size,want])=>{const box=await (async()=>caches.open(BINC))().catch(()=>null),key=n+'?h='+want,show=n==='v22.bin'?say:()=>{};
+  if(box){const c=await box.match(key).catch(()=>null);if(c){const b=await c.arrayBuffer().catch(()=>null);if(b&&await hex(b)===want)return b;await box.delete(key).catch(()=>{})}}
+  let parts=[],got=0,idle=0,bad=0;const reset=()=>{parts=[];got=0};
+  for(let t=0;t<20;t++){const ac=new AbortController();let tm;const beat=()=>{clearTimeout(tm);tm=setTimeout(()=>ac.abort(),20000)},before=got;
    try{beat();const r=await fetch(n,{cache:'no-cache',signal:ac.signal,headers:got?{Range:'bytes='+got+'-'}:{}});
-    if(got&&r.status!==206){parts=[];got=0}
-    if(!r.ok)throw Error('读不到 '+n);
-    if(!total||r.status===200)total=Number(r.headers.get('content-length'))||0;
-    const rd=r.body.getReader();for(;;){beat();const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;if(n==='v22.bin')say('正在下载画面档 '+(total?Math.min(100,Math.floor(got/total*100))+'%':(got/1048576).toFixed(1)+' MB')+'。第一次比较久，请不要离开这一页。')}
-    clearTimeout(tm);if(total&&got<total)throw Error('断线');
-    const b=await new Blob(parts).arrayBuffer();
-    if(want&&await hex(b)!==want){parts=[];got=0;total=0;throw Error('档案不完整')}
-    if(want&&box)await box.put(key,new Response(b)).catch(()=>{});
-    return b}
-   catch(x){clearTimeout(tm);fails=got>before?0:fails+1;if(fails>=5)throw Error('网络太弱，画面档下载不完。请连 Wi-Fi 或去信号好的地方，再重新整理。');if(n==='v22.bin')say('网络断了，正在接着下载……');await new Promise(f=>setTimeout(f,1500))}}};
+    if(!r.ok)throw Error('网站回 '+r.status);
+    if(got&&r.status!==206)reset();
+    const rd=r.body.getReader();for(;;){beat();const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;show('正在下载画面档 '+Math.min(100,Math.floor(got/size*100))+'%。第一次比较久，请不要离开这一页。')}}
+   catch(x){if(got>before)idle=0;else if(++idle>=5)break}
+   clearTimeout(tm);
+   if(got>=size){const b=await new Blob(parts).arrayBuffer();
+    if(await hex(b)===want){show('下载好了，正在打开画面……');if(box)await box.put(key,new Response(b)).catch(()=>{});await new Promise(f=>setTimeout(f,50));return b}
+    reset();if(++bad>=2)throw Error('下载到的画面档不对（两次都不对）。请截图给 Claude。')}
+   show('网络断了，已下载 '+Math.floor(got/size*100)+'%，正在接着下载……');await new Promise(f=>setTimeout(f,1500))}
+  throw Error('网络太弱，画面档下载不完。请连 Wi-Fi 或去信号好的地方，再重新整理。')};
  const open=async n=>{const b=await grab(n,BIN[n]);return crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:new TextEncoder().encode(n)},ck,b.slice(12))};
  FC.cardsHtml=async()=>new TextDecoder().decode(await open('cards.bin'));
  const buf=await open('v22.bin');if(await hex(buf)!==V22_SHA)stop('FarmCore 画面档跟锁定版本不一样，先不打开。');
