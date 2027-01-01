@@ -4,10 +4,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
 <body><h2>FarmCore</h2><p id="msg">正在读取正式账……</p><p><a href="../../index.html">← 回主页</a></p>
 <script>
-/* FarmCore 接线 v5（01/01/2027）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
+/* FarmCore 接线 v6（01/01/2027）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
    这里在载入时填正式账、接保存、改少数计算设定。正式开关在资料库：没打开就是只读版。
    所有保存只走 cropcare_tx_v9，页面没有直接写资料表。 */
-const APP_VERSION = 5;
+const APP_VERSION = 6;
 (async()=>{'use strict';
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const V22_SHA='4ed4abdc78a4e7d4706445e05e694eee48e050b46f5f6701a2cd0e1fbe573fd0',ENGINE_SHA='e24880a0710d73db57ee3920d46c2ba0c48c5ca310a53cb8fae5902bd132711a';
@@ -137,6 +137,31 @@ try{
  swap("const scoped=v35Storage?{getItem:k=>v35Storage.getItem(k+'-V39-real-20261226'),setItem:(k,v)=>v35Storage.setItem(k+'-V39-real-20261226',v)}:null;","const scoped=window.__FC.sprayStore;");
  swap("spray35=TrialSprayV35.create(realStore.rows,day,linkedLegacy,scoped)}","window.__FC.makeSpray=st=>TrialSprayV35.create(realStore.rows,day,linkedLegacy,st);window.__FC.makeDrip=st=>FCDripRules.createTrial({storage:st,day,baseRows:()=>rawStoreBroker.rows(),makeData:FCRealStock25.makeData});window.__FC.remake=()=>{rawStoreBroker=createReviewBroker(realStore.rows,day);agriBroker=createReviewBroker(realStore.rows,day);spray35=window.__FC.makeSpray(scoped)};spray35=window.__FC.makeSpray(scoped)}");
  swap("const el=document.createElement('script');el.src='./farmbook-cards.js';","const el={};window.__FC.cardsHtml().then(t=>{sources.FarmBookCards=t;resolve()},reject);");swap("el.onerror=()=>reject(Error('图卡载入失败'));document.head.appendChild(el);","");
+ /* v6：最上方只留一行：返回＋名字。右上角的园区小选单拿掉，园区照旧在页面里那一排选；换模块时记住刚选的园区。页面里面不改 */
+ FC.skin=(html,target)=>{if(target==='Special')return html;
+  const css='.top,header.mast{display:none!important}';
+  const js='('+(()=>{let last='';
+   const grp=()=>[...document.querySelectorAll('.seg,.shared-seg')].find(g=>!g.closest('#modal')&&!g.closest('[hidden]')&&g.querySelector(':scope>button[data-farm=AD1],:scope>button[data-act=farm],:scope>button[data-sf=farm],:scope>button[data-sub=farm]'));
+   const tell=()=>{const g=grp(),f=g?[...g.children].filter(b=>b.tagName==='BUTTON').map(b=>{const t=b.innerText||b.textContent,m=t.trim().match(/^(AD[123]|全部|仓库|总仓|ALL)[\s·]*([\s\S]*)$/);return m?{n:m[1],s:m[2].replace(/\s+/g,' ').trim(),on:/(^| )on( |$)/.test(b.className)}:null}).filter(Boolean):[];
+    const o={fcSkin:1,farms:f,set:!!document.querySelector('[data-go=set]')},k=JSON.stringify(o);if(k!==last){last=k;parent.postMessage(o,'*')}};
+   addEventListener('message',e=>{if(e.source!==parent||e.data?.fcSkinDo!=='set')return;document.querySelector('[data-go=set]')?.click();scrollTo(0,0)});
+   let t;new MutationObserver(()=>{clearTimeout(t);t=setTimeout(tell,40)}).observe(document.documentElement,{childList:true,subtree:true,attributes:true,characterData:true});tell()}).toString()+')()';
+  return html.replace(/<\/head>/i,()=>'<style>'+css+'</style></head>').replace(/<\/body>/i,()=>'<script>'+js+'</'+'script></body>')};
+ swap("'SPECIAL MODE · 历史参考'","'历史参考'");swap("FarmBook:'FarmBook · 知识与标准'","FarmBook:'FarmBook'");swap("FarmBookCards:'FarmBook · 原教学卡'","FarmBookCards:'原教学卡'");
+ swap('frame.srcdoc=html;',"$('fc-set').hidden=true;frame.srcdoc=window.__FC.skin(html,target);");
+ swap('<button id="back">← FarmCore</button>','<button id="back" aria-label="返回 FarmCore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>');
+ swap('<div id="subline"></div><p id="modnote"></p></div>','<button id="fc-set" hidden>⚙ 设定</button><div id="subline"></div><p id="modnote"></p></div>');
+ swap("$('back').onclick=()=>show('HOME');","$('back').onclick=()=>show('HOME');$('fc-set').onclick=()=>frame.contentWindow.postMessage({fcSkinDo:'set'},'*');addEventListener('message',e=>{if(e.source!==frame.contentWindow||e.data?.fcSkin!==1||!Array.isArray(e.data.farms))return;const L=e.data.farms.slice(0,5),on=L.find(x=>x.on)?.n;$('fc-set').hidden=!e.data.set;if(/^AD[123]$/.test(on||'')&&on!==scope)syncScope(on);});");
+ swap('</head>','<style>'+(FC.enabled?'#review-ribbon,#modnote{display:none!important}#view{height:100dvh!important}':'')+`#scope-select{display:none!important}
+#modulebar{padding:8px 14px!important;display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px 8px;border-bottom:1px solid #e3e6e1!important}
+.navline{gap:10px!important;flex-wrap:nowrap!important;min-width:0}
+.navline #back{width:44px;height:44px;padding:0!important;display:grid;place-items:center;border-radius:12px!important;flex:none;color:#176448!important;background:#eef4ef!important;border:0!important}
+.navline strong{font-size:22px!important;font-weight:800;letter-spacing:-.01em;min-width:0!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#1c2b22}
+#fc-set,#subline button{border:0!important;background:#eef4ef!important;color:#176448!important;border-radius:12px!important;min-height:44px;padding:0 14px!important;font:700 14px/1 inherit;font-family:inherit;white-space:nowrap}
+#fc-set[hidden]{display:none}
+#subline{margin:0!important}#subline:empty{display:none}#subline button.selected{display:none}
+#modnote{grid-column:1/-1;margin:0!important}
+</style></head>`);
  /* v5：存好后手机要重读整本账，约 5 秒。原画面只等 5 秒，会误报「没确认」，其实已经存了。改成等 60 秒 */
  swap("reject(Error('演示接口没有回复'))},5000)","reject(Error('等太久，还没收到回覆。请重新打开看记录，先不要重记'))},60000)");
  swap("勿重复提交')),15000)","勿重复提交')),60000)");
