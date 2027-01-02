@@ -1,5 +1,5 @@
 <!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="robots" content="noindex,nofollow"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>StoreGo v21</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
+<title>StoreGo v23</title><style>:root{--bg:#f4f7f3;--paper:#fff;--ink:#1a3328;--muted:#687b70;--line:#dfe8df;--green:#176448;--mint:#e6f4ec;--red:#a63638;--rose:#fff0ec;--amber:#926212;--cream:#fff5df;--blue:#365f91;--sky:#e8f1ff}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,'Segoe UI','Noto Sans SC',sans-serif;-webkit-text-size-adjust:100%}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer}button:disabled{opacity:.45;cursor:not-allowed}
 .top{background:var(--paper);border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
@@ -56,9 +56,9 @@ body.lock{position:fixed;left:0;right:0;overflow:hidden}
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
 <body><div id="root"><div class="top"><div class="in"><div class="logo">📦</div><div class="brand">StoreGo<small>AZURA DELTA · v26</small></div><div class="who" id="who"></div></div></div>
 <div class="wrap" id="view"><div class="empty">载入中…</div></div><nav class="bar" id="bar"></nav></div><div id="modal"></div><div class="toast" id="toast" hidden></div><div id="zoom" hidden></div>
-<script src="cropcare_engine.js?v=3"></script><script>/* StoreGo v21 UI. Needs cropcare_engine.js loaded first. */
+<script src="cropcare_engine.js?v=3"></script><script>/* StoreGo v23 UI. Needs cropcare_engine.js loaded first. */
 (()=>{'use strict';
-const APP_VERSION=22;
+const APP_VERSION=23;
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const T='store_doc',PRE='sg16_',BUCKET='storego-receipts';
 const COLS=['products','suppliers','ledger','po','cfg','recipe','farmplan','audit'];
@@ -75,6 +75,10 @@ const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 const P=id=>S.products.find(x=>x.id===id);const SUP=id=>S.suppliers.find(x=>x.id===id);
 const dd=s=>s?s.slice(8,10)+'/'+s.slice(5,7):'—';
 const today=()=>todayStr();
+/* v23：下次采购＝最近一次下单（不算取消的）＋几天买一次，自动算 */
+const lastOrder=()=>{let b='';for(const po of S.po||[]){if(po.status==='cancelled'||!po.orderedAt)continue;const t=new Date(po.orderedAt);if(isNaN(t))continue;const d=t.toLocaleDateString('en-CA',{timeZone:'Asia/Kuala_Lumpur'});if(d>b)b=d}return b};
+const nextBuy=()=>{const l=lastOrder();return l?addDays(l,Number(cfg(S).cycle)||14):''};
+const nextBuyTxt=()=>{const n=nextBuy();if(!n)return '还没下过单';const late=diffDays(n,today());return dd(n)+(late>0?`（过了 ${late} 天）`:late===0?'（今天）':'')};
 function toast(t){const n=$('#toast');n.textContent=t;n.hidden=false;clearTimeout(toast.t);toast.t=setTimeout(()=>n.hidden=true,t.startsWith('⚠')?6000:2600)}
 
 /* ---------------- data ---------------- */
@@ -147,7 +151,7 @@ function vToday(){const {pr,t}=plan();const c=cfg(S);let red=[],amber=[];
    <div><div class="grow">等收货</div><b>${ordered.length} 张单</b></div>
    <div><div class="grow">等分货</div><b>${recv.length} 张单</b></div>
    <div><div class="grow">还没付款</div><b>${unpaid.length} 张 · ${money(owe)}</b></div>
-   <div><div class="grow">下次采购</div><b>${dd(c.nextBuy)}</b></div>
+   <div><div class="grow">下次采购</div><b>${nextBuyTxt()}</b></div>
    <div><div class="grow">下次点算</div><b>${dd(c.nextCount)}</b></div></div></div>`}
 
 /* ---------------- SHELF ---------------- */
@@ -274,7 +278,7 @@ function buyPlanView(){const r=buyPlan(S);const {pr}=plan();const c=cfg(S);
     return `<div><div class="grow"><b>${h(p.name)}</b> ${urgent(b.pid)?'<span class="badge red">急</span>':''} <button class="btn sm neededit" style="padding:2px 10px;min-height:0" data-act="swap" data-id="${h(b.pid)}">换</button>${sw?`<div class="tiny" style="color:var(--amber);font-weight:750">顶替 ${h(orig?.name)}</div>`:''}${OVR[b.pid]?.sup?`<div class="tiny" style="color:var(--amber);font-weight:750">这次改跟 ${h(SUP(OVR[b.pid].sup)?.name||'未指定')} 买</div>`:''}<div class="tiny">${h(packLabel(p))}${b.fromPool>0?' · 先用待分货 '+qtyText(p,b.fromPool):''}${b.fromOrder>0?' · 已订 '+ordTxt(b.pid)+'（等收货）':''}${(sw?!packBase(p):b.noPack)?' · 包装待补，算不出瓶数':''}</div>
     <div class="tiny">分园：${FARMS.map(f=>`${f} <b>${d.alloc[f]||0}</b>`).join(' · ')}</div>${why(b)}</div><div class="stepper neededit"><button data-act="qty" data-id="${h(b.pid)}" data-d="-1">−</button><b style="min-width:26px;text-align:center">${d.packs}</b><button data-act="qty" data-id="${h(b.pid)}" data-d="1">＋</button></div></div>`}).join('')}</div>
     <button class="btn p full neededit" style="margin-top:8px" data-act="make-po" data-sup="${h(sid)}">下单给 ${h(sup?.name||'这家')} →</button></div>`}).join('');
-  return `<p class="tiny">买 ${r.H} 天份（${c.cycle||14} 天用＋${c.safety||7} 天安全）− 现在库存 · 下次采购 ${dd(c.nextBuy)}</p>
+  return `<p class="tiny">买 ${r.H} 天份（${c.cycle||14} 天用＋${c.safety||7} 天安全）− 现在库存 · 下次采购 ${nextBuyTxt()}</p>
   ${movesCard(r,pr,false)}
   ${laterCard(buyPlan(S),pr)}
   ${gh||'<div class="card green"><b>这两星期不用买</b></div>'}
@@ -430,7 +434,7 @@ function vSet(){const s=sub.set||'sup';const seg=[['sup','供应商'],['cfg','�
     <div class="row wrapf" style="margin-top:8px">${x.phone?`<a class="btn sm" href="tel:${h(String(x.phone).split(/[,/]/)[0].replace(/[^0-9+]/g,''))}">拨电话</a>`:''}${waLink(x.phone,'')?`<a class="btn sm s" target="_blank" href="${h(waLink(x.phone,''))}">WhatsApp</a>`:''}<button class="btn sm neededit" data-act="edit-sup" data-id="${h(x.id)}">编辑</button></div></div>`}).join('')+`<button class="btn full neededit" data-act="edit-sup" data-id="">＋ 新供应商</button>`;
   else if(s==='cfg')b=`<div class="card"><h2>采购周期</h2><p class="tiny">每园每天几桶在 SprayGo「配方」改：${FARMS.map(f=>f+' '+fmt(c.tanks?.[f])+' 桶').join(' · ')}</p>
    <label class="l">安全天数</label><input class="txt" inputmode="numeric" id="cs" value="${c.safety??7}"><label class="l">几天买一次</label><input class="txt" inputmode="numeric" id="cc" value="${c.cycle??14}">
-   <label class="l">下次采购</label><input class="txt" type="date" id="cnb" value="${h(c.nextBuy||'')}"><label class="l">下次点算</label><input class="txt" type="date" id="cnc" value="${h(c.nextCount||'')}">
+   <label class="l">下次采购</label><p class="tiny" style="margin:4px 0 0"><b>${nextBuyTxt()}</b> · 自动算：上次下单 ${dd(lastOrder())} ＋ ${Number(c.cycle)||14} 天</p><label class="l">下次点算</label><input class="txt" type="date" id="cnc" value="${h(c.nextCount||'')}">
    <button class="btn p full neededit" style="margin-top:12px" data-act="cfg-save">存</button></div>`;
   else if(s==='rec')b=`<div class="card"><h2>配方搬去 SprayGo 了</h2><p class="tiny">改 Mix A / B / C 的药和用量、换版本、每园几桶，都在 SprayGo 下面的「⚙️ 配方」。</p><a class="btn p full" href="SprayGo.html#set" style="margin-top:10px;text-align:center;text-decoration:none">去 SprayGo 改配方 →</a></div>`;
   else if(s==='drug')b=`<div class="card"><div class="list">${S.products.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(p=>`<div data-act="edit-drug" data-id="${h(p.id)}">${pic(p)}<div class="grow"><b>${h(p.name)}</b> ${p.active===false?'<span class="badge grey">停用</span>':''}<div class="tiny">${h(packLabel(p))} · ${h(supName(p.shops?.[0]))}</div></div>${kindBadge(p.kind)}</div>`).join('')}</div></div><button class="btn full neededit" data-act="edit-drug" data-id="">＋ 新药</button>`;
@@ -543,7 +547,7 @@ document.addEventListener('click',async e=>{if(e.target.closest('#zoom')){const 
     case 'drug-save':{const old=P(id)||{};const st=sheetEditDrug.st;const x={...old,id:id||$('#dg-name').value.trim().toLowerCase().replace(/[^a-z0-9]+/g,'-')||uid('p'),name:$('#dg-name').value.trim(),kind:$('#dg-kind').value,target:$('#dg-target').value.trim(),
       packSize:Number($('#dg-size').value)||null,packUnit:$('#dg-pu').value,unit:$('#dg-pu').value==='set'?'set':['g','kg'].includes($('#dg-pu').value)?'g':'ml',shops:$('#dg-shop').value?[$('#dg-shop').value]:[],track:st.track,active:st.active};if(!x.name){toast('⚠ 要药名');return}
       await put('products',x);await audit(`${id?'改':'加'}药品 ${x.name}（${packLabel(x)}）`,'products',x.id);closeSheet();render();break}
-    case 'cfg-save':{const c={...cfg(S),id:'main'};c.safety=Number($('#cs').value)||7;c.cycle=Number($('#cc').value)||14;c.nextBuy=$('#cnb').value;c.nextCount=$('#cnc').value;
+    case 'cfg-save':{const c={...cfg(S),id:'main'};c.safety=Number($('#cs').value)||7;c.cycle=Number($('#cc').value)||14;c.nextCount=$('#cnc').value;
       await put('cfg',c);await audit(`安全 ${c.safety} 天 · ${c.cycle} 天买一次`,'cfg','main');toast('已存');render();break}
     case 'rec-edit':sheetRecEdit(a.dataset.v,a.dataset.m,Number(a.dataset.i));break;
     case 'rec-save':case 'rec-del':{if(!ME.owner){toast('⚠ 只有 Owner 能改配方');return}const r=JSON.parse(JSON.stringify(S.recipe.find(x=>x.id===a.dataset.v)));const m=a.dataset.m,i=Number(a.dataset.i);let what;
