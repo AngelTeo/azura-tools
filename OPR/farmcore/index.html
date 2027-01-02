@@ -4,10 +4,10 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script></head>
 <body><h2>FarmCore</h2><p id="msg">正在读取正式账……</p><p><a href="../../index.html">← 回主页</a></p>
 <script>
-/* FarmCore 接线 v7（01/01/2027，工人卡、名称、照片）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
+/* FarmCore 接线 v8（01/01/2027，顺延时当天的加药／拿掉药跟着 Mix 移）· v7（01/01/2027，工人卡、名称、照片）。v22.html ＝ V22 锁定画面，只清空嵌入的旧业务资料。
    这里在载入时填正式账、接保存、改少数计算设定。正式开关在资料库：没打开就是只读版。
    所有保存只走 cropcare_tx_v9，页面没有直接写资料表。 */
-const APP_VERSION = 7;
+const APP_VERSION = 8;
 (async()=>{'use strict';
 const SB_URL='https://dittqalvrjiamzdzrskd.supabase.co',SB_KEY='sb_publishable_OPS4DgPqKrwuv11bzy7ceA_VtzJ9x8t';
 const V22_SHA='4ed4abdc78a4e7d4706445e05e694eee48e050b46f5f6701a2cd0e1fbe573fd0',ENGINE_SHA='e24880a0710d73db57ee3920d46c2ba0c48c5ca310a53cb8fae5902bd132711a';
@@ -35,6 +35,9 @@ try{
    for(const r of rows)if(r.col==='sg16_cfg'&&r.id==='drip'&&r.doc.itemsOld&&!r.doc.weekOld&&r.doc.week){const old=r.doc.itemsOld,back=p=>old[p]?p:Object.keys(old).find(k=>p.startsWith(k+'-'));r.doc.weekOld=Object.fromEntries(Object.entries(r.doc.week).map(([w,ss])=>[w,ss.map(l=>[...new Set(l.map(back).filter(Boolean))])]))}
    for(const r of rows){if(r.col==='sg16_suppliers')for(const k of ['bank','email','address','reg'])delete r.doc[k];if('photo' in r.doc)delete r.doc.photo}
    const s=await sb.rpc('farmcore_status');FC.enabled=!s.error&&s.data?.enabled===true;FC.seq=s.error?0:Number(s.data?.seq)||0;
+   /* v8：没喷而顺延，Mix 往后移一天，之前排好的加药／拿掉药也跟着移一天。只在读回来后移，正式账不改；撤回顺延就自动移回来。顺延之后才改的药单不移 */
+   const nd=d=>new Date(Date.parse(d+'T00:00:00Z')+864e5).toISOString().slice(0,10),led=rows.filter(r=>r.col==='sg16_ledger'&&!r.doc.void).map(r=>r.doc);
+   for(const k of led.filter(x=>x.t==='skip'&&x.fc===true&&!x.makeup&&!x.keep).sort((a,b)=>Date.parse(a.at)-Date.parse(b.at)))for(const x of led)if(x.t==='plan'&&x.farm===k.farm&&x.date>=k.date&&Date.parse(x.at)<Date.parse(k.at)){x.planDate=x.planDate||x.date;x.date=nd(x.date)}
    FC.full=rows;FC.at=m.at;
    /* FarmCore 自己记的喷药、滴灌，交给 V22 画面当「可更正的回报」；其余照原账 */
    const live=rows.filter(r=>!fcWork(r)),at=new Date(Date.now()+288e5).toISOString().slice(0,16).replace('T',' ')+' MYT',rowCounts={};live.forEach(r=>rowCounts[r.col]=(rowCounts[r.col]||0)+1);
